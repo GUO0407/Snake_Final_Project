@@ -120,7 +120,7 @@ bool AppInit(App *app)
     SetTargetFPS(60);
 #endif
     srand((unsigned)time(NULL));
-    app->sans = LoadTypeface("assets/SpaceGrotesk.ttf", 52);
+    app->sans = LoadTypeface("assets/SpaceGrotesk.ttf", 66);
     app->mono = LoadTypeface("assets/SpaceMono.ttf", 28);
     strcpy(app->dimensions[0], "16");
     strcpy(app->dimensions[1], "12");
@@ -198,15 +198,30 @@ static void EditDimensions(App *app, const Input *input)
 {
     if (Clicked(input, FIELD_WIDTH)) app->selected = 0;
     if (Clicked(input, FIELD_HEIGHT)) app->selected = 1;
-    if (Pressed(input, KEY_TAB)) app->selected = 1 - app->selected;
-    char *field = app->dimensions[app->selected];
-    int length = (int)strlen(field);
-    if (Pressed(input, KEY_BACKSPACE) && length > 0) field[--length] = '\0';
-    if (Pressed(input, KEY_DELETE)) field[length = 0] = '\0';
-    for (int character = GetCharPressed(); character; character = GetCharPressed()) {
-        if (character < '0' || character > '9') continue;
+
+    /* Process digits and field changes in event order, even in the same frame. */
+    for (int i = 0; i < input->count; ++i) {
+        int key = input->keys[i];
+        if (key == KEY_TAB) {
+            app->selected = 1 - app->selected;
+            continue;
+        }
+        char *field = app->dimensions[app->selected];
+        int length = (int)strlen(field);
+        if (key == KEY_BACKSPACE) {
+            if (length > 0) field[length - 1] = '\0';
+            continue;
+        }
+        if (key == KEY_DELETE) {
+            field[0] = '\0';
+            continue;
+        }
+        int digit;
+        if (key >= KEY_ZERO && key <= KEY_NINE) digit = key - KEY_ZERO;
+        else if (key >= KEY_KP_0 && key <= KEY_KP_9) digit = key - KEY_KP_0;
+        else continue;
         if (length == 2) length = 0;
-        field[length++] = (char)character;
+        field[length++] = (char)('0' + digit);
         field[length] = '\0';
         app->invalid = false;
     }
