@@ -64,7 +64,8 @@ try {
         $entry = Join-Path $out 'index.html'
         $includes = Join-Path $raylib 'external/glfw/include'
         $webDefines = @('-DPLATFORM_WEB', '-DGRAPHICS_API_OPENGL_ES2', '-D_DEFAULT_SOURCE')
-        $webOptions = @('-sUSE_GLFW=3', '-sALLOW_MEMORY_GROWTH=1')
+        # Raylib 5.5's Web Audio callback reads its PCM buffer through Module.HEAPF32.
+        $webOptions = @('-sUSE_GLFW=3', '-sALLOW_MEMORY_GROWTH=1', '-sEXPORTED_RUNTIME_METHODS=HEAPF32')
 
         # Compile game files separately so the strict warning policy applies only to our C code.
         $objects = @()
