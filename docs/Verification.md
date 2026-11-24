@@ -8,7 +8,7 @@ This check maps the course rubric to source files, local test results, and submi
 | Booster system | 20% | `ApplyBooster`, `Crash`, and `GameInterval`. Tests activate all three random outcomes, check speed expiry and size reduction, and exercise shield recovery. | Implemented and locally tested. |
 | Functions | 10% | `src/main.c` delegates initialization, frame dispatch and cleanup. The rules, app, view and audio live in separate files. | Source checked. Explain the structure in the walkthrough. |
 | Pointers | 10% | `Game` owns five explicit `malloc` allocations. Map rows alias contiguous tile storage. State passes by pointer. Project C files declare no file-scope data. | Source and core symbols checked. Show ownership in the walkthrough. |
-| Advanced Part | 15% | Three pilot loadouts, bilingual UI, procedural barricade and portal animation, three sectors, connectivity checks, brake pulses, cargo chains, scalable display, and audio. | Implemented. Explain the algorithms and tools during the walkthrough. |
+| Advanced Part | 15% | Full-step interpolation, speed strips, event-driven sound, three pilots, bilingual UI, portals, sectors, brake pulses, cargo chains, and scalable display. | Implemented. Explain the algorithms and tools during the walkthrough. |
 | Architecture and comments | 5% | Comments explain ownership, random sampling, the tail exception, fractional tick timing, and audio generation. | Source reviewed and compiled with strict warnings. |
 | GitHub repository | 5% | Private repository with staged commits, English README, solo contribution table, build commands and supporting docs. | Pushed. Hosted links and TA access remain submission steps. |
 | Gameplay through itch.io | 5% | `dist/SignalCoil-HTML5.zip` has a root `index.html` and self-contained release files. | Local browser build checked. Hosted preview and class jam entry pending. |
@@ -16,7 +16,7 @@ This check maps the course rubric to source files, local test results, and submi
 
 ## Core rules
 
-All eight core suites passed with GCC and with WebAssembly under Node. Baseline coverage includes 320 seeded layouts, movement and collisions, three boosters, shield recovery and the win condition. Tests check 192 seeded gate placements, traversal, occupied exits, cargo chains, and each pilot's starting charges, speed, and shield behavior.
+All nine core suites passed with GCC and with WebAssembly under Node. Baseline coverage includes 320 seeded layouts, movement and collision types, three boosters, shield recovery and the win condition. Tests check 192 seeded gate placements, traversal, occupied exits, cargo chains, pilot loadouts, zone timing, and the interaction between zones, braking, and speed boosts.
 
 ```powershell
 & ./scripts/build.ps1 Test
@@ -24,7 +24,7 @@ All eight core suites passed with GCC and with WebAssembly under Node. Baseline 
 
 ## Windows
 
-The Win64 build used GCC 14.2.0 and Raylib 5.5 on Windows 11. The executable opened a native window titled **Signal Coil** and closed with exit code 0. The Windows ZIP contains the executable, both font files and the relevant licenses.
+The Win64 build used GCC 14.2.0 and Raylib 5.5 on Windows 11. The executable opened a native window titled **Wiggle Express** and closed with exit code 0. The Windows ZIP contains the executable, all fonts, and the relevant licenses.
 
 The updated desktop build exposes resize and maximize controls. A native test resized the client area, used F11 to enter borderless full screen, and used F11 again to restore the previous size.
 
@@ -39,6 +39,8 @@ The local Chrome test exercised scaled clicks at 840 × 540, fast width and leng
 The display update was tested in Chrome with a 1.5 device pixel ratio. The drawing buffer increased when the viewport expanded from 840 × 580 to 1480 × 970. The player entered full screen using the button, returned using F, and accepted scaled clicks into both dimension fields and the launch control. A restricted cross-origin embed offered a link that opened the game in a separate tab.
 
 Chrome also checked mouse and keyboard pilot selection, starting inventories for all three characters, language changes during setup and pause, translated browser controls, and language persistence across reload. The English and Chinese screens were visually reviewed. Both vortex tiles were checked in a played Sector 2 run.
+
+In the movement update, the snake's visible head kept moving across the last third of a regular step. A Chrome test verified PCM output for field editing, all three pilot buttons, language, sound, full screen, both launch outcomes, entry to each speed zone, a gate crossing, and an outer wall impact. A settings action remained silent after mute confirmation.
 
 ## Live-change rehearsal
 

@@ -25,3 +25,4 @@ Codex helped generate and revise C11 code for the game model and collisions, hea
 | Requirements | Read the assignment and README template, checked the five PDF pages, and identified the walkthrough-duration conflict. | README notes and walkthrough. |
 | Player feedback | Increased text size and contrast, added full-screen and resize behavior, then implemented paired gates and cargo chains. | `src/view.c`, `web/shell.html`, `src/game.c`, and the extended core tests. |
 | Pilot and language update | Added three pilot loadouts, procedural character and obstacle art, Traditional Chinese translations, and an offline font subset. | `src/art.c`, `src/view.c`, `src/app.c`, `web/shell.html`, `assets/`, and the pilot tests. |
+| Movement and sound update | Renamed the game Wiggle Express, extended interpolation across each tick, added fast and slow strips, and expanded the synthesized audio cues. | `src/game.c`, `src/audio.c`, `src/app.c`, `src/view.c`, and the pace tests. |

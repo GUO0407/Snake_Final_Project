@@ -16,7 +16,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 0:00–0:40 · What the player does
 
-“This is Signal Coil, a Snake game about carrying cargo through three debris sectors. Coil has the normal pace, Kite trades a faster pace for an extra brake, and Shell starts with a shield. I will choose Coil on an eleven by seven field. WASD changes my direction. Mint cargo counts toward my delivery goal, amber cargo awards a random booster, and Space activates a brake pulse.”
+“This is Wiggle Express, a Snake game about carrying cargo through three debris sectors. Coil has the normal pace, Kite trades a faster pace for an extra brake, and Shell starts with a shield. I will choose Coil on an eleven by seven field. WASD changes my direction. Mint cargo counts toward my delivery goal, amber cargo awards a random booster, and Space activates a brake pulse.”
 
 ## 0:40–1:35 · Entry point and structure
 
@@ -50,7 +50,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 “When Sector 2 opens, `OpenGates` marks occupied cells and samples two free tiles outside the bay. `GameStep` checks the exit before moving the head. The heading stays the same and the renderer skips interpolation across the jump. The gate has its own synthesized cue.
 
-“Space spends one brake charge. Four deliveries recharge a slot, and so does a chain of three pickups with no more than twelve moves between each pickup. The warnings and gate spirals use Raylib shapes in `art.c`. Press L to show the Chinese HUD. The C renderer selects the bundled font and updates the message language without changing the game state.”
+“Space spends one brake charge. Deliver four cargo or chain three quick pickups to recharge it. Blue strips give more time for each move and pink strips give less. `AdvanceMotion` keeps fractional progress when the pace changes, and the renderer uses the full step interval to slide each segment. Settings actions, wall hits, gates and terrain transitions have distinct cues synthesized in `audio.c`. Press L to switch the HUD language.”
 
 ## 7:15–7:50 · Tests and packaging
 
