@@ -1,6 +1,7 @@
 #include "app.h"
 
 #include <math.h>
+#include <stddef.h>
 
 #define NIGHT   ((Color){10, 18, 23, 255})
 #define PANEL   ((Color){17, 29, 36, 255})

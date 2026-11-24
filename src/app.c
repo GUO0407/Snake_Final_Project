@@ -323,7 +323,7 @@ void AppFrame(void *context)
 {
     App *app = context;
     float elapsed = fminf(GetFrameTime(), 0.08f);
-    app->clock += elapsed;
+    if (app->screen != PAUSED) app->clock += elapsed;
     if ((app->screen == SETUP && Clicked(AUDIO)) || IsKeyPressed(KEY_M)) {
         app->muted = !app->muted;
         if (app->audio_ready) SetMasterVolume(app->muted ? 0.0f : 1.0f);
