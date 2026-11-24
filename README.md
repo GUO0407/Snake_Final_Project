@@ -16,7 +16,7 @@ Steer a cargo snake through a debris field, deliver a full manifest, and spend b
 
 ## About the Game
 
-Signal Coil sets Snake inside a cargo relay. Steer the coil through cluttered lanes, collect cargo to complete the manifest, and open three sectors of increasing difficulty. Link quick pickups to earn a brake charge and take the violet relay gates to cross the board. Amber cargo grants a random booster. An extra-life shield sends you back to the launch bay with your delivery progress intact.
+Signal Coil sets Snake inside a cargo relay. Pick a pilot, steer through cluttered lanes, and open three sectors of increasing difficulty. Link quick pickups to earn a brake charge and take the violet relay gates to cross the board. Amber cargo grants a random booster. An extra-life shield sends you back to the launch bay with your delivery progress intact.
 
 ## How to Build and Run
 
@@ -60,17 +60,21 @@ The build also discovers an activated SDK in `.tools/emsdk`. Open `http://127.0.
 | Action | Input |
 | --- | --- |
 | Change grid width and length | Type digits, use Backspace or Delete, and switch fields with Tab or a click |
+| Choose a pilot | Click a character card or press Left / Right on the setup screen |
 | Launch | Enter or **Launch run** |
 | Steer | W / A / S / D or arrow keys |
 | Brake pulse | Space |
 | Pause or resume | P or Esc |
 | Full screen | F or **Full screen** in either build. F11 also works on Windows |
 | Toggle sound | M |
+| Switch UI language | L or the language button in the header |
 | After a run | Enter for setup, R to retry the same dimensions, Q to end |
 
 On Windows, drag the window edge or use the maximize button. In the HTML5 player, **Full screen (F)** sits above the game. Use **Open game in a new tab** if the embed disallows full screen. In browser full screen, use P to pause and Esc to leave full screen.
 
 Click the game once to focus it if browser keyboard input is inactive. Ending a run with Q closes the Windows application. In a browser, it ends the session and offers a return to setup.
+
+English is the first-launch default. Choose Traditional Chinese in the header to translate the setup, HUD, pause, and result screens. The preference is saved locally.
 
 ## Features
 
@@ -86,6 +90,8 @@ Click the game once to focus it if browser keyboard input is inactive. Ending a 
 - **Brake pulse.** Slow movement for 2.5 active seconds. Begin with one charge and restore one every four deliveries, up to three. Brake and speed modifiers can overlap and pause together.
 - **Cargo chains.** Collect three cargo with at most 12 moves between consecutive pickups to earn an additional brake charge. The HUD counts down the moves until the chain expires. A shield rescue resets the chain.
 - **Relay gates.** Sector 2 opens two linked violet gates. Move onto either to emerge at its partner facing the same direction. If your body covers the exit, you stay on the entrance tile. Gates are placed away from the launch bay, snake, and cargo.
+- **Three pilots.** Coil uses the standard pace with one brake charge. Kite starts with two charges and moves faster. Shell starts with one shield and no brake charge. Each has its own color and head silhouette.
+- **Animated board art.** Procedurally drawn barricades have alternating warning stripes and blinking lights. Stripes along the rim mark the boundary, and the relay gates animate as rotating vortices.
 - **Scalable display.** Windows supports resizable and borderless full-screen play. The Web player supports full screen and increases its drawing resolution on larger and high-DPI displays. The layout keeps the board and larger HUD text in proportion.
 - **Visual and audio feedback.** Raylib draws an animated relay diagram, interpolated body, cargo halos, particle bursts, a directional face, and a live HUD. Short original sound cues are generated as PCM waveforms in C.
 - **Input and record.** A two-turn queue supports rapid corners while rejecting direct reversals. Window focus loss pauses the run. Best deliveries persist in a local file on Windows or browser local storage when available.
@@ -96,6 +102,7 @@ Click the game once to focus it if browser keyboard input is inactive. Ending a 
 - C standard library for heap allocation, random draws, file I/O, and waveform calculations.
 - GCC and MinGW Make for native Windows builds. Emscripten and WebGL for the browser build.
 - Space Grotesk and Space Mono distributed under the SIL Open Font License. [Font files and licenses](assets/)
+- Signal Coil TC is a bundled glyph subset derived from Noto Sans TC under the SIL Open Font License. [Upstream font and license](https://github.com/google/fonts/tree/main/ofl/notosanstc)
 
 ## Use of Generative AI  (required)
 
@@ -105,3 +112,4 @@ Click the game once to focus it if browser keyboard input is inactive. Ending a 
 - [Rubric check and verification](docs/Verification.md)
 - [Deployment and submission steps](docs/Deployment.md)
 - [Development record](docs/Development.md)
+- To update the bundled font after editing Chinese text in C, run `python scripts/subset_chinese.py path/to/NotoSansTC.ttf` with FontTools installed. The normal game builds use the bundled subset.

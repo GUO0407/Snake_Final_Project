@@ -4,10 +4,10 @@ Record at 1120 × 720 or larger with the whole HUD visible. Use the full-screen 
 
 | Time | Shot | Voiceover or caption |
 | --- | --- | --- |
-| 0:00–0:05 | Open on the animated launch screen. Set width to 11 and length to 7. | **Signal Coil** |
+| 0:00–0:05 | Open on the three pilot cards. Select a pilot and start. | **Signal Coil** |
 | 0:05–0:14 | Cut to the third quick pickup. Hold on the Cargo Chain and brake charge indicators. | “Chain three quick pickups to refill the brake.” |
 | 0:14–0:24 | Collect amber cargo. Hold the HUD long enough to read the booster name. Prefer a speed pickup followed by a close turn. | “Charged cargo changes the run.” |
-| 0:24–0:34 | Show the purple gates in Sector 2. Cross one, hit Space, and steer out of the exit. | “Take the gate, then brake for the next turn.” |
+| 0:24–0:34 | Show the striped barricades and purple vortices in Sector 2. Cross a gate, hit Space, and steer out of the exit. | “Take the gate, then brake for the next turn.” |
 | 0:34–0:44 | Show a shield count above zero, hit a wall, and cut onto the recovery countdown. Leave enough time to read the retained cargo count. | “A shield sends you back to the bay.” |
 | 0:44–0:55 | Cut to Sector 3, take the last pickup and show **Relay complete**. Use a small map for an easier finish take. | “Clear all three sectors and complete the relay.” |
 | 0:55–1:00 | Hold the result and finish with the title and the published itch.io address. | “Play Signal Coil on itch.io.” |

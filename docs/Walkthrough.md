@@ -4,7 +4,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 | Time | On screen |
 | --- | --- |
-| 0:00–0:40 | Launch screen, independently edit both grid dimensions, start a run |
+| 0:00–0:40 | Launch screen, compare pilots, independently edit both grid dimensions, start a run |
 | 0:40–1:35 | `src/main.c`, `AppFrame` in `src/app.c` |
 | 1:35–3:15 | `Game`, `GameStart`, `GameDestroy`, `AddRocks` and `PlaceFood` |
 | 3:15–4:35 | `GameSegment`, `GameStep`, turn input and collision checks |
@@ -16,7 +16,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 0:00–0:40 · What the player does
 
-“This is Signal Coil, a Snake game about carrying cargo through three debris sectors. Before launching I choose the size. Here I set the width to eleven and the length to seven, so the field is rectangular. WASD changes my direction. The coil moves by itself, and a collision ends the run unless I have earned a shield. Mint cargo counts toward my delivery goal. Amber cargo also awards one of three random boosters. Space activates a brake pulse.”
+“This is Signal Coil, a Snake game about carrying cargo through three debris sectors. Coil has the normal pace, Kite trades a faster pace for an extra brake, and Shell starts with a shield. I will choose Coil on an eleven by seven field. WASD changes my direction. Mint cargo counts toward my delivery goal, amber cargo awards a random booster, and Space activates a brake pulse.”
 
 ## 0:40–1:35 · Entry point and structure
 
@@ -50,7 +50,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 “When Sector 2 opens, `OpenGates` marks occupied cells and samples two free tiles outside the bay. `GameStep` checks the exit before moving the head. The heading stays the same and the renderer skips interpolation across the jump. The gate has its own synthesized cue.
 
-“Space spends one brake charge. Four deliveries recharge a slot, and so does a chain of three pickups made within twelve moves of each other. `RegisterDelivery` updates the chain and the three-charge cap. Resize the window and point to `FitCamera`. It scales the board and HUD together. `ViewPointer` uses the inverse transform so the buttons still line up.”
+“Space spends one brake charge. Four deliveries recharge a slot, and so does a chain of three pickups with no more than twelve moves between each pickup. The warnings and gate spirals use Raylib shapes in `art.c`. Press L to show the Chinese HUD. The C renderer selects the bundled font and updates the message language without changing the game state.”
 
 ## 7:15–7:50 · Tests and packaging
 
@@ -58,7 +58,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 7:50–9:35 · Live edit, rebuild and confirm
 
-1. Have a running baseline build. Choose **16 × 12** and start. After **Get ready**, let the coil travel the first two clear cells to the right. Say, “The Sector 1 baseline advances once every 0.30 seconds.” Close the window.
+1. Have a running baseline build. Choose **Coil**, set **16 × 12**, and start. After **Get ready**, let the coil travel the first two clear cells to the right. Say, “The Sector 1 baseline advances once every 0.30 seconds.” Close the window.
 2. Open `src/game.c` at `GameInterval`. Edit and save the single line:
 
    ```c
@@ -73,7 +73,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
    & ./dist/windows/SignalCoil.exe
    ```
 
-4. Launch **16 × 12** again. Watch the first two cells after the countdown, then turn. Say, “The interval rose from 0.30 to 0.48 seconds. The coil takes 60% more time to advance one cell, so there is more time to steer.” Do the before-and-after at the start of the run with no speed or brake active.
+4. Launch **Coil** on **16 × 12** again. Watch the first two cells after the countdown, then turn. Say, “The interval rose from 0.30 to 0.48 seconds. The coil takes 60% more time to advance one cell, so there is more time to steer.” Do the before-and-after at the start of the run with no speed or brake active.
 5. After recording, restore `0.30f`. Rebuild Windows and Web so the upload uses the tested baseline. Run the test target and check the Git diff before committing anything.
 
 ## 9:35–10:00 · Close

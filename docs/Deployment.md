@@ -16,9 +16,9 @@ Steer a cargo snake through a debris field and use limited brake pulses to survi
 
 **Description**
 
-Pilot a flexible carrier through the relay field. Each pickup extends your coil. Amber cargo may speed you up, trim your tail, or grant a shield. Chain three quick deliveries to refill the brake, then route through the violet gates when Sector 2 opens. Deliver the full manifest to bring the relay online.
+Choose Coil, Kite, or Shell to pilot a flexible carrier through the relay field. Each pickup extends your coil. Amber cargo may speed you up, trim your tail, or grant a shield. Chain three quick deliveries to refill the brake, then route through the violet vortices when Sector 2 opens. Deliver the full manifest to bring the relay online.
 
-Type your grid width and length to begin. Use WASD or the arrow keys to steer, Space to brake, P to pause, M to toggle sound, and F for full screen. A 5 × 7 field makes for a short first run.
+Type your grid width and length to begin. Use WASD or the arrow keys to steer, Space to brake, P to pause, M to toggle sound, and F for full screen. Press L to switch between English and Traditional Chinese. A 5 × 7 field makes for a short first run.
 
 ## Before submission
 
