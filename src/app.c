@@ -12,12 +12,12 @@
 EM_JS(int, ReadBrowserBest, (void), {
     try { return Number(localStorage.getItem('signal-coil-best')) || 0; }
     catch (_) { return 0; }
-});
+})
 
 EM_JS(void, WriteBrowserBest, (int score), {
     try { localStorage.setItem('signal-coil-best', String(score)); }
     catch (_) {}
-});
+})
 #endif
 
 static const char *LocalPath(const char *file)

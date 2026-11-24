@@ -54,6 +54,7 @@ try {
         if (!(Get-Command emcc -ErrorAction SilentlyContinue)) {
             $activate = Join-Path $tools 'emsdk/emsdk_env.ps1'
             if (!(Test-Path -LiteralPath $activate)) { throw 'Activate Emscripten SDK 4.0.20 first.' }
+            $env:EMSDK_QUIET = '1'
             . $activate
             # The SDK environment script changes the current directory on some releases.
             Set-Location -LiteralPath $root

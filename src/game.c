@@ -69,7 +69,7 @@ static void PlaceSnake(Game *game)
     }
 }
 
-/* Check that each non-rock cell is still connected to the protected bay. */
+/* Keep the floor connected and avoid one-way dead ends for the snake. */
 static bool FloorConnected(Game *game, int rocks)
 {
     int read = 0, end = 1;
@@ -79,14 +79,17 @@ static bool FloorConnected(Game *game, int rocks)
     game->seen[start.y * game->width] = true;
     while (read < end) {
         Cell current = game->search[read++];
+        int exits = 0;
         for (Direction direction = NORTH; direction <= WEST; ++direction) {
             Cell next = NextCell(current, direction);
-            if (!InMap(game, next)) continue;
+            if (!InMap(game, next) || game->map[next.y][next.x] == ROCK) continue;
+            ++exits;
             int slot = next.y * game->width + next.x;
-            if (game->seen[slot] || game->map[next.y][next.x] == ROCK) continue;
+            if (game->seen[slot]) continue;
             game->seen[slot] = true;
             game->search[end++] = next;
         }
+        if (exits < 2) return false;
     }
     return end == Capacity(game) - rocks;
 }

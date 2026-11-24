@@ -11,8 +11,16 @@ static void CheckLayout(Game *game)
     for (int y = 0; y < game->height; ++y) {
         assert(game->map[y] == game->tiles + y * game->width);
         for (int x = 0; x < game->width; ++x) {
-            if (game->map[y][x] == ROCK) ++rocks;
+            if (game->map[y][x] == ROCK) {
+                ++rocks;
+                continue;
+            }
             if (game->map[y][x] == CARGO) ++cargo;
+            int exits = (x > 0 && game->map[y][x - 1] != ROCK) +
+                        (x + 1 < game->width && game->map[y][x + 1] != ROCK) +
+                        (y > 0 && game->map[y - 1][x] != ROCK) +
+                        (y + 1 < game->height && game->map[y + 1][x] != ROCK);
+            assert(exits >= 2);
         }
     }
     assert(cargo == 1 && rocks == game->rocks && rocks > 0);
