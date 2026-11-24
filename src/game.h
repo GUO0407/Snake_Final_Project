@@ -11,8 +11,9 @@ enum {
 typedef struct { int x, y; } Cell;
 typedef enum { NORTH, EAST, SOUTH, WEST } Direction;
 typedef enum { PILOT_COIL, PILOT_KITE, PILOT_SHELL, PILOT_COUNT } Pilot;
-typedef enum { FLOOR, ROCK, CARGO, CHARGED, GATE } Tile;
+typedef enum { FLOOR, ROCK, CARGO, CHARGED, GATE, SLOW_ZONE, FAST_ZONE } Tile;
 typedef enum { BOOST_NONE, BOOST_SPEED, BOOST_SHRINK, BOOST_LIFE } Booster;
+typedef enum { IMPACT_NONE, IMPACT_WALL, IMPACT_ROCK, IMPACT_BODY } Impact;
 typedef enum {
     STEP_MOVED, STEP_ATE, STEP_WARPED, STEP_GATE_BLOCKED, STEP_RESCUED, STEP_LOST, STEP_WON
 } Step;
@@ -34,6 +35,7 @@ typedef struct {
     int chain_count, chain_left;
     float speed_left, pulse_left;
     Booster last_booster;
+    Impact last_impact;
     bool ended, smooth_step;
     bool gates_open, chain_reward;
 } Game;
@@ -45,6 +47,7 @@ bool GameSameCell(Cell a, Cell b);
 int GameDistance(Cell a, Cell b);
 bool GameCanTurn(Direction current, Direction next);
 Step GameStep(Game *game, Direction direction);
+Tile GamePaceTile(const Game *game);
 float GameInterval(const Game *game);
 void GameAdvanceTimers(Game *game, float seconds);
 bool GamePulse(Game *game);

@@ -119,6 +119,43 @@ static void AddRocks(Game *game, int count)
     }
 }
 
+static bool FreeStrip(const Game *game, Cell start, Cell delta, int length)
+{
+    for (int i = 0; i < length; ++i) {
+        Cell tile = {start.x + i * delta.x, start.y + i * delta.y};
+        if (!InMap(game, tile) || InLaunchBay(game, tile) ||
+            game->map[tile.y][tile.x] != FLOOR) return false;
+    }
+    return true;
+}
+
+static void AddStrip(Game *game, Tile type, int requested)
+{
+    const Cell directions[] = {{1, 0}, {0, 1}};
+    /* Sample every eligible strip, falling back to a shorter patch if space is tight. */
+    for (int length = requested; length > 0; --length) {
+        Cell start = {0, 0}, delta = {1, 0};
+        int eligible = 0;
+        for (int y = 0; y < game->height; ++y) {
+            for (int x = 0; x < game->width; ++x) {
+                for (int orientation = 0; orientation < (length == 1 ? 1 : 2); ++orientation) {
+                    Cell cell = {x, y};
+                    Cell axis = directions[orientation];
+                    if (FreeStrip(game, cell, axis, length) && RandomBelow(++eligible) == 0) {
+                        start = cell;
+                        delta = axis;
+                    }
+                }
+            }
+        }
+        if (eligible == 0) continue;
+        for (int i = 0; i < length; ++i) {
+            game->map[start.y + i * delta.y][start.x + i * delta.x] = type;
+        }
+        return;
+    }
+}
+
 static void MarkBody(Game *game)
 {
     memset(game->seen, 0, (size_t)Capacity(game) * sizeof *game->seen);
@@ -207,6 +244,12 @@ bool GameStart(Game *game, int width, int height, Pilot pilot)
     if (next.goal > 24) next.goal = 24;
     PlaceSnake(&next);
     AddRocks(&next, Capacity(&next) / 26 + 1);
+    int strip_length = area < 80 ? 2 : area < 200 ? 3 : 4;
+    int strip_count = area >= 240 ? 2 : 1;
+    for (int i = 0; i < strip_count; ++i) {
+        AddStrip(&next, SLOW_ZONE, strip_length);
+        AddStrip(&next, FAST_ZONE, strip_length);
+    }
     PlaceFood(&next);
     GameDestroy(game);
     *game = next;
@@ -236,9 +279,10 @@ static void ApplyBooster(Game *game)
     }
 }
 
-static Step Crash(Game *game, Cell attempted)
+static Step Crash(Game *game, Cell attempted, Impact impact)
 {
     game->impact = attempted;
+    game->last_impact = impact;
     game->smooth_step = false;
     if (game->lives == 0) {
         game->ended = true;
@@ -277,14 +321,16 @@ Step GameStep(Game *game, Direction direction)
     if (!GameCanTurn(game->direction, direction)) direction = game->direction;
     Cell head = NextCell(GameSegment(game, 0), direction);
     game->last_booster = BOOST_NONE;
+    game->last_impact = IMPACT_NONE;
     game->chain_reward = false;
-    if (!InMap(game, head)) return Crash(game, head);
+    if (!InMap(game, head)) return Crash(game, head, IMPACT_WALL);
 
     Tile *tile = &game->map[head.y][head.x];
     bool grow = *tile == CARGO || *tile == CHARGED;
     /* The tail vacates on a non-growth step, so it is legal to enter it. */
-    if (*tile == ROCK || Covers(game, head, game->length - (grow ? 0 : 1))) {
-        return Crash(game, head);
+    if (*tile == ROCK) return Crash(game, head, IMPACT_ROCK);
+    if (Covers(game, head, game->length - (grow ? 0 : 1))) {
+        return Crash(game, head, IMPACT_BODY);
     }
 
     Step move = STEP_MOVED;
@@ -303,7 +349,7 @@ Step GameStep(Game *game, Direction direction)
     game->first = (game->first + Capacity(game) - 1) % Capacity(game);
     game->body[game->first] = head;
     game->direction = direction;
-    game->smooth_step = move != STEP_WARPED;
+    game->smooth_step = true;
     if (!grow) {
         if (game->chain_left > 0 && --game->chain_left == 0) game->chain_count = 0;
         return move;
@@ -312,7 +358,8 @@ Step GameStep(Game *game, Direction direction)
     ++game->length;
     RegisterDelivery(game);
     if (*tile == CHARGED) ApplyBooster(game);
-    if (game->last_booster == BOOST_SHRINK) game->smooth_step = false;
+    /* The kept tail slides from its own old cell even when the booster removes segments. */
+    if (game->last_booster == BOOST_SHRINK) game->old_tail = GameSegment(game, game->length);
     *tile = FLOOR;
     if (game->delivered >= game->goal) {
         game->food = (Cell){-1, -1};
@@ -334,11 +381,22 @@ Step GameStep(Game *game, Direction direction)
     return STEP_ATE;
 }
 
+Tile GamePaceTile(const Game *game)
+{
+    if (!game->map || game->length == 0) return FLOOR;
+    Cell head = GameSegment(game, 0);
+    Tile tile = game->map[head.y][head.x];
+    return tile == SLOW_ZONE || tile == FAST_ZONE ? tile : FLOOR;
+}
+
 float GameInterval(const Game *game)
 {
     const float starting_interval = 0.30f;
     float interval = starting_interval - 0.045f * (float)(game->sector - 1);
     if (game->pilot == PILOT_KITE) interval *= 0.88f;
+    Tile pace = GamePaceTile(game);
+    if (pace == SLOW_ZONE) interval *= 1.32f;
+    if (pace == FAST_ZONE) interval *= 0.76f;
     if (game->speed_left > 0) interval *= 0.66f;
     if (game->pulse_left > 0) interval *= 1.7f;
     return interval;

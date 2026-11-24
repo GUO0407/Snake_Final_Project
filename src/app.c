@@ -39,6 +39,12 @@ EM_JS(int, ReadBrowserLanguage, (void), {
 EM_JS(void, SetBrowserLanguage, (int chinese), {
     Module.setSignalLanguage(Boolean(chinese));
 })
+
+EM_JS(int, TakeDisplayCue, (void), {
+    const pending = Module.signalDisplayCue;
+    Module.signalDisplayCue = false;
+    return pending ? 1 : 0;
+})
 #endif
 
 typedef struct {
@@ -159,7 +165,7 @@ static void ApplyLanguage(const App *app)
 #ifdef __EMSCRIPTEN__
     SetBrowserLanguage(app->chinese);
 #else
-    SetWindowTitle(app->chinese ? "訊號線圈" : "Signal Coil");
+    SetWindowTitle(app->chinese ? "扭扭快遞" : "Wiggle Express");
 #endif
 }
 
@@ -168,6 +174,7 @@ static void ToggleLanguage(App *app)
     if (app->chinese_font.texture.id == GetFontDefault().texture.id) return;
     app->chinese = !app->chinese;
     ApplyLanguage(app);
+    AudioUI(app, NOTE_UI_TOGGLE);
 #ifndef __EMSCRIPTEN__
     FILE *file = fopen(LocalPath("signal-coil-language.txt"), "w");
     if (file) {
@@ -180,7 +187,7 @@ static void ToggleLanguage(App *app)
 bool AppInit(App *app)
 {
     SetConfigFlags(FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE);
-    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Signal Coil");
+    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Wiggle Express");
     if (!IsWindowReady()) return false;
     SetExitKey(KEY_NULL);
 #ifndef __EMSCRIPTEN__
@@ -238,6 +245,7 @@ static void ToggleDisplay(App *app)
 
 static void OpenSetup(App *app)
 {
+    AudioUI(app, NOTE_UI_BACK);
     GameDestroy(&app->game);
     app->screen = SETUP;
     app->invalid = false;
@@ -247,6 +255,7 @@ static void OpenSetup(App *app)
 static void EndSession(App *app)
 {
 #ifdef __EMSCRIPTEN__
+    AudioUI(app, NOTE_UI_BACK);
     GameDestroy(&app->game);
     app->screen = CLOSED;
 #else
@@ -260,15 +269,17 @@ static void StartRun(App *app)
     int height = atoi(app->dimensions[1]);
     if (width < MIN_EDGE || width > MAX_EDGE || height < MIN_EDGE || height > MAX_EDGE) {
         app->invalid = true;
+        AudioUI(app, NOTE_UI_ERROR);
         Announce(app, "Enter a value from 5 to 36 for each edge.", "長寬請各輸入 5 至 36。", "", "", 0);
         return;
     }
     if (!GameStart(&app->game, width, height, app->pilot)) {
         app->invalid = true;
+        AudioUI(app, NOTE_UI_ERROR);
         Announce(app, "Map allocation failed. Try a smaller grid.", "地圖建立失敗，請縮小尺寸。", "", "", 0);
         return;
     }
-    AudioStart(app);
+    AudioUI(app, NOTE_UI_START);
     app->screen = READY;
     app->recovery = false;
     app->invalid = false;
@@ -285,32 +296,43 @@ static void StartRun(App *app)
 static void SelectPilot(App *app, const Input *input)
 {
     for (int pilot = 0; pilot < PILOT_COUNT; ++pilot) {
-        if (Clicked(input, (Control)(CHOOSE_COIL + pilot))) app->pilot = (Pilot)pilot;
+        if (Clicked(input, (Control)(CHOOSE_COIL + pilot))) {
+            app->pilot = (Pilot)pilot;
+            AudioUI(app, NOTE_UI_SELECT);
+        }
     }
     int movement = Pressed(input, KEY_RIGHT) - Pressed(input, KEY_LEFT);
-    app->pilot = (Pilot)(((int)app->pilot + PILOT_COUNT + movement) % PILOT_COUNT);
+    if (movement != 0) {
+        app->pilot = (Pilot)(((int)app->pilot + PILOT_COUNT + movement) % PILOT_COUNT);
+        AudioUI(app, NOTE_UI_SELECT);
+    }
 }
 
 static void EditDimensions(App *app, const Input *input)
 {
-    if (Clicked(input, FIELD_WIDTH)) app->selected = 0;
-    if (Clicked(input, FIELD_HEIGHT)) app->selected = 1;
+    if (Clicked(input, FIELD_WIDTH) || Clicked(input, FIELD_HEIGHT)) {
+        app->selected = Clicked(input, FIELD_HEIGHT);
+        AudioUI(app, NOTE_UI_EDIT);
+    }
 
     /* Process digits and field changes in event order, even in the same frame. */
     for (int i = 0; i < input->count; ++i) {
         int key = input->keys[i];
         if (key == KEY_TAB) {
             app->selected = 1 - app->selected;
+            AudioUI(app, NOTE_UI_EDIT);
             continue;
         }
         char *field = app->dimensions[app->selected];
         int length = (int)strlen(field);
         if (key == KEY_BACKSPACE) {
             if (length > 0) field[length - 1] = '\0';
+            AudioUI(app, NOTE_UI_EDIT);
             continue;
         }
         if (key == KEY_DELETE) {
             field[0] = '\0';
+            AudioUI(app, NOTE_UI_EDIT);
             continue;
         }
         int digit;
@@ -321,6 +343,7 @@ static void EditDimensions(App *app, const Input *input)
         field[length++] = (char)('0' + digit);
         field[length] = '\0';
         app->invalid = false;
+        AudioUI(app, NOTE_UI_EDIT);
     }
 }
 
@@ -376,7 +399,10 @@ static void AnnounceDelivery(App *app, int old_sector)
 {
     Game *game = &app->game;
     Cell head = GameSegment(game, 0);
-    if (game->chain_reward) app->chain_notice_left = 2.2f;
+    if (game->chain_reward) {
+        app->chain_notice_left = 2.2f;
+        AudioPlay(app, NOTE_CHAIN);
+    }
     Burst(app, head, FLASH_CARGO, 14);
     AudioPlay(app, NOTE_CARGO);
     if (game->sector != old_sector) {
@@ -422,13 +448,37 @@ static void UpdateEffects(App *app, float elapsed)
     }
 }
 
+static void PlayImpact(const App *app)
+{
+    switch (app->game.last_impact) {
+        case IMPACT_WALL: AudioPlay(app, NOTE_WALL); break;
+        case IMPACT_ROCK: AudioPlay(app, NOTE_ROCK); break;
+        case IMPACT_BODY: AudioPlay(app, NOTE_BODY); break;
+        case IMPACT_NONE: break;
+    }
+}
+
+static void AnnounceZone(App *app, Tile previous)
+{
+    Tile current = GamePaceTile(&app->game);
+    if (current == previous) return;
+    if (current == SLOW_ZONE) {
+        AudioPlay(app, NOTE_SLOW);
+        Announce(app, "Slow zone", "緩速區", "Blue tiles slow movement.", "藍色地格會降低速度。", 1.6f);
+    } else if (current == FAST_ZONE) {
+        AudioPlay(app, NOTE_FAST);
+        Announce(app, "Fast zone", "加速區", "Pink tiles quicken movement.", "粉紅地格會提高速度。", 1.6f);
+    }
+}
+
 static void TakeStep(App *app)
 {
     Game *game = &app->game;
     int previous_sector = game->sector;
+    Tile previous_zone = GamePaceTile(game);
     Step result = GameStep(game, PopTurn(app));
     switch (result) {
-        case STEP_MOVED: break;
+        case STEP_MOVED: AnnounceZone(app, previous_zone); break;
         case STEP_WARPED:
             Burst(app, game->warp_entry, FLASH_GATE, 18);
             Burst(app, GameSegment(game, 0), FLASH_GATE, 18);
@@ -436,6 +486,7 @@ static void TakeStep(App *app)
             Announce(app, "Gate crossed", "穿越傳送門", "Same heading at the exit.", "離開時維持原方向。", 2.2f);
             break;
         case STEP_GATE_BLOCKED:
+            AudioPlay(app, NOTE_GATE_BLOCKED);
             Announce(app, "Gate blocked", "傳送門受阻", "Your body blocks the exit.", "蛇身擋住了出口。", 2.2f);
             break;
         case STEP_ATE:
@@ -444,7 +495,7 @@ static void TakeStep(App *app)
             break;
         case STEP_RESCUED:
             Burst(app, game->impact, FLASH_IMPACT, 24);
-            AudioPlay(app, NOTE_CRASH);
+            PlayImpact(app);
             app->recovery = true;
             app->ready_time = 1.6f;
             app->turn_count = 0;
@@ -456,16 +507,40 @@ static void TakeStep(App *app)
             app->won = result == STEP_WON;
             Burst(app, app->won ? GameSegment(game, 0) : game->impact,
                   app->won ? FLASH_SECTOR : FLASH_IMPACT, 30);
-            AudioPlay(app, app->won ? NOTE_WIN : NOTE_CRASH);
+            if (app->won) AudioPlay(app, NOTE_WIN);
+            else PlayImpact(app);
             SaveBest(app);
             app->screen = RESULT;
             break;
     }
 }
 
+static void AdvanceMotion(App *app, float remaining)
+{
+    Game *game = &app->game;
+    /* Consume time at the current pace until a step or timed effect changes it. */
+    while (remaining > 0 && app->screen == PLAY) {
+        float interval = GameInterval(game);
+        float to_step = fmaxf(0, (1 - app->phase) * interval);
+        float slice = fminf(remaining, to_step);
+        if (game->speed_left > 0) slice = fminf(slice, game->speed_left);
+        if (game->pulse_left > 0) slice = fminf(slice, game->pulse_left);
+        GameAdvanceTimers(game, slice);
+        remaining -= slice;
+        if (slice >= to_step) {
+            app->phase = 0;
+            TakeStep(app);
+        } else {
+            app->phase += slice / interval;
+        }
+    }
+}
+
 static void RunFrame(App *app, const Input *input, float elapsed)
 {
-    if (Pressed(input, KEY_P) || Pressed(input, KEY_ESCAPE) || !IsWindowFocused()) {
+    bool pause = Pressed(input, KEY_P) || Pressed(input, KEY_ESCAPE);
+    if (pause || !IsWindowFocused()) {
+        if (pause) AudioUI(app, NOTE_UI_PAUSE);
         app->before_pause = app->screen;
         app->screen = PAUSED;
         return;
@@ -473,8 +548,11 @@ static void RunFrame(App *app, const Input *input, float elapsed)
     ReadTurns(app, input);
     if (app->screen == READY) {
         app->ready_time -= elapsed;
-        if (app->ready_time <= 0) app->screen = PLAY;
-        return;
+        if (app->ready_time > 0) return;
+        elapsed = -app->ready_time;
+        app->screen = PLAY;
+        TakeStep(app);
+        if (app->screen != PLAY) return;
     }
     if (Pressed(input, KEY_SPACE) && GamePulse(&app->game)) {
         Announce(app, "Brake pulse", "煞車脈衝", "Slower for 2.5 seconds.", "減速 2.5 秒。", 2.5f);
@@ -482,13 +560,7 @@ static void RunFrame(App *app, const Input *input, float elapsed)
         AudioPlay(app, NOTE_PULSE);
     }
 
-    /* Preserve fractional progress when an effect changes the tick interval. */
-    app->phase += elapsed / GameInterval(&app->game);
-    GameAdvanceTimers(&app->game, elapsed);
-    while (app->phase >= 1 && app->screen == PLAY) {
-        app->phase -= 1;
-        TakeStep(app);
-    }
+    AdvanceMotion(app, elapsed);
 }
 
 void AppFrame(void *context)
@@ -502,15 +574,16 @@ void AppFrame(void *context)
     float elapsed = fminf(GetFrameTime(), 0.08f);
     if (app->screen != PAUSED) app->clock += elapsed;
     if (Pressed(&input, KEY_L) || Clicked(&input, LANGUAGE)) ToggleLanguage(app);
-#ifndef __EMSCRIPTEN__
+#ifdef __EMSCRIPTEN__
+    if (TakeDisplayCue()) AudioUI(app, NOTE_UI_TOGGLE);
+#else
     if (Pressed(&input, KEY_F) || Pressed(&input, KEY_F11) || Clicked(&input, FULL_SCREEN)) {
+        AudioUI(app, NOTE_UI_TOGGLE);
         ToggleDisplay(app);
     }
 #endif
     if ((app->screen == SETUP && Clicked(&input, AUDIO)) || Pressed(&input, KEY_M)) {
-        app->muted = !app->muted;
-        if (app->audio_ready) SetMasterVolume(app->muted ? 0.0f : 1.0f);
-        if (app->screen != SETUP) AudioStart(app);
+        AudioToggleMute(app);
     }
     switch (app->screen) {
         case SETUP:
@@ -522,6 +595,7 @@ void AppFrame(void *context)
         case READY: case PLAY: RunFrame(app, &input, elapsed); break;
         case PAUSED:
             if (Pressed(&input, KEY_P) || Pressed(&input, KEY_ESCAPE) || Clicked(&input, RESUME)) {
+                AudioUI(app, NOTE_UI_SELECT);
                 app->screen = app->before_pause;
             } else if (Clicked(&input, BACK_TO_SETUP) || Pressed(&input, KEY_Q)) {
                 OpenSetup(app);

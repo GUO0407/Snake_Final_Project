@@ -13,7 +13,10 @@ typedef enum {
     RESUME, BACK_TO_SETUP, NEW_RUN, END_SESSION, REOPEN
 } Control;
 typedef enum {
-    NOTE_CARGO, NOTE_BOOST, NOTE_SECTOR, NOTE_PULSE, NOTE_CRASH, NOTE_WIN, NOTE_GATE, NOTE_COUNT
+    NOTE_CARGO, NOTE_BOOST, NOTE_SECTOR, NOTE_PULSE, NOTE_CHAIN, NOTE_WIN,
+    NOTE_WALL, NOTE_ROCK, NOTE_BODY, NOTE_GATE, NOTE_GATE_BLOCKED, NOTE_SLOW, NOTE_FAST,
+    NOTE_UI_EDIT, NOTE_UI_SELECT, NOTE_UI_TOGGLE, NOTE_UI_START, NOTE_UI_ERROR,
+    NOTE_UI_PAUSE, NOTE_UI_BACK, NOTE_COUNT
 } Cue;
 typedef enum { FLASH_NONE, FLASH_CARGO, FLASH_SECTOR, FLASH_PULSE, FLASH_IMPACT, FLASH_GATE } Flash;
 
@@ -52,6 +55,8 @@ Rectangle ViewControl(Control control);
 Vector2 ViewPointer(Vector2 screen_point);
 void AudioStart(App *app);
 void AudioPlay(const App *app, Cue cue);
+void AudioUI(App *app, Cue cue);
+void AudioToggleMute(App *app);
 void AudioStop(App *app);
 
 #endif

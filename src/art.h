@@ -8,6 +8,8 @@ Color ArtPilotColor(Pilot pilot);
 void ArtPilotHead(Pilot pilot, Direction direction, Vector2 center, float radius, Color color);
 void ArtRock(Vector2 center, float size, float clock);
 void ArtGate(Vector2 center, float size, float clock);
+Color ArtZoneColor(Tile tile);
+void ArtZone(Vector2 center, float size, Tile tile);
 void ArtBoundary(Rectangle board, Color signal);
 
 #endif

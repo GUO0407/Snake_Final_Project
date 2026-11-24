@@ -103,6 +103,30 @@ void ArtGate(Vector2 center, float size, float clock)
     DrawCircleV(center, size * (0.058f + 0.013f * sinf(clock * 7)), RAYWHITE);
 }
 
+Color ArtZoneColor(Tile tile)
+{
+    return tile == SLOW_ZONE ? (Color){107, 208, 255, 255} : (Color){255, 132, 166, 255};
+}
+
+void ArtZone(Vector2 center, float size, Tile tile)
+{
+    Color accent = ArtZoneColor(tile);
+    float sign = tile == SLOW_ZONE ? -1 : 1;
+    float edge = size * 0.46f;
+    Rectangle pad = {center.x - edge, center.y - edge, edge * 2, edge * 2};
+    DrawRectangleRounded(pad, 0.19f, 6, Fade(accent, 0.19f));
+    DrawRectangleRoundedLinesEx(pad, 0.19f, 6, 1, Fade(accent, 0.42f));
+    for (int arrow = -1; arrow <= 1; arrow += 2) {
+        float y = (float)arrow * size * 0.135f;
+        Vector2 tip = Offset(center, 0, y - sign * size * 0.13f);
+        float width = fmaxf(1, size * 0.061f);
+        DrawLineEx(Offset(center, -size * 0.18f, y + sign * size * 0.06f),
+                   tip, width, accent);
+        DrawLineEx(tip, Offset(center, size * 0.18f, y + sign * size * 0.06f),
+                   width, accent);
+    }
+}
+
 void ArtBoundary(Rectangle board, Color signal)
 {
     const Rectangle rim = {board.x - 6, board.y - 6, board.width + 12, board.height + 12};

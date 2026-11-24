@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0a1217">
-    <title>Signal Coil</title>
+    <title>Wiggle Express</title>
     <style>
         html, body { width: 100%; height: 100%; margin: 0; }
         body {
@@ -77,8 +77,8 @@
         </div>
         <div id="viewport">
             <canvas id="canvas" width="1120" height="720" tabindex="0"
-                    aria-label="Signal Coil. Use WASD or the arrow keys to steer."></canvas>
-            <p id="status" role="status">Loading Signal Coil…</p>
+                    aria-label="Wiggle Express. Use WASD or the arrow keys to steer."></canvas>
+            <p id="status" role="status">Loading Wiggle Express…</p>
         </div>
     </main>
     <script>
@@ -108,14 +108,14 @@
         function setSignalLanguage(chinese) {
             Module.signalChinese = chinese;
             document.documentElement.lang = chinese ? 'zh-TW' : 'en';
-            document.title = chinese ? '訊號線圈' : 'Signal Coil';
+            document.title = chinese ? '扭扭快遞' : 'Wiggle Express';
             canvas.setAttribute('aria-label', chinese
-                ? '訊號線圈。使用 WASD 或方向鍵移動，按 L 切換語言。'
-                : 'Signal Coil. Use WASD or the arrow keys to steer. Press L to switch languages.');
+                ? '扭扭快遞。使用 WASD 或方向鍵移動，按 L 切換語言。'
+                : 'Wiggle Express. Use WASD or the arrow keys to steer. Press L to switch languages.');
             status.textContent = aborted
                 ? (chinese ? '遊戲無法啟動。請啟用 WebGL 後重新載入。'
-                           : 'Signal Coil could not start. Reload with WebGL enabled.')
-                : (chinese ? '正在載入訊號線圈…' : 'Loading Signal Coil…');
+                           : 'Wiggle Express could not start. Reload with WebGL enabled.')
+                : (chinese ? '正在載入扭扭快遞…' : 'Loading Wiggle Express…');
             displayCopy();
             try { localStorage.setItem('signal-coil-language', chinese ? 'zh-TW' : 'en'); }
             catch {}
@@ -130,6 +130,7 @@
             openPlayer.hidden = window.parent === window;
         }
         async function toggleFullScreen() {
+            Module.signalDisplayCue = true;
             try {
                 if (document.fullscreenElement === player) {
                     await document.exitFullscreen();

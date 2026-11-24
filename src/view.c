@@ -147,7 +147,7 @@ static void Background(void)
 static void Header(const App *app)
 {
     Mark(49, 35);
-    Text(app, Local(app, "Signal Coil", "訊號線圈"), 98, 33, 26, INK);
+    Text(app, Local(app, "Wiggle Express", "扭扭快遞"), 98, 33, 26, INK);
     Mono(app, Local(app, "CARGO RELAY", "貨運中繼站"), 99, 62, 14, MUTED);
     if (app->chinese_font.texture.id != GetFontDefault().texture.id) {
         Button(app, LANGUAGE, Local(app, "繁體中文 (L)", "English (L)"), false);
@@ -228,9 +228,9 @@ static void DrawPilotPicker(const App *app)
 
 static void DrawSetup(const App *app)
 {
-    Text(app, Local(app, "Signal", "訊號"), 60, 117, 88, INK);
-    Text(app, Local(app, "Coil", "線圈"), 60, 200, 88, MINT);
-    Text(app, Local(app, "Thread the debris field.", "穿過碎片場，完成貨運任務。"), 64, 304, 26, INK);
+    Text(app, Local(app, "Wiggle", "扭扭"), 60, 117, 88, INK);
+    Text(app, Local(app, "Express", "快遞"), 60, 200, 88, MINT);
+    Text(app, Local(app, "Weave through the cargo lanes.", "穿過障礙，把貨物送到站。"), 64, 304, 26, INK);
     Text(app, Local(app, "Link deliveries and find shortcuts.", "連續取貨，利用傳送門抄近路。"), 64, 341, 21, MUTED);
     DimensionField(app, 0, Local(app, "GRID WIDTH", "地圖寬度"));
     DimensionField(app, 1, Local(app, "GRID LENGTH", "地圖長度"));
@@ -294,6 +294,8 @@ static void DrawTile(const App *app, BoardView board, int x, int y, Tile tile)
         if (tile == CHARGED) Diamond(center, size * 0.10f, DEEP);
     } else if (tile == GATE) {
         ArtGate(center, size, app->clock);
+    } else if (tile == SLOW_ZONE || tile == FAST_ZONE) {
+        ArtZone(center, size, tile);
     } else {
         DrawCircleV(center, 1, Fade(MUTED, 0.22f));
     }
@@ -308,7 +310,7 @@ static Vector2 DrawPosition(const App *app, BoardView board, int index)
     Cell old = index + 1 < game->length ? GameSegment(game, index + 1) : game->old_tail;
     if (GameDistance(current, old) > 1) return next;
     Vector2 previous = CenterCell(board, old);
-    const float progress = fminf(1, app->phase / 0.65f);
+    const float progress = app->phase;
     return (Vector2){previous.x + (next.x - previous.x) * progress,
                      previous.y + (next.y - previous.y) * progress};
 }
@@ -447,11 +449,21 @@ static void DrawSidebar(const App *app)
     if (game->speed_left > 0) {
         Mono(app, TextFormat(Local(app, "SPEED  %.1fs", "加速 %.1f 秒"), game->speed_left), 824, 599, 16, AMBER);
         DrawMeter(824, 620, 217, game->speed_left / 5, AMBER);
+    } else {
+        Tile zone = GamePaceTile(game);
+        if (zone == SLOW_ZONE || zone == FAST_ZONE) {
+            Mono(app, zone == SLOW_ZONE ? Local(app, "ON SLOW TILES", "目前位於緩速區") :
+                 Local(app, "ON FAST TILES", "目前位於加速區"), 824, 606, 16, ArtZoneColor(zone));
+        }
     }
 }
 
 static void DrawRun(const App *app)
 {
+    DrawCircle(58, 106, 4, ArtZoneColor(SLOW_ZONE));
+    Text(app, Local(app, "Slow zone", "緩速區"), 70, 97, 16, ArtZoneColor(SLOW_ZONE));
+    DrawCircle(192, 106, 4, ArtZoneColor(FAST_ZONE));
+    Text(app, Local(app, "Fast zone", "加速區"), 204, 97, 16, ArtZoneColor(FAST_ZONE));
     DrawBoard(app);
     DrawSidebar(app);
     Mono(app, TextFormat(Local(app, "%02d x %02d GRID", "%02d x %02d 格"), app->game.width, app->game.height),

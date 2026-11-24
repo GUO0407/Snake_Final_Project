@@ -1,12 +1,13 @@
 #include "game.h"
 
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 static void CheckLayout(Game *game)
 {
-    int cargo = 0, rocks = 0;
+    int cargo = 0, rocks = 0, slow = 0, fast = 0;
     assert(!game->gates_open && game->chain_count == 0);
     assert(game->map[game->food.y][game->food.x] == CARGO);
     for (int y = 0; y < game->height; ++y) {
@@ -17,6 +18,8 @@ static void CheckLayout(Game *game)
                 continue;
             }
             if (game->map[y][x] == CARGO) ++cargo;
+            if (game->map[y][x] == SLOW_ZONE) ++slow;
+            if (game->map[y][x] == FAST_ZONE) ++fast;
             int exits = (x > 0 && game->map[y][x - 1] != ROCK) +
                         (x + 1 < game->width && game->map[y][x + 1] != ROCK) +
                         (y > 0 && game->map[y - 1][x] != ROCK) +
@@ -25,11 +28,15 @@ static void CheckLayout(Game *game)
         }
     }
     assert(cargo == 1 && rocks == game->rocks && rocks > 0);
+    assert(slow >= 2 && fast >= 2);
     for (int i = 0; i < START_LENGTH; ++i) {
         Cell cell = GameSegment(game, i);
         assert(game->map[cell.y][cell.x] == FLOOR);
     }
-    for (int x = 0; x < 5; ++x) assert(game->map[game->height / 2][x] != ROCK);
+    for (int x = 0; x < 5; ++x) {
+        Tile tile = game->map[game->height / 2][x];
+        assert(tile == FLOOR || tile == CARGO);
+    }
 }
 
 static void TestLayouts(void)
@@ -74,10 +81,12 @@ static void TestMovement(void)
     game.map[2][4] = FLOOR;
     assert(GameStep(&game, EAST) == STEP_MOVED);
     assert(GameStep(&game, EAST) == STEP_LOST && game.ended);
+    assert(game.last_impact == IMPACT_WALL);
 
     assert(GameStart(&game, 6, 5, PILOT_COIL));
     game.map[1][2] = ROCK;
     assert(GameStep(&game, NORTH) == STEP_LOST);
+    assert(game.last_impact == IMPACT_ROCK);
 
     assert(GameStart(&game, 6, 5, PILOT_COIL));
     game.body[0] = (Cell){2, 2};
@@ -92,6 +101,7 @@ static void TestMovement(void)
     game.length = 5;
     game.map[3][3] = FLOOR;
     assert(GameStep(&game, SOUTH) == STEP_LOST);
+    assert(game.last_impact == IMPACT_BODY);
     GameDestroy(&game);
     puts("PASS: growth, reverse rejection, wall, rock, vacating tail and self collision");
 }
@@ -121,6 +131,7 @@ static void TestBoosters(void)
                 break;
             case BOOST_SHRINK:
                 assert(game.length == START_LENGTH);
+                assert(game.smooth_step && GameSameCell(game.old_tail, (Cell){0, 4}));
                 break;
             case BOOST_LIFE: {
                 assert(game.lives == 1);
@@ -213,6 +224,7 @@ static void TestGateTraversal(void)
     Game game = {0};
     ArrangeGateStep(&game);
     assert(GameStep(&game, EAST) == STEP_WARPED);
+    assert(game.smooth_step);
     assert(GameSameCell(GameSegment(&game, 0), game.gates[1]));
     assert(GameSameCell(GameSegment(&game, 1), (Cell){2, 4}));
     assert(GameSameCell(game.warp_entry, game.gates[0]));
@@ -305,6 +317,31 @@ static void TestPilots(void)
     puts("PASS: pilot loadouts, speed trade-off, shield use and clean restart");
 }
 
+static void TestPaceZones(void)
+{
+    Game game = {0};
+    assert(GameStart(&game, 9, 8, PILOT_COIL));
+    const float base = GameInterval(&game);
+    game.map[game.food.y][game.food.x] = FLOOR;
+    game.map[4][3] = SLOW_ZONE;
+    game.map[4][4] = FAST_ZONE;
+    game.map[4][5] = FLOOR;
+
+    assert(GameStep(&game, EAST) == STEP_MOVED && GamePaceTile(&game) == SLOW_ZONE);
+    assert(fabsf(GameInterval(&game) - base * 1.32f) < 0.0001f);
+    assert(game.length == START_LENGTH && game.delivered == 0);
+    assert(GameStep(&game, EAST) == STEP_MOVED && GamePaceTile(&game) == FAST_ZONE);
+    assert(fabsf(GameInterval(&game) - base * 0.76f) < 0.0001f);
+    assert(GamePulse(&game));
+    game.speed_left = 1.0f;
+    assert(fabsf(GameInterval(&game) - base * 0.76f * 1.7f * 0.66f) < 0.0001f);
+    GameAdvanceTimers(&game, 2.5f);
+    assert(GameStep(&game, EAST) == STEP_MOVED && GamePaceTile(&game) == FLOOR);
+    assert(GameInterval(&game) == base);
+    GameDestroy(&game);
+    puts("PASS: slow and fast tile intervals, effect stacking and return to normal pace");
+}
+
 int main(void)
 {
     TestLayouts();
@@ -315,5 +352,6 @@ int main(void)
     TestGateTraversal();
     TestCargoChain();
     TestPilots();
+    TestPaceZones();
     return 0;
 }
