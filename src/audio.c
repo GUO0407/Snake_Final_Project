@@ -56,7 +56,7 @@ void AudioStart(App *app)
         [NOTE_PASSIVE]      = {550, 1160, 0.29f, 0.47f, 0.00f, 8100},
         [NOTE_UI_WIDTH]     = {400, 535, 0.10f, 0.13f, 0.00f, 5300},
         [NOTE_UI_LENGTH]    = {570, 710, 0.10f, 0.13f, 0.00f, 5300},
-        [NOTE_UI_TAB]       = {835, 1110, 0.11f, 0.28f, 0.00f, 5900},
+        [NOTE_UI_TAB]       = {1175, 1470, 0.11f, 0.28f, 0.00f, 5900},
         [NOTE_UI_BACKSPACE] = {560, 280, 0.10f, 0.10f, 0.06f, 5800},
         [NOTE_UI_DELETE]    = {315, 155, 0.14f, 0.23f, 0.16f, 6000},
         [NOTE_UI_COIL]      = {470, 790, 0.14f, 0.30f, 0.00f, 6200},
