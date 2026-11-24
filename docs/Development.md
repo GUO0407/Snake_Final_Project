@@ -15,6 +15,7 @@ I designed and wrote the initial C11 scaffold and completed the development work
 | Playable interface | Generated the Raylib app, procedural interface and audio, controls, persistence, sector progression, and brake mechanic. | `src/app.c`, `src/view.c`, `src/audio.c`, and interface commit. |
 | Builds | Installed the pinned Raylib and Emscripten tools, created reproducible builds, and prepared upload archives. | `scripts/build.ps1`, `web/shell.html`, and distribution commit. |
 | Submission prep | Drafted the English README, timed scripts, live editing steps, and rubric checks. | README and `docs/`. |
+| Input method compatibility | Kept Windows text composition out of the game window and passed browser physical key codes to the existing game controls. | `src/desktop_input.c`, `web/shell.html`, `src/app.c`, and the keyboard checks. |
 
 ## AI 使用 (Use of AI)
 

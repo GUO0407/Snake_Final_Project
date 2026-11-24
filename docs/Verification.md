@@ -30,6 +30,8 @@ The updated desktop build exposes resize and maximize controls. A native test re
 
 The bilingual Windows build opened with the English title, switched to the Traditional Chinese title on L, and restored the language on restart. The test used a separate copy of the package.
 
+A Win32 probe assigned IME contexts to two windows and verified that the game's input helper removed only the target window's context. The rebuilt executable launched from a separate copy, switched language on L, and closed normally.
+
 ## HTML5
 
 The Web build used Emscripten SDK 4.0.20. The Windows and Web builds use the same C files. The browser package includes its HTML shell, JS loader, WebAssembly and local assets. The archive entry paths and the Wasm header were verified.
@@ -45,6 +47,8 @@ In the movement update, the snake's visible head kept moving across the last thi
 The rule update was tested in Chrome with the English and Chinese setup. The same replay crossed the snake's body in overlap mode and crashed in Classic. The exit arrow pointed west before a queued gate entry and remained visible on arrival. Audio output was captured on entry and the next tile in both speed zones.
 
 Chrome captures confirmed that the board and HUD stay pixel-identical when pausing during countdown and during an active brake pulse. Both footer buttons worked. PCM samples for 1, 9, Backspace, Tab, W, and A had distinct measured pitches. A played gate crossing recharged Coil's second brake slot.
+
+Chrome checks simulated composition key events with `key` set to `Process`, legacy key code 229, and a physical `code`. They verified language, pilot, body rule and sound changes, digit and keypad editing, launch at 5 × 7, pause, resume and return to setup. WASD, Space and R reached the C input queue. Chrome also verified full screen through F with `key` set to `Process` and checked that ordinary key presses still worked.
 
 ## Live-change rehearsal
 
