@@ -45,7 +45,7 @@ try {
             if ($LASTEXITCODE -ne 0) { throw 'Desktop Raylib build failed.' }
         }
         $exe = Join-Path $out 'SignalCoil.exe'
-        & gcc @warnings -O2 -I $raylib @gameSources $lib -lopengl32 -lgdi32 -lwinmm -static-libgcc -mwindows -o $exe
+        & gcc @warnings -O2 -I $raylib @gameSources $lib -lopengl32 -lgdi32 -lwinmm -limm32 -static-libgcc -mwindows -o $exe
         if ($LASTEXITCODE -ne 0) { throw 'Windows game build failed.' }
         Copy-Item -LiteralPath assets -Destination $out -Recurse -Force
         $packageFiles = @($exe, (Join-Path $out 'assets'))

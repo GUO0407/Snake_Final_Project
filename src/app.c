@@ -1,4 +1,5 @@
 #include "app.h"
+#include "desktop_input.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -28,6 +29,10 @@ EM_JS(int, ReadBrowserClick, (float *x, float *y), {
     return 1;
 })
 
+EM_JS(int, ReadBrowserKey, (void), {
+    return Module.signalKeys.shift() || 0;
+})
+
 EM_JS(int, BrowserCanvasWidth, (void), {
     return Module.signalWidth || Module.canvas.width;
 })
@@ -54,10 +59,19 @@ typedef struct {
     Vector2 pointer;
 } Input;
 
+static int ReadKey(void)
+{
+#ifdef __EMSCRIPTEN__
+    return ReadBrowserKey();
+#else
+    return GetKeyPressed();
+#endif
+}
+
 static Input ReadInput(void)
 {
     Input input = {0};
-    for (int key = GetKeyPressed(); key; key = GetKeyPressed()) {
+    for (int key = ReadKey(); key; key = ReadKey()) {
         if (input.count < (int)(sizeof input.keys / sizeof input.keys[0])) {
             input.keys[input.count++] = key;
         }
@@ -191,6 +205,7 @@ bool AppInit(App *app)
     if (!IsWindowReady()) return false;
     SetExitKey(KEY_NULL);
 #ifndef __EMSCRIPTEN__
+    DisableWindowIme(GetWindowHandle());
     SetWindowMinSize(720, 460);
     SetTargetFPS(60);
 #endif

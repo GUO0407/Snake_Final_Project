@@ -88,6 +88,18 @@
         const fullscreen = document.getElementById('fullscreen');
         const displayHelp = document.getElementById('display-help');
         const openPlayer = document.getElementById('open-player');
+        // Translate physical key names to Raylib 5.5 KeyboardKey values.
+        const physicalKeys = {
+            KeyA: 65, KeyB: 66, KeyD: 68, KeyL: 76, KeyM: 77,
+            KeyP: 80, KeyQ: 81, KeyR: 82, KeyS: 83, KeyW: 87,
+            Space: 32, Escape: 256, Enter: 257, Tab: 258, Backspace: 259, Delete: 261,
+            ArrowRight: 262, ArrowLeft: 263, ArrowDown: 264, ArrowUp: 265,
+            Digit0: 48, Digit1: 49, Digit2: 50, Digit3: 51, Digit4: 52,
+            Digit5: 53, Digit6: 54, Digit7: 55, Digit8: 56, Digit9: 57,
+            Numpad0: 320, Numpad1: 321, Numpad2: 322, Numpad3: 323, Numpad4: 324,
+            Numpad5: 325, Numpad6: 326, Numpad7: 327, Numpad8: 328, Numpad9: 329,
+            NumpadEnter: 335
+        };
         let aborted = false;
         function savedLanguage() {
             try { return localStorage.getItem('signal-coil-language') === 'zh-TW'; }
@@ -161,17 +173,22 @@
             };
         });
         canvas.addEventListener('keydown', event => {
-            if (event.key.toLowerCase() === 'f' && !event.repeat &&
-                !event.ctrlKey && !event.metaKey && !event.altKey) {
+            if (event.ctrlKey || event.metaKey || event.altKey) return;
+            // An IME can report key as "Process" while code still identifies the physical key.
+            if (event.code === 'KeyF') {
                 event.preventDefault();
-                toggleFullScreen();
+                if (!event.repeat) toggleFullScreen();
+                return;
             }
-            if (['Tab', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
-                event.preventDefault();
-            }
+            const key = physicalKeys[event.code];
+            if (typeof key !== 'number') return;
+            event.preventDefault();
+            if (!event.repeat && Module.signalKeys.length < 32) Module.signalKeys.push(key);
         });
+        canvas.addEventListener('blur', () => { Module.signalKeys.length = 0; });
         var Module = {
             canvas,
+            signalKeys: [],
             setSignalLanguage,
             onRuntimeInitialized() {
                 status.hidden = true;

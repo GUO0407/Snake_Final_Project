@@ -75,6 +75,8 @@ On Windows, drag the window edge or use the maximize button. In the HTML5 player
 
 Click the game once to focus it if browser keyboard input is inactive. Ending a run with Q closes the Windows application. In a browser, it ends the session and offers a return to setup.
 
+Shortcuts use the same physical keys with English or Chinese input selected. The Windows game window disables text composition for its own controls, and the browser player reads the physical key even when an input method reports a composition event. The dimension fields accept digits from the top row and numeric keypad.
+
 English is the first-launch default. Choose Traditional Chinese in the header to translate the setup, HUD, pause, and result screens. The preference is saved locally.
 
 ## Features
