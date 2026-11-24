@@ -18,7 +18,48 @@ EM_JS(void, WriteBrowserBest, (int score), {
     try { localStorage.setItem('signal-coil-best', String(score)); }
     catch (_) {}
 })
+
+EM_JS(int, ReadBrowserClick, (float *x, float *y), {
+    const click = Module.signalClick;
+    if (!click) return 0;
+    Module.signalClick = null;
+    HEAPF32[x >> 2] = click.x;
+    HEAPF32[y >> 2] = click.y;
+    return 1;
+})
 #endif
+
+typedef struct {
+    int keys[32];
+    int count;
+    bool click;
+    Vector2 pointer;
+} Input;
+
+static Input ReadInput(void)
+{
+    Input input = {0};
+    for (int key = GetKeyPressed(); key; key = GetKeyPressed()) {
+        if (input.count < (int)(sizeof input.keys / sizeof input.keys[0])) {
+            input.keys[input.count++] = key;
+        }
+    }
+#ifdef __EMSCRIPTEN__
+    input.click = ReadBrowserClick(&input.pointer.x, &input.pointer.y);
+#else
+    input.click = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    input.pointer = GetMousePosition();
+#endif
+    return input;
+}
+
+static bool Pressed(const Input *input, int key)
+{
+    for (int i = 0; i < input->count; ++i) {
+        if (input->keys[i] == key) return true;
+    }
+    return false;
+}
 
 static const char *LocalPath(const char *file)
 {
@@ -79,8 +120,8 @@ bool AppInit(App *app)
     SetTargetFPS(60);
 #endif
     srand((unsigned)time(NULL));
-    app->sans = LoadTypeface("assets/SpaceGrotesk.ttf", 96);
-    app->mono = LoadTypeface("assets/SpaceMono.ttf", 48);
+    app->sans = LoadTypeface("assets/SpaceGrotesk.ttf", 52);
+    app->mono = LoadTypeface("assets/SpaceMono.ttf", 28);
     strcpy(app->dimensions[0], "16");
     strcpy(app->dimensions[1], "12");
     app->best = ReadBest();
@@ -103,10 +144,9 @@ static void Announce(App *app, const char *title, const char *detail, float seco
     app->notice_left = seconds;
 }
 
-static bool Clicked(Control control)
+static bool Clicked(const Input *input, Control control)
 {
-    return IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
-           CheckCollisionPointRec(GetMousePosition(), ViewControl(control));
+    return input->click && CheckCollisionPointRec(input->pointer, ViewControl(control));
 }
 
 static void OpenSetup(App *app)
@@ -154,15 +194,15 @@ static void StartRun(App *app)
     memset(app->particles, 0, sizeof app->particles);
 }
 
-static void EditDimensions(App *app)
+static void EditDimensions(App *app, const Input *input)
 {
-    if (Clicked(FIELD_WIDTH)) app->selected = 0;
-    if (Clicked(FIELD_HEIGHT)) app->selected = 1;
-    if (IsKeyPressed(KEY_TAB)) app->selected = 1 - app->selected;
+    if (Clicked(input, FIELD_WIDTH)) app->selected = 0;
+    if (Clicked(input, FIELD_HEIGHT)) app->selected = 1;
+    if (Pressed(input, KEY_TAB)) app->selected = 1 - app->selected;
     char *field = app->dimensions[app->selected];
     int length = (int)strlen(field);
-    if (IsKeyPressed(KEY_BACKSPACE) && length > 0) field[--length] = '\0';
-    if (IsKeyPressed(KEY_DELETE)) field[length = 0] = '\0';
+    if (Pressed(input, KEY_BACKSPACE) && length > 0) field[--length] = '\0';
+    if (Pressed(input, KEY_DELETE)) field[length = 0] = '\0';
     for (int character = GetCharPressed(); character; character = GetCharPressed()) {
         if (character < '0' || character > '9') continue;
         if (length == 2) length = 0;
@@ -180,10 +220,10 @@ static void QueueTurn(App *app, Direction turn)
     }
 }
 
-static void ReadTurns(App *app)
+static void ReadTurns(App *app, const Input *input)
 {
-    for (int key = GetKeyPressed(); key; key = GetKeyPressed()) {
-        switch (key) {
+    for (int i = 0; i < input->count; ++i) {
+        switch (input->keys[i]) {
             case KEY_W: case KEY_UP: QueueTurn(app, NORTH); break;
             case KEY_D: case KEY_RIGHT: QueueTurn(app, EAST); break;
             case KEY_S: case KEY_DOWN: QueueTurn(app, SOUTH); break;
@@ -291,20 +331,20 @@ static void TakeStep(App *app)
     }
 }
 
-static void RunFrame(App *app, float elapsed)
+static void RunFrame(App *app, const Input *input, float elapsed)
 {
-    if (IsKeyPressed(KEY_P) || IsKeyPressed(KEY_ESCAPE) || !IsWindowFocused()) {
+    if (Pressed(input, KEY_P) || Pressed(input, KEY_ESCAPE) || !IsWindowFocused()) {
         app->before_pause = app->screen;
         app->screen = PAUSED;
         return;
     }
-    ReadTurns(app);
+    ReadTurns(app, input);
     if (app->screen == READY) {
         app->ready_time -= elapsed;
         if (app->ready_time <= 0) app->screen = PLAY;
         return;
     }
-    if (IsKeyPressed(KEY_SPACE) && GamePulse(&app->game)) {
+    if (Pressed(input, KEY_SPACE) && GamePulse(&app->game)) {
         Announce(app, "Brake pulse", "Movement slowed for 2.5 seconds", 2.5f);
         Burst(app, GameSegment(&app->game, 0), FLASH_PULSE, 14);
         AudioPlay(app, NOTE_PULSE);
@@ -322,33 +362,35 @@ static void RunFrame(App *app, float elapsed)
 void AppFrame(void *context)
 {
     App *app = context;
+    Input input = ReadInput();
     float elapsed = fminf(GetFrameTime(), 0.08f);
     if (app->screen != PAUSED) app->clock += elapsed;
-    if ((app->screen == SETUP && Clicked(AUDIO)) || IsKeyPressed(KEY_M)) {
+    if ((app->screen == SETUP && Clicked(&input, AUDIO)) || Pressed(&input, KEY_M)) {
         app->muted = !app->muted;
         if (app->audio_ready) SetMasterVolume(app->muted ? 0.0f : 1.0f);
         if (app->screen != SETUP) AudioStart(app);
     }
     switch (app->screen) {
         case SETUP:
-            EditDimensions(app);
-            if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) || Clicked(LAUNCH)) StartRun(app);
+            EditDimensions(app, &input);
+            if (Pressed(&input, KEY_ENTER) || Pressed(&input, KEY_KP_ENTER) ||
+                Clicked(&input, LAUNCH)) StartRun(app);
             break;
-        case READY: case PLAY: RunFrame(app, elapsed); break;
+        case READY: case PLAY: RunFrame(app, &input, elapsed); break;
         case PAUSED:
-            if (IsKeyPressed(KEY_P) || IsKeyPressed(KEY_ESCAPE) || Clicked(RESUME)) {
+            if (Pressed(&input, KEY_P) || Pressed(&input, KEY_ESCAPE) || Clicked(&input, RESUME)) {
                 app->screen = app->before_pause;
-            } else if (Clicked(BACK_TO_SETUP) || IsKeyPressed(KEY_Q)) {
+            } else if (Clicked(&input, BACK_TO_SETUP) || Pressed(&input, KEY_Q)) {
                 OpenSetup(app);
             }
             break;
         case RESULT:
-            if (IsKeyPressed(KEY_ENTER) || Clicked(NEW_RUN)) OpenSetup(app);
-            else if (IsKeyPressed(KEY_R)) StartRun(app);
-            else if (IsKeyPressed(KEY_Q) || Clicked(END_SESSION)) EndSession(app);
+            if (Pressed(&input, KEY_ENTER) || Clicked(&input, NEW_RUN)) OpenSetup(app);
+            else if (Pressed(&input, KEY_R)) StartRun(app);
+            else if (Pressed(&input, KEY_Q) || Clicked(&input, END_SESSION)) EndSession(app);
             break;
         case CLOSED:
-            if (IsKeyPressed(KEY_ENTER) || Clicked(REOPEN)) OpenSetup(app);
+            if (Pressed(&input, KEY_ENTER) || Clicked(&input, REOPEN)) OpenSetup(app);
             break;
     }
     if (app->screen != PAUSED) UpdateEffects(app, elapsed);
