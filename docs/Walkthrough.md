@@ -16,13 +16,13 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 0:00–0:40 · What the player does
 
-“This is Wiggle Express, a Snake game about carrying cargo through three debris sectors. Coil has the normal pace, Kite trades a faster pace for an extra brake, and Shell starts with a shield. I will choose Coil and Classic on an eleven by seven field. WASD changes my direction. Mint cargo counts toward my delivery goal, amber cargo awards a random booster, and Space activates a brake pulse.”
+“This is Wiggle Express, a Snake game about carrying cargo through three debris sectors. Coil can recharge by warping, Kite keeps cargo chains alive for longer, and Shell rebuilds shields from deliveries. I will choose Coil and Classic on an eleven by seven field. WASD steers, amber cargo awards a random booster, and Space activates a brake pulse.”
 
 ## 0:40–1:35 · Entry point and structure
 
 “The game is written in C11 with Raylib. In `main.c`, I allocate one zero-initialized `App` and pass its address to the app functions. On Windows there is a short loop that dispatches frames and then frees resources. The browser schedules the same frame function through Emscripten and receives the same app address. The screenshots on screen are produced by the C renderer in both builds.
 
-“`AppFrame` handles the current screen. Setup edits dimensions. Ready accepts turns while the countdown runs. Play advances the rules. Pause holds the current run and its effect timers. Result shows either relay complete or signal lost. Files are split by responsibility. `game.c` owns rules, `app.c` owns input and timing, `view.c` draws the state, and `audio.c` builds the sound cues. The rules can run in tests without opening a window.”
+“`AppFrame` handles the current screen. Setup edits dimensions. Ready accepts turns while the countdown runs. Play advances the rules. Pause holds the run and its effect timers while the view keeps the board visible. The footer provides resume and setup controls. `game.c` owns rules, `app.c` owns input and timing, `view.c` draws the state, and `audio.c` builds the sound cues.”
 
 ## 1:35–3:15 · Map, allocation and placement
 
@@ -50,7 +50,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 “When Sector 2 opens, `OpenGates` samples two free tiles outside the bay. `GameGateAhead` uses the next queued turn to preview the paired exit and heading. Classic checks the snake's body, and overlap mode lets the head cross it. The two modes share wall and debris collisions. The gate has its own synthesized cue.
 
-“Space spends one brake charge. Deliver four cargo or chain three quick pickups to recharge it. Blue strips give more time for each move and pink strips give less. `AdvanceMotion` keeps fractional progress when the pace changes, and the renderer uses the full step interval to slide each segment. Settings actions, wall hits, gates and terrain transitions have distinct cues synthesized in `audio.c`. Press L to switch the HUD language.”
+“Space spends one brake charge. Deliver four cargo or chain three quick pickups to recharge it. Kite extends `GameChainWindow` from twelve moves to sixteen. Coil records the last sector to grant a warp charge, and Shell checks every fifth delivery for an empty shield. `AdvanceMotion` keeps fractional progress when the pace changes. The audio module synthesizes different cues for digits, turns, and game events.”
 
 ## 7:15–7:50 · Tests and packaging
 

@@ -8,7 +8,7 @@ This check maps the course rubric to source files, local test results, and submi
 | Booster system | 20% | `ApplyBooster`, `Crash`, and `GameInterval`. Tests activate all three random outcomes, check speed expiry and size reduction, and exercise shield recovery. | Implemented and locally tested. |
 | Functions | 10% | `src/main.c` delegates initialization, frame dispatch and cleanup. The rules, app, view and audio live in separate files. | Source checked. Explain the structure in the walkthrough. |
 | Pointers | 10% | `Game` owns five explicit `malloc` allocations. Map rows alias contiguous tile storage. State passes by pointer. Project C files declare no file-scope data. | Source and core symbols checked. Show ownership in the walkthrough. |
-| Advanced Part | 15% | Full-step interpolation, speed strips, event-driven sound, three pilots, bilingual UI, portals, sectors, brake pulses, cargo chains, and scalable display. | Implemented. Explain the algorithms and tools during the walkthrough. |
+| Advanced Part | 15% | Full-step interpolation, visible pause, distinct input sounds, three pilot passives, speed strips, bilingual UI, portals, sectors, brake pulses, cargo chains, and scalable display. | Implemented. Explain the algorithms and tools during the walkthrough. |
 | Architecture and comments | 5% | Comments explain ownership, random sampling, the tail exception, fractional tick timing, and audio generation. | Source reviewed and compiled with strict warnings. |
 | GitHub repository | 5% | Private repository with staged commits, English README, solo contribution table, build commands and supporting docs. | Pushed. Hosted links and TA access remain submission steps. |
 | Gameplay through itch.io | 5% | `dist/SignalCoil-HTML5.zip` has a root `index.html` and self-contained release files. | Local browser build checked. Hosted preview and class jam entry pending. |
@@ -16,7 +16,7 @@ This check maps the course rubric to source files, local test results, and submi
 
 ## Core rules
 
-All ten core suites passed with GCC and with WebAssembly under Node. They cover 320 seeded layouts, collisions in both modes, three boosters, recovery, the win condition, 192 seeded gate placements and pace timing. Gate tests verify that the preview agrees with actual traversal for both headings, the vacating tail, and body-covered exits.
+All eleven core suites passed with GCC and with WebAssembly under Node. They cover 320 seeded layouts, both collision modes, boosters, recovery, winning, gate placement and heading, pace timing, and the three pilot passives. The passive suite checks Coil's per-sector limit, Kite's extended window, and Shell's empty-shield condition.
 
 ```powershell
 & ./scripts/build.ps1 Test
@@ -43,6 +43,8 @@ Chrome also checked mouse and keyboard pilot selection, starting inventories for
 In the movement update, the snake's visible head kept moving across the last third of a regular step. A Chrome test verified PCM output for field editing, all three pilot buttons, language, sound, full screen, both launch outcomes, entry to each speed zone, a gate crossing, and an outer wall impact. A settings action remained silent after mute confirmation.
 
 The rule update was tested in Chrome with the English and Chinese setup. The same replay crossed the snake's body in overlap mode and crashed in Classic. The exit arrow pointed west before a queued gate entry and remained visible on arrival. Audio output was captured on entry and the next tile in both speed zones.
+
+Chrome captures confirmed that the board and HUD stay pixel-identical when pausing during countdown and during an active brake pulse. Both footer buttons worked. PCM samples for 1, 9, Backspace, Tab, W, and A had distinct measured pitches. A played gate crossing recharged Coil's second brake slot.
 
 ## Live-change rehearsal
 

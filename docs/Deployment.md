@@ -20,6 +20,8 @@ Choose Coil, Kite, or Shell to pilot a flexible carrier through the relay field.
 
 Type your grid width and length to begin. Use WASD or the arrow keys to steer, Space to brake, P to pause, M to toggle sound, and F for full screen. Press L to switch between English and Traditional Chinese. A 5 × 7 field makes for a short first run.
 
+Coil recharges a brake through a gate once per sector. Kite has a longer cargo-chain window. Shell can rebuild a spent shield after every five deliveries.
+
 Body overlap lets you cross your own trail. Choose Classic to include self-collisions. When a move is aimed into a violet gate, the arrow at the paired gate shows the exit heading.
 
 ## Before submission

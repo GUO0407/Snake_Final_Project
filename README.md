@@ -65,7 +65,7 @@ The build also discovers an activated SDK in `.tools/emsdk`. Open `http://127.0.
 | Launch | Enter or **Launch run** |
 | Steer | W / A / S / D or arrow keys |
 | Brake pulse | Space |
-| Pause or resume | P or Esc |
+| Pause or resume | P or Esc. The pause strip offers **Resume** and **Setup** below the board |
 | Full screen | F or **Full screen** in either build. F11 also works on Windows |
 | Toggle sound | M |
 | Switch UI language | L or the language button in the header |
@@ -93,10 +93,11 @@ English is the first-launch default. Choose Traditional Chinese in the header to
 - **Brake pulse.** Slow movement for 2.5 active seconds. Begin with one charge and restore one every four deliveries, up to three. Brake and speed modifiers can overlap and pause together.
 - **Cargo chains.** Collect three cargo with at most 12 moves between consecutive pickups to earn an additional brake charge. The HUD counts down the moves until the chain expires. A shield rescue resets the chain.
 - **Relay gates.** Sector 2 opens two linked violet gates. Before entry, a gold arrow on the paired gate shows the projected exit heading. The arrow stays briefly after the snake emerges. In Classic, a red cross marks a body-blocked path. Gates are placed away from the launch bay, snake, and cargo.
-- **Three pilots.** Coil uses the standard pace with one brake charge. Kite starts with two charges and moves faster. Shell starts with one shield and no brake charge. Each has its own color and head silhouette.
+- **Three pilot passives.** Coil can recover one brake charge from a successful warp per sector. Kite starts faster with two brakes and has 16 moves between pickups to preserve a chain. Shell starts with a shield and can restore one on every fifth delivery when its shield count is empty.
 - **Animated board art.** Procedurally drawn barricades have alternating warning stripes and blinking lights. Stripes along the rim mark the boundary, and the relay gates animate as rotating vortices.
 - **Scalable display.** Windows supports resizable and borderless full-screen play. The Web player supports full screen and increases its drawing resolution on larger and high-DPI displays. The layout keeps the board and larger HUD text in proportion.
-- **Continuous movement and audio.** The snake moves throughout each grid interval, with timing accounting for changes in terrain and timed effects. Settings, collisions, gates, zones, deliveries, and other events play short PCM cues generated in C.
+- **Continuous movement and audio.** The snake moves throughout each grid interval, with timing accounting for changes in terrain and timed effects. Digits, accepted turns, selection, editing, pause, and resume have distinct synthesized cues. Collisions, gates, zones, and deliveries have their own event sounds.
+- **Visible pause.** The board, HUD, countdown, and timers hold their current state. A footer strip provides resume and setup controls.
 - **Input and record.** A two-turn queue supports rapid corners while rejecting direct reversals. Window focus loss pauses the run. Best deliveries persist in a local file on Windows or browser local storage when available.
 
 ## Tools and Libraries Used
