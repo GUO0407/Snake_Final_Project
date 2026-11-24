@@ -59,6 +59,27 @@ static bool Covers(const Game *game, Cell cell, int count)
     return false;
 }
 
+static bool HitsBody(const Game *game, Cell cell, bool grow)
+{
+    return game->body_rule == RULE_CLASSIC && Covers(game, cell, game->length - (grow ? 0 : 1));
+}
+
+static Cell PairedGate(const Game *game, Cell entry)
+{
+    return game->gates[GameSameCell(entry, game->gates[0]) ? 1 : 0];
+}
+
+bool GameGateAhead(const Game *game, Direction direction, GateArrow *arrow)
+{
+    if (!game->gates_open || game->ended) return false;
+    if (!GameCanTurn(game->direction, direction)) direction = game->direction;
+    Cell entry = NextCell(GameSegment(game, 0), direction);
+    if (!InMap(game, entry) || game->map[entry.y][entry.x] != GATE) return false;
+    Cell exit = PairedGate(game, entry);
+    *arrow = (GateArrow){exit, direction, HitsBody(game, entry, false) || HitsBody(game, exit, false)};
+    return true;
+}
+
 static bool InLaunchBay(const Game *game, Cell cell)
 {
     return cell.y == game->height / 2 && cell.x < START_LENGTH + 2;
@@ -216,14 +237,15 @@ static bool PlaceFood(Game *game)
     return true;
 }
 
-bool GameStart(Game *game, int width, int height, Pilot pilot)
+bool GameStart(Game *game, int width, int height, Pilot pilot, BodyRule body_rule)
 {
     if (width < MIN_EDGE || height < MIN_EDGE || width > MAX_EDGE || height > MAX_EDGE ||
-        (unsigned)pilot >= PILOT_COUNT) {
+        (unsigned)pilot >= PILOT_COUNT || (unsigned)body_rule > RULE_CLASSIC) {
         return false;
     }
     Game next = {
         .width = width, .height = height, .sector = 1, .pilot = pilot,
+        .body_rule = body_rule,
         .pulse_charges = pilot == PILOT_KITE ? 2 : pilot == PILOT_COIL ? 1 : 0,
         .lives = pilot == PILOT_SHELL ? 1 : 0
     };
@@ -329,14 +351,14 @@ Step GameStep(Game *game, Direction direction)
     bool grow = *tile == CARGO || *tile == CHARGED;
     /* The tail vacates on a non-growth step, so it is legal to enter it. */
     if (*tile == ROCK) return Crash(game, head, IMPACT_ROCK);
-    if (Covers(game, head, game->length - (grow ? 0 : 1))) {
+    if (HitsBody(game, head, grow)) {
         return Crash(game, head, IMPACT_BODY);
     }
 
     Step move = STEP_MOVED;
     if (*tile == GATE) {
-        Cell exit = game->gates[GameSameCell(head, game->gates[0]) ? 1 : 0];
-        if (Covers(game, exit, game->length - 1)) {
+        Cell exit = PairedGate(game, head);
+        if (HitsBody(game, exit, false)) {
             move = STEP_GATE_BLOCKED;
         } else {
             game->warp_entry = head;

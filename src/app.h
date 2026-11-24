@@ -10,11 +10,13 @@ typedef enum { SETUP, READY, PLAY, PAUSED, RESULT, CLOSED } Screen;
 typedef enum {
     FIELD_WIDTH, FIELD_HEIGHT, LAUNCH, AUDIO, LANGUAGE, FULL_SCREEN,
     CHOOSE_COIL, CHOOSE_KITE, CHOOSE_SHELL,
+    CHOOSE_OVERLAP, CHOOSE_CLASSIC,
     RESUME, BACK_TO_SETUP, NEW_RUN, END_SESSION, REOPEN
 } Control;
 typedef enum {
     NOTE_CARGO, NOTE_BOOST, NOTE_SECTOR, NOTE_PULSE, NOTE_CHAIN, NOTE_WIN,
     NOTE_WALL, NOTE_ROCK, NOTE_BODY, NOTE_GATE, NOTE_GATE_BLOCKED, NOTE_SLOW, NOTE_FAST,
+    NOTE_SLOW_STEP, NOTE_FAST_STEP,
     NOTE_UI_EDIT, NOTE_UI_SELECT, NOTE_UI_TOGGLE, NOTE_UI_START, NOTE_UI_ERROR,
     NOTE_UI_PAUSE, NOTE_UI_BACK, NOTE_COUNT
 } Cue;
@@ -36,11 +38,14 @@ typedef struct {
     bool audio_ready, muted, exit_requested, won, recovery, invalid;
     bool was_maximized, chinese;
     Pilot pilot;
+    BodyRule body_rule;
     char dimensions[2][3];
     int selected, best;
     Direction turns[2];
     int turn_count;
     float phase, ready_time, clock, notice_left, flash_left, chain_notice_left;
+    GateArrow gate_feedback;
+    float gate_feedback_left;
     Copy notice, detail;
     Flash flash;
     Particle particles[PARTICLE_COUNT];

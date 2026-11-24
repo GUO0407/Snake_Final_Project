@@ -51,6 +51,8 @@ void AudioStart(App *app)
         [NOTE_GATE_BLOCKED] = {315, 165, 0.16f, 0.39f, 0.12f, 7000},
         [NOTE_SLOW]         = {520, 230, 0.25f, 0.22f, 0.04f, 7400},
         [NOTE_FAST]         = {480, 1250, 0.23f, 0.25f, 0.09f, 7800},
+        [NOTE_SLOW_STEP]    = {320, 192, 0.13f, 0.18f, 0.02f, 5600},
+        [NOTE_FAST_STEP]    = {737, 1120, 0.08f, 0.23f, 0.03f, 5700},
         [NOTE_UI_EDIT]      = {760, 590, 0.09f, 0.08f, 0.00f, 5100},
         [NOTE_UI_SELECT]    = {470, 790, 0.14f, 0.30f, 0.00f, 6200},
         [NOTE_UI_TOGGLE]    = {880, 670, 0.15f, 0.15f, 0.00f, 6500},

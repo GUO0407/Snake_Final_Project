@@ -12,6 +12,12 @@ static Vector2 FacePoint(Vector2 center, Vector2 forward, float x, float y)
     return Offset(center, forward.x * x - forward.y * y, forward.y * x + forward.x * y);
 }
 
+static Vector2 Forward(Direction direction)
+{
+    const Vector2 axes[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    return axes[direction];
+}
+
 Color ArtPilotColor(Pilot pilot)
 {
     switch (pilot) {
@@ -25,8 +31,7 @@ Color ArtPilotColor(Pilot pilot)
 
 void ArtPilotHead(Pilot pilot, Direction direction, Vector2 center, float radius, Color color)
 {
-    const Vector2 axes[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
-    const Vector2 forward = axes[direction];
+    const Vector2 forward = Forward(direction);
     const Color dark = {12, 23, 32, 255};
     const Color light = ColorLerp(color, RAYWHITE, 0.58f);
     const Color shade = ColorLerp(color, dark, 0.36f);
@@ -101,6 +106,33 @@ void ArtGate(Vector2 center, float size, float clock)
                  ColorLerp(cyan, orchid, (float)i * 0.42f));
     }
     DrawCircleV(center, size * (0.058f + 0.013f * sinf(clock * 7)), RAYWHITE);
+}
+
+void ArtGateArrow(Vector2 center, float size, Direction direction, bool blocked)
+{
+    Vector2 forward = Forward(direction);
+    const Color shadow = {15, 19, 31, 255};
+    const Color ink = blocked ? (Color){255, 131, 124, 255} : (Color){253, 242, 146, 255};
+    if (blocked) {
+        for (int side = -1; side <= 1; side += 2) {
+            Vector2 a = FacePoint(center, forward, size * 0.19f, side * size * 0.13f);
+            Vector2 b = FacePoint(center, forward, size * 0.45f, -side * size * 0.13f);
+            DrawLineEx(a, b, fmaxf(3, size * 0.096f), shadow);
+            DrawLineEx(a, b, fmaxf(1.5f, size * 0.061f), ink);
+        }
+        return;
+    }
+    Vector2 stem = FacePoint(center, forward, size * 0.18f, 0);
+    Vector2 neck = FacePoint(center, forward, size * 0.45f, 0);
+    float weight = fmaxf(1.7f, size * 0.07f);
+    DrawLineEx(stem, neck, weight + 2, shadow);
+    DrawTriangle(FacePoint(center, forward, size * 0.64f, 0),
+                 FacePoint(center, forward, size * 0.38f, -size * 0.17f),
+                 FacePoint(center, forward, size * 0.38f, size * 0.17f), shadow);
+    DrawLineEx(stem, neck, weight, ink);
+    DrawTriangle(FacePoint(center, forward, size * 0.61f, 0),
+                 FacePoint(center, forward, size * 0.41f, -size * 0.12f),
+                 FacePoint(center, forward, size * 0.41f, size * 0.12f), ink);
 }
 
 Color ArtZoneColor(Tile tile)

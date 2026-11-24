@@ -43,18 +43,18 @@ static void TestLayouts(void)
 {
     Game game = {0};
     const int shapes[][2] = {{5, 5}, {5, 36}, {36, 5}, {11, 19}, {36, 36}};
-    assert(!GameStart(&game, 4, 5, PILOT_COIL));
-    assert(!GameStart(&game, 36, 37, PILOT_COIL));
+    assert(!GameStart(&game, 4, 5, PILOT_COIL, RULE_CLASSIC));
+    assert(!GameStart(&game, 36, 37, PILOT_COIL, RULE_CLASSIC));
     for (unsigned seed = 0; seed < 64; ++seed) {
         srand(seed);
         for (size_t i = 0; i < sizeof shapes / sizeof shapes[0]; ++i) {
-            assert(GameStart(&game, shapes[i][0], shapes[i][1], PILOT_COIL));
+            assert(GameStart(&game, shapes[i][0], shapes[i][1], PILOT_COIL, RULE_CLASSIC));
             assert(game.width == shapes[i][0] && game.height == shapes[i][1]);
             CheckLayout(&game);
         }
     }
     Tile **map = game.map;
-    assert(!GameStart(&game, 1, 1, PILOT_COIL) && game.map == map);
+    assert(!GameStart(&game, 1, 1, PILOT_COIL, RULE_CLASSIC) && game.map == map);
     GameDestroy(&game);
     GameDestroy(&game);
     assert(game.map == NULL && game.body == NULL);
@@ -71,7 +71,7 @@ static void PutCargo(Game *game, int x, int y, Tile food)
 static void TestMovement(void)
 {
     Game game = {0};
-    assert(GameStart(&game, 5, 5, PILOT_COIL));
+    assert(GameStart(&game, 5, 5, PILOT_COIL, RULE_CLASSIC));
     PutCargo(&game, 3, 2, CARGO);
     assert(GameStep(&game, WEST) == STEP_ATE);
     assert(game.length == 4 && game.delivered == 1);
@@ -83,12 +83,12 @@ static void TestMovement(void)
     assert(GameStep(&game, EAST) == STEP_LOST && game.ended);
     assert(game.last_impact == IMPACT_WALL);
 
-    assert(GameStart(&game, 6, 5, PILOT_COIL));
+    assert(GameStart(&game, 6, 5, PILOT_COIL, RULE_CLASSIC));
     game.map[1][2] = ROCK;
     assert(GameStep(&game, NORTH) == STEP_LOST);
     assert(game.last_impact == IMPACT_ROCK);
 
-    assert(GameStart(&game, 6, 5, PILOT_COIL));
+    assert(GameStart(&game, 6, 5, PILOT_COIL, RULE_CLASSIC));
     game.body[0] = (Cell){2, 2};
     game.body[1] = (Cell){2, 3};
     game.body[2] = (Cell){3, 3};
@@ -111,7 +111,7 @@ static void TestBoosters(void)
     Game game = {0};
     bool found[4] = {false};
     for (unsigned seed = 0; seed < 100; ++seed) {
-        assert(GameStart(&game, 10, 8, PILOT_COIL));
+        assert(GameStart(&game, 10, 8, PILOT_COIL, RULE_CLASSIC));
         game.goal = 24;
         game.delivered = 2;
         game.length = 5;
@@ -155,7 +155,7 @@ static void TestBoosters(void)
 static void TestProgress(void)
 {
     Game game = {0};
-    assert(GameStart(&game, 5, 5, PILOT_COIL));
+    assert(GameStart(&game, 5, 5, PILOT_COIL, RULE_CLASSIC));
     assert(game.goal == 6);
     float base = GameInterval(&game);
     assert(GamePulse(&game) && !GamePulse(&game) && game.pulse_charges == 0);
@@ -187,7 +187,7 @@ static void TestGatePlacement(void)
     for (unsigned seed = 0; seed < 48; ++seed) {
         srand(seed);
         for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
-            assert(GameStart(&game, sizes[i][0], sizes[i][1], PILOT_COIL));
+            assert(GameStart(&game, sizes[i][0], sizes[i][1], PILOT_COIL, RULE_CLASSIC));
             game.delivered = (game.goal + 2) / 3 - 1;
             PutCargo(&game, 3, game.height / 2, CARGO);
             assert(GameStep(&game, EAST) == STEP_ATE && game.sector == 2 && game.gates_open);
@@ -207,9 +207,9 @@ static void TestGatePlacement(void)
     puts("PASS: 192 seeded gate pairs avoid cargo, the body and the launch bay");
 }
 
-static void ArrangeGateStep(Game *game)
+static void ArrangeGateStep(Game *game, BodyRule rule)
 {
-    assert(GameStart(game, 9, 8, PILOT_COIL));
+    assert(GameStart(game, 9, 8, PILOT_COIL, rule));
     game->map[game->food.y][game->food.x] = FLOOR;
     game->gates_open = true;
     game->gates[0] = (Cell){3, 4};
@@ -222,7 +222,12 @@ static void ArrangeGateStep(Game *game)
 static void TestGateTraversal(void)
 {
     Game game = {0};
-    ArrangeGateStep(&game);
+    GateArrow arrow;
+    ArrangeGateStep(&game, RULE_CLASSIC);
+    assert(!GameGateAhead(&game, NORTH, &arrow));
+    assert(GameGateAhead(&game, EAST, &arrow));
+    assert(!arrow.blocked && arrow.direction == EAST && GameSameCell(arrow.exit, game.gates[1]));
+    assert(GameGateAhead(&game, WEST, &arrow) && arrow.direction == EAST);
     assert(GameStep(&game, EAST) == STEP_WARPED);
     assert(game.smooth_step);
     assert(GameSameCell(GameSegment(&game, 0), game.gates[1]));
@@ -232,30 +237,34 @@ static void TestGateTraversal(void)
     assert(GameStep(&game, EAST) == STEP_MOVED);
     assert(GameSameCell(GameSegment(&game, 0), (Cell){7, 4}));
 
-    ArrangeGateStep(&game);
+    ArrangeGateStep(&game, RULE_CLASSIC);
     game.body[0] = (Cell){7, 4};
     game.body[1] = (Cell){8, 4};
     game.body[2] = (Cell){8, 5};
     game.direction = WEST;
+    assert(GameGateAhead(&game, WEST, &arrow));
+    assert(!arrow.blocked && arrow.direction == WEST && GameSameCell(arrow.exit, game.gates[0]));
     assert(GameStep(&game, WEST) == STEP_WARPED && game.direction == WEST);
     assert(GameSameCell(GameSegment(&game, 0), game.gates[0]));
 
-    ArrangeGateStep(&game);
+    ArrangeGateStep(&game, RULE_CLASSIC);
     game.body[1] = game.gates[1];
+    assert(GameGateAhead(&game, EAST, &arrow) && arrow.blocked);
     assert(GameStep(&game, EAST) == STEP_GATE_BLOCKED && !game.ended);
     assert(GameSameCell(GameSegment(&game, 0), game.gates[0]));
 
-    ArrangeGateStep(&game);
+    ArrangeGateStep(&game, RULE_CLASSIC);
     game.body[2] = game.gates[1];
+    assert(GameGateAhead(&game, EAST, &arrow) && !arrow.blocked);
     assert(GameStep(&game, EAST) == STEP_WARPED);
     GameDestroy(&game);
-    puts("PASS: both warp directions, occupied exits, vacating tail and preserved heading");
+    puts("PASS: gate previews and actual warp agree on both headings, blocked exits and vacating tail");
 }
 
 static void TestCargoChain(void)
 {
     Game game = {0};
-    assert(GameStart(&game, 15, 8, PILOT_COIL));
+    assert(GameStart(&game, 15, 8, PILOT_COIL, RULE_CLASSIC));
     assert(GamePulse(&game) && game.pulse_charges == 0);
     for (int i = 0; i < CHAIN_TARGET; ++i) {
         PutCargo(&game, 3 + i, 4, CARGO);
@@ -267,7 +276,7 @@ static void TestCargoChain(void)
     assert(game.chain_count == 0 && game.chain_left == 0);
     assert(game.chain_reward && game.pulse_charges == 1);
 
-    assert(GameStart(&game, 15, 8, PILOT_COIL));
+    assert(GameStart(&game, 15, 8, PILOT_COIL, RULE_CLASSIC));
     PutCargo(&game, 8, 4, CARGO);
     game.chain_count = CHAIN_TARGET - 1;
     game.chain_left = 2;
@@ -293,25 +302,25 @@ static void TestCargoChain(void)
 static void TestPilots(void)
 {
     Game game = {0};
-    assert(GameStart(&game, 9, 8, PILOT_COIL));
+    assert(GameStart(&game, 9, 8, PILOT_COIL, RULE_CLASSIC));
     float normal_interval = GameInterval(&game);
     assert(game.pilot == PILOT_COIL && game.pulse_charges == 1 && game.lives == 0);
 
-    assert(GameStart(&game, 9, 8, PILOT_KITE));
+    assert(GameStart(&game, 9, 8, PILOT_KITE, RULE_CLASSIC));
     assert(game.pilot == PILOT_KITE && game.pulse_charges == 2 && game.lives == 0);
     assert(GameInterval(&game) < normal_interval);
     assert(GamePulse(&game) && game.pulse_charges == 1);
 
-    assert(GameStart(&game, 9, 8, PILOT_SHELL));
+    assert(GameStart(&game, 9, 8, PILOT_SHELL, RULE_CLASSIC));
     assert(game.pilot == PILOT_SHELL && game.pulse_charges == 0 && game.lives == 1);
     assert(GameInterval(&game) == normal_interval && !GamePulse(&game));
     game.map[3][2] = ROCK;
     assert(GameStep(&game, NORTH) == STEP_RESCUED);
     assert(game.pilot == PILOT_SHELL && game.lives == 0);
     assert(GameStep(&game, NORTH) == STEP_LOST);
-    assert(!GameStart(&game, 9, 8, PILOT_COUNT) && game.pilot == PILOT_SHELL);
+    assert(!GameStart(&game, 9, 8, PILOT_COUNT, RULE_CLASSIC) && game.pilot == PILOT_SHELL);
 
-    assert(GameStart(&game, 9, 8, PILOT_COIL));
+    assert(GameStart(&game, 9, 8, PILOT_COIL, RULE_CLASSIC));
     assert(!game.ended && game.pulse_charges == 1 && game.lives == 0);
     GameDestroy(&game);
     puts("PASS: pilot loadouts, speed trade-off, shield use and clean restart");
@@ -320,7 +329,7 @@ static void TestPilots(void)
 static void TestPaceZones(void)
 {
     Game game = {0};
-    assert(GameStart(&game, 9, 8, PILOT_COIL));
+    assert(GameStart(&game, 9, 8, PILOT_COIL, RULE_CLASSIC));
     const float base = GameInterval(&game);
     game.map[game.food.y][game.food.x] = FLOOR;
     game.map[4][3] = SLOW_ZONE;
@@ -342,6 +351,42 @@ static void TestPaceZones(void)
     puts("PASS: slow and fast tile intervals, effect stacking and return to normal pace");
 }
 
+static void TestBodyOverlap(void)
+{
+    Game game = {0};
+    assert(GameStart(&game, 6, 5, PILOT_COIL, RULE_OVERLAP));
+    game.body[0] = (Cell){2, 2};
+    game.body[1] = (Cell){2, 3};
+    game.body[2] = (Cell){3, 3};
+    game.body[3] = (Cell){3, 2};
+    game.body[4] = (Cell){4, 2};
+    game.length = 5;
+    game.direction = NORTH;
+    game.map[2][3] = FLOOR;
+    assert(GameStep(&game, EAST) == STEP_MOVED);
+    assert(!game.ended && game.last_impact == IMPACT_NONE && game.length == 5);
+    assert(GameSameCell(GameSegment(&game, 0), GameSegment(&game, 4)));
+    game.map[2][4] = ROCK;
+    assert(GameStep(&game, EAST) == STEP_LOST && game.last_impact == IMPACT_ROCK);
+
+    ArrangeGateStep(&game, RULE_OVERLAP);
+    game.body[1] = game.gates[1];
+    GateArrow arrow;
+    assert(GameGateAhead(&game, EAST, &arrow));
+    assert(!arrow.blocked && arrow.direction == EAST && GameSameCell(arrow.exit, game.gates[1]));
+    assert(GameStep(&game, EAST) == STEP_WARPED && !game.ended);
+    assert(GameSameCell(GameSegment(&game, 0), GameSegment(&game, 2)));
+
+    assert(GameStart(&game, 5, 5, PILOT_COIL, RULE_OVERLAP));
+    game.map[2][3] = FLOOR;
+    game.map[2][4] = FLOOR;
+    assert(GameStep(&game, EAST) == STEP_MOVED);
+    assert(GameStep(&game, EAST) == STEP_MOVED);
+    assert(GameStep(&game, EAST) == STEP_LOST && game.last_impact == IMPACT_WALL);
+    GameDestroy(&game);
+    puts("PASS: overlap mode allows body contact and body-covered exits while preserving solid hits");
+}
+
 int main(void)
 {
     TestLayouts();
@@ -353,5 +398,6 @@ int main(void)
     TestCargoChain();
     TestPilots();
     TestPaceZones();
+    TestBodyOverlap();
     return 0;
 }

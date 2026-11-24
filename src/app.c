@@ -273,7 +273,7 @@ static void StartRun(App *app)
         Announce(app, "Enter a value from 5 to 36 for each edge.", "長寬請各輸入 5 至 36。", "", "", 0);
         return;
     }
-    if (!GameStart(&app->game, width, height, app->pilot)) {
+    if (!GameStart(&app->game, width, height, app->pilot, app->body_rule)) {
         app->invalid = true;
         AudioUI(app, NOTE_UI_ERROR);
         Announce(app, "Map allocation failed. Try a smaller grid.", "地圖建立失敗，請縮小尺寸。", "", "", 0);
@@ -290,6 +290,7 @@ static void StartRun(App *app)
     app->flash_left = 0;
     app->notice_left = 0;
     app->chain_notice_left = 0;
+    app->gate_feedback_left = 0;
     memset(app->particles, 0, sizeof app->particles);
 }
 
@@ -306,6 +307,20 @@ static void SelectPilot(App *app, const Input *input)
         app->pilot = (Pilot)(((int)app->pilot + PILOT_COUNT + movement) % PILOT_COUNT);
         AudioUI(app, NOTE_UI_SELECT);
     }
+}
+
+static void SelectBodyRule(App *app, const Input *input)
+{
+    if (Pressed(input, KEY_B)) {
+        app->body_rule = app->body_rule == RULE_CLASSIC ? RULE_OVERLAP : RULE_CLASSIC;
+    } else if (Clicked(input, CHOOSE_OVERLAP)) {
+        app->body_rule = RULE_OVERLAP;
+    } else if (Clicked(input, CHOOSE_CLASSIC)) {
+        app->body_rule = RULE_CLASSIC;
+    } else {
+        return;
+    }
+    AudioUI(app, NOTE_UI_SELECT);
 }
 
 static void EditDimensions(App *app, const Input *input)
@@ -439,6 +454,7 @@ static void UpdateEffects(App *app, float elapsed)
     app->notice_left = fmaxf(0, app->notice_left - elapsed);
     app->flash_left = fmaxf(0, app->flash_left - elapsed);
     app->chain_notice_left = fmaxf(0, app->chain_notice_left - elapsed);
+    app->gate_feedback_left = fmaxf(0, app->gate_feedback_left - elapsed);
     for (int i = 0; i < PARTICLE_COUNT; ++i) {
         Particle *particle = &app->particles[i];
         if (particle->remaining <= 0) continue;
@@ -458,16 +474,19 @@ static void PlayImpact(const App *app)
     }
 }
 
-static void AnnounceZone(App *app, Tile previous)
+static void PlayZoneStep(App *app, Tile previous)
 {
     Tile current = GamePaceTile(&app->game);
-    if (current == previous) return;
     if (current == SLOW_ZONE) {
-        AudioPlay(app, NOTE_SLOW);
-        Announce(app, "Slow zone", "緩速區", "Blue tiles slow movement.", "藍色地格會降低速度。", 1.6f);
+        AudioPlay(app, current == previous ? NOTE_SLOW_STEP : NOTE_SLOW);
+        if (current != previous) {
+            Announce(app, "Slow zone", "緩速區", "Blue tiles slow movement.", "藍色地格會降低速度。", 1.6f);
+        }
     } else if (current == FAST_ZONE) {
-        AudioPlay(app, NOTE_FAST);
-        Announce(app, "Fast zone", "加速區", "Pink tiles quicken movement.", "粉紅地格會提高速度。", 1.6f);
+        AudioPlay(app, current == previous ? NOTE_FAST_STEP : NOTE_FAST);
+        if (current != previous) {
+            Announce(app, "Fast zone", "加速區", "Pink tiles quicken movement.", "粉紅地格會提高速度。", 1.6f);
+        }
     }
 }
 
@@ -478,8 +497,10 @@ static void TakeStep(App *app)
     Tile previous_zone = GamePaceTile(game);
     Step result = GameStep(game, PopTurn(app));
     switch (result) {
-        case STEP_MOVED: AnnounceZone(app, previous_zone); break;
+        case STEP_MOVED: PlayZoneStep(app, previous_zone); break;
         case STEP_WARPED:
+            app->gate_feedback = (GateArrow){GameSegment(game, 0), game->direction, false};
+            app->gate_feedback_left = 1.25f;
             Burst(app, game->warp_entry, FLASH_GATE, 18);
             Burst(app, GameSegment(game, 0), FLASH_GATE, 18);
             AudioPlay(app, NOTE_GATE);
@@ -494,6 +515,7 @@ static void TakeStep(App *app)
             SaveBest(app);
             break;
         case STEP_RESCUED:
+            app->gate_feedback_left = 0;
             Burst(app, game->impact, FLASH_IMPACT, 24);
             PlayImpact(app);
             app->recovery = true;
@@ -589,6 +611,7 @@ void AppFrame(void *context)
         case SETUP:
             EditDimensions(app, &input);
             SelectPilot(app, &input);
+            SelectBodyRule(app, &input);
             if (Pressed(&input, KEY_ENTER) || Pressed(&input, KEY_KP_ENTER) ||
                 Clicked(&input, LAUNCH)) StartRun(app);
             break;

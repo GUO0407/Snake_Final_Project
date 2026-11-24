@@ -11,12 +11,15 @@ enum {
 typedef struct { int x, y; } Cell;
 typedef enum { NORTH, EAST, SOUTH, WEST } Direction;
 typedef enum { PILOT_COIL, PILOT_KITE, PILOT_SHELL, PILOT_COUNT } Pilot;
+typedef enum { RULE_OVERLAP, RULE_CLASSIC } BodyRule;
 typedef enum { FLOOR, ROCK, CARGO, CHARGED, GATE, SLOW_ZONE, FAST_ZONE } Tile;
 typedef enum { BOOST_NONE, BOOST_SPEED, BOOST_SHRINK, BOOST_LIFE } Booster;
 typedef enum { IMPACT_NONE, IMPACT_WALL, IMPACT_ROCK, IMPACT_BODY } Impact;
 typedef enum {
     STEP_MOVED, STEP_ATE, STEP_WARPED, STEP_GATE_BLOCKED, STEP_RESCUED, STEP_LOST, STEP_WON
 } Step;
+
+typedef struct { Cell exit; Direction direction; bool blocked; } GateArrow;
 
 /* A Game owns its five allocations and must start zero-initialized. */
 typedef struct {
@@ -29,6 +32,7 @@ typedef struct {
     int first, length;
     Direction direction;
     Pilot pilot;
+    BodyRule body_rule;
     Cell food, old_tail, impact;
     Cell gates[2], warp_entry;
     int delivered, goal, lives, sector, rocks, pulse_charges;
@@ -40,12 +44,13 @@ typedef struct {
     bool gates_open, chain_reward;
 } Game;
 
-bool GameStart(Game *game, int width, int height, Pilot pilot);
+bool GameStart(Game *game, int width, int height, Pilot pilot, BodyRule body_rule);
 void GameDestroy(Game *game);
 Cell GameSegment(const Game *game, int index);
 bool GameSameCell(Cell a, Cell b);
 int GameDistance(Cell a, Cell b);
 bool GameCanTurn(Direction current, Direction next);
+bool GameGateAhead(const Game *game, Direction direction, GateArrow *arrow);
 Step GameStep(Game *game, Direction direction);
 Tile GamePaceTile(const Game *game);
 float GameInterval(const Game *game);

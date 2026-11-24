@@ -39,6 +39,8 @@ Rectangle ViewControl(Control control)
         case FIELD_WIDTH:   return (Rectangle){64, 431, 172, 60};
         case FIELD_HEIGHT:  return (Rectangle){254, 431, 172, 60};
         case LAUNCH:        return (Rectangle){64, 531, 362, 58};
+        case CHOOSE_OVERLAP: return (Rectangle){64, 602, 172, 42};
+        case CHOOSE_CLASSIC: return (Rectangle){254, 602, 172, 42};
 #ifdef __EMSCRIPTEN__
         case AUDIO:         return (Rectangle){936, 34, 134, 42};
         case LANGUAGE:      return (Rectangle){782, 34, 140, 42};
@@ -167,6 +169,8 @@ static void Header(const App *app)
         const float best_x = 738;
 #endif
         Mono(app, TextFormat(Local(app, "BEST %02d", "最佳 %02d"), app->best), best_x, 48, 18, MINT);
+        Mono(app, app->game.body_rule == RULE_OVERLAP ? Local(app, "BODY OVERLAP", "蛇身可交疊") :
+             Local(app, "CLASSIC", "經典自撞"), 345, 48, 16, MUTED);
     }
 }
 
@@ -238,12 +242,18 @@ static void DrawSetup(const App *app)
          Local(app, "5-36 cells per side / Tab to switch", "每邊 5 至 36 格 / Tab 切換欄位"),
          64, 502, 18, app->invalid ? CORAL : MUTED);
     Button(app, LAUNCH, Local(app, "Launch run", "開始任務"), true);
-    Mono(app, Local(app, "ENTER  LAUNCH", "Enter 開始"), 65, 607, 16, MINT);
-    Mono(app, Local(app, "WASD / ARROWS", "WASD / 方向鍵"), 230, 607, 16, MUTED);
+    Button(app, CHOOSE_OVERLAP, Local(app, "Body overlap", "蛇身可交疊"), app->body_rule == RULE_OVERLAP);
+    Button(app, CHOOSE_CLASSIC, Local(app, "Classic", "經典自撞"), app->body_rule == RULE_CLASSIC);
+    Text(app, app->body_rule == RULE_OVERLAP ?
+         Local(app, "B switches rule. Snake can cross itself.", "按 B 切換。蛇可以穿過自己的身體。") :
+         Local(app, "B switches rule. Self-collision is a hit.", "按 B 切換。撞到蛇身也算碰撞。"),
+         64, 648, 15, MUTED);
     DrawPilotPicker(app);
     Mono(app, Local(app, "SPACE  BRAKE PULSE", "空白鍵 煞車"), 50, 686, 16, MUTED);
     Mono(app, Local(app, "P  PAUSE", "P 暫停"), 279, 686, 16, MUTED);
     Mono(app, Local(app, "M  SOUND", "M 音效"), 410, 686, 16, MUTED);
+    Mono(app, Local(app, "ENTER  LAUNCH", "Enter 開始"), 568, 686, 16, MINT);
+    Mono(app, Local(app, "WASD / ARROWS", "WASD / 方向鍵"), 763, 686, 16, MUTED);
 }
 
 static Vector2 ToScreen(BoardView board, Vector2 point)
@@ -374,6 +384,15 @@ static void DrawBoard(const App *app)
         Diamond(ToScreen(board, particle->position), 1 + alpha * 3.8f,
                 Fade(FlashColor(particle->style), alpha));
     }
+    if (app->screen != RESULT) {
+        GateArrow arrow;
+        Direction next = app->turn_count > 0 ? app->turns[0] : game->direction;
+        bool preview = GameGateAhead(game, next, &arrow);
+        if (preview || app->gate_feedback_left > 0) {
+            if (!preview) arrow = app->gate_feedback;
+            ArtGateArrow(CenterCell(board, arrow.exit), board.cell, arrow.direction, arrow.blocked);
+        }
+    }
     Color frame = ColorLerp(Fade(AMBER, 0.66f),
                             FlashColor(app->flash), app->flash_left / 0.42f);
     ArtBoundary(board.rect, frame);
@@ -464,6 +483,10 @@ static void DrawRun(const App *app)
     Text(app, Local(app, "Slow zone", "緩速區"), 70, 97, 16, ArtZoneColor(SLOW_ZONE));
     DrawCircle(192, 106, 4, ArtZoneColor(FAST_ZONE));
     Text(app, Local(app, "Fast zone", "加速區"), 204, 97, 16, ArtZoneColor(FAST_ZONE));
+    if (app->game.gates_open) {
+        Text(app, Local(app, "Gate arrow shows the exit heading.", "箭頭顯示傳送出口方向。"),
+             333, 97, 16, LILAC);
+    }
     DrawBoard(app);
     DrawSidebar(app);
     Mono(app, TextFormat(Local(app, "%02d x %02d GRID", "%02d x %02d 格"), app->game.width, app->game.height),
