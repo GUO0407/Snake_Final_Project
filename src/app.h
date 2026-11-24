@@ -8,11 +8,13 @@ enum { SCREEN_WIDTH = 1120, SCREEN_HEIGHT = 720, PARTICLE_COUNT = 96 };
 
 typedef enum { SETUP, READY, PLAY, PAUSED, RESULT, CLOSED } Screen;
 typedef enum {
-    FIELD_WIDTH, FIELD_HEIGHT, LAUNCH, AUDIO,
+    FIELD_WIDTH, FIELD_HEIGHT, LAUNCH, AUDIO, FULL_SCREEN,
     RESUME, BACK_TO_SETUP, NEW_RUN, END_SESSION, REOPEN
 } Control;
-typedef enum { NOTE_CARGO, NOTE_BOOST, NOTE_SECTOR, NOTE_PULSE, NOTE_CRASH, NOTE_WIN, NOTE_COUNT } Cue;
-typedef enum { FLASH_NONE, FLASH_CARGO, FLASH_SECTOR, FLASH_PULSE, FLASH_IMPACT } Flash;
+typedef enum {
+    NOTE_CARGO, NOTE_BOOST, NOTE_SECTOR, NOTE_PULSE, NOTE_CRASH, NOTE_WIN, NOTE_GATE, NOTE_COUNT
+} Cue;
+typedef enum { FLASH_NONE, FLASH_CARGO, FLASH_SECTOR, FLASH_PULSE, FLASH_IMPACT, FLASH_GATE } Flash;
 
 typedef struct {
     Vector2 position, velocity;
@@ -26,11 +28,12 @@ typedef struct {
     Font sans, mono;
     Sound sounds[NOTE_COUNT];
     bool audio_ready, muted, exit_requested, won, recovery, invalid;
+    bool was_maximized;
     char dimensions[2][3];
     int selected, best;
     Direction turns[2];
     int turn_count;
-    float phase, ready_time, clock, notice_left, flash_left;
+    float phase, ready_time, clock, notice_left, flash_left, chain_notice_left;
     const char *notice, *detail;
     Flash flash;
     Particle particles[PARTICLE_COUNT];
@@ -42,6 +45,7 @@ void AppFrame(void *context);
 void AppDestroy(App *app);
 void ViewDraw(const App *app);
 Rectangle ViewControl(Control control);
+Vector2 ViewPointer(Vector2 screen_point);
 void AudioStart(App *app);
 void AudioPlay(const App *app, Cue cue);
 void AudioStop(App *app);

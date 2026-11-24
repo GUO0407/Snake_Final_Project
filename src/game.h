@@ -3,13 +3,18 @@
 
 #include <stdbool.h>
 
-enum { MIN_EDGE = 5, MAX_EDGE = 36, START_LENGTH = 3 };
+enum {
+    MIN_EDGE = 5, MAX_EDGE = 36, START_LENGTH = 3,
+    MAX_CHARGES = 3, CHAIN_TARGET = 3, CHAIN_WINDOW = 12
+};
 
 typedef struct { int x, y; } Cell;
 typedef enum { NORTH, EAST, SOUTH, WEST } Direction;
-typedef enum { FLOOR, ROCK, CARGO, CHARGED } Tile;
+typedef enum { FLOOR, ROCK, CARGO, CHARGED, GATE } Tile;
 typedef enum { BOOST_NONE, BOOST_SPEED, BOOST_SHRINK, BOOST_LIFE } Booster;
-typedef enum { STEP_MOVED, STEP_ATE, STEP_RESCUED, STEP_LOST, STEP_WON } Step;
+typedef enum {
+    STEP_MOVED, STEP_ATE, STEP_WARPED, STEP_GATE_BLOCKED, STEP_RESCUED, STEP_LOST, STEP_WON
+} Step;
 
 /* A Game owns its five allocations and must start zero-initialized. */
 typedef struct {
@@ -22,16 +27,20 @@ typedef struct {
     int first, length;
     Direction direction;
     Cell food, old_tail, impact;
+    Cell gates[2], warp_entry;
     int delivered, goal, lives, sector, rocks, pulse_charges;
+    int chain_count, chain_left;
     float speed_left, pulse_left;
     Booster last_booster;
     bool ended, smooth_step;
+    bool gates_open, chain_reward;
 } Game;
 
 bool GameStart(Game *game, int width, int height);
 void GameDestroy(Game *game);
 Cell GameSegment(const Game *game, int index);
 bool GameSameCell(Cell a, Cell b);
+int GameDistance(Cell a, Cell b);
 bool GameCanTurn(Direction current, Direction next);
 Step GameStep(Game *game, Direction direction);
 float GameInterval(const Game *game);

@@ -8,16 +8,51 @@
     <style>
         html, body { width: 100%; height: 100%; margin: 0; }
         body {
-            display: grid;
-            place-items: center;
-            overflow: hidden;
+            margin: 0;
             background: #0a1217;
             color: #ebf6f4;
             font: 16px system-ui, sans-serif;
+            overflow: hidden;
+        }
+        #player {
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+            width: 100%;
+            height: 100%;
+            background: #0a1217;
+        }
+        #display-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 12px;
+            padding: 5px 10px;
+            border-bottom: 1px solid #253942;
+            background: #111d24;
+        }
+        #fullscreen {
+            color: #ebf6f4;
+            background: #172c34;
+            border: 1px solid #6a9598;
+            border-radius: 6px;
+            padding: 6px 13px;
+            font: 600 15px system-ui, sans-serif;
+            cursor: pointer;
+        }
+        #fullscreen:hover, #fullscreen:focus-visible { border-color: #86ffc9; }
+        #display-help { font-size: 14px; color: #b8d1d4; }
+        #open-player { color: #86ffc9; }
+        #viewport {
+            display: grid;
+            place-items: center;
+            container-type: size;
+            overflow: hidden;
         }
         canvas {
             display: block;
-            width: min(100vw, 155.5556vh);
+            width: min(100vw, calc((100vh - 44px) * 14 / 9));
+            width: min(100cqw, 155.5556cqh);
             height: auto;
             aspect-ratio: 14 / 9;
             outline: none;
@@ -34,12 +69,56 @@
     </style>
 </head>
 <body>
-    <canvas id="canvas" width="1120" height="720" tabindex="0"
-            aria-label="Signal Coil. Use WASD or the arrow keys to steer."></canvas>
-    <p id="status" role="status">Loading Signal Coil…</p>
+    <main id="player">
+        <div id="display-controls">
+            <span id="display-help" role="status" hidden>Full screen is unavailable here.</span>
+            <a id="open-player" href="./index.html" target="_blank" rel="noopener" hidden>Open game in a new tab</a>
+            <button type="button" id="fullscreen" aria-pressed="false">Full screen (F)</button>
+        </div>
+        <div id="viewport">
+            <canvas id="canvas" width="1120" height="720" tabindex="0"
+                    aria-label="Signal Coil. Use WASD or the arrow keys to steer."></canvas>
+            <p id="status" role="status">Loading Signal Coil…</p>
+        </div>
+    </main>
     <script>
         const canvas = document.getElementById('canvas');
         const status = document.getElementById('status');
+        const player = document.getElementById('player');
+        const fullscreen = document.getElementById('fullscreen');
+        const displayHelp = document.getElementById('display-help');
+        const openPlayer = document.getElementById('open-player');
+        function syncCanvasSize() {
+            const pixels = canvas.getBoundingClientRect().width * window.devicePixelRatio;
+            const units = Math.max(80, Math.min(160, Math.round(pixels / 14)));
+            Module.signalWidth = units * 14;
+        }
+        function showDisplayHelp() {
+            displayHelp.hidden = false;
+            openPlayer.hidden = window.parent === window;
+            if (openPlayer.hidden) displayHelp.textContent = 'Use your browser’s full-screen command.';
+        }
+        async function toggleFullScreen() {
+            try {
+                if (document.fullscreenElement === player) {
+                    await document.exitFullscreen();
+                } else {
+                    await player.requestFullscreen();
+                }
+                displayHelp.hidden = true;
+                openPlayer.hidden = true;
+            } catch {
+                showDisplayHelp();
+            }
+            canvas.focus({ preventScroll: true });
+        }
+        fullscreen.addEventListener('click', toggleFullScreen);
+        document.addEventListener('fullscreenchange', () => {
+            const active = document.fullscreenElement === player;
+            fullscreen.setAttribute('aria-pressed', String(active));
+            fullscreen.textContent = active ? 'Exit full screen (F)' : 'Full screen (F)';
+            syncCanvasSize();
+        });
         canvas.addEventListener('contextmenu', event => event.preventDefault());
         canvas.addEventListener('pointerdown', event => {
             if (event.button !== 0) return;
@@ -47,11 +126,16 @@
             const bounds = canvas.getBoundingClientRect();
             // Preserve a click even when pointer down and up happen between two C frames.
             Module.signalClick = {
-                x: (event.clientX - bounds.left) * canvas.width / bounds.width,
-                y: (event.clientY - bounds.top) * canvas.height / bounds.height
+                x: (event.clientX - bounds.left) / bounds.width,
+                y: (event.clientY - bounds.top) / bounds.height
             };
         });
         canvas.addEventListener('keydown', event => {
+            if (event.key.toLowerCase() === 'f' && !event.repeat &&
+                !event.ctrlKey && !event.metaKey && !event.altKey) {
+                event.preventDefault();
+                toggleFullScreen();
+            }
             if (['Tab', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
                 event.preventDefault();
             }
@@ -61,6 +145,9 @@
             onRuntimeInitialized() {
                 status.hidden = true;
                 canvas.focus({ preventScroll: true });
+                syncCanvasSize();
+                new ResizeObserver(syncCanvasSize).observe(canvas);
+                window.addEventListener('resize', syncCanvasSize);
             },
             onAbort() {
                 status.hidden = false;

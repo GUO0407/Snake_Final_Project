@@ -8,13 +8,30 @@
 #define DEEP    ((Color){12, 23, 30, 255})
 #define EDGE    ((Color){37, 57, 66, 255})
 #define INK     ((Color){235, 246, 244, 255})
-#define MUTED   ((Color){151, 176, 183, 255})
+#define MUTED   ((Color){177, 201, 205, 255})
 #define MINT    ((Color){134, 255, 201, 255})
 #define AMBER   ((Color){255, 203, 119, 255})
 #define ICE    ((Color){137, 211, 255, 255})
 #define CORAL     ((Color){255, 135, 131, 255})
+#define LILAC    ((Color){209, 174, 255, 255})
 
 typedef struct { Rectangle rect; float cell; } BoardView;
+
+static Camera2D FitCamera(void)
+{
+    float width = (float)GetScreenWidth();
+    float height = (float)GetScreenHeight();
+    float zoom = fmaxf(0.01f, fminf(width / SCREEN_WIDTH, height / SCREEN_HEIGHT));
+    return (Camera2D){
+        .offset = {(width - SCREEN_WIDTH * zoom) / 2, (height - SCREEN_HEIGHT * zoom) / 2},
+        .zoom = zoom
+    };
+}
+
+Vector2 ViewPointer(Vector2 screen_point)
+{
+    return GetScreenToWorld2D(screen_point, FitCamera());
+}
 
 Rectangle ViewControl(Control control)
 {
@@ -22,7 +39,12 @@ Rectangle ViewControl(Control control)
         case FIELD_WIDTH:   return (Rectangle){64, 431, 172, 60};
         case FIELD_HEIGHT:  return (Rectangle){254, 431, 172, 60};
         case LAUNCH:        return (Rectangle){64, 531, 362, 58};
-        case AUDIO:         return (Rectangle){954, 35, 116, 37};
+#ifdef __EMSCRIPTEN__
+        case AUDIO:         return (Rectangle){936, 34, 134, 42};
+#else
+        case AUDIO:         return (Rectangle){744, 34, 134, 42};
+#endif
+        case FULL_SCREEN:   return (Rectangle){892, 34, 178, 42};
         case RESUME:        return (Rectangle){382, 369, 356, 51};
         case BACK_TO_SETUP: return (Rectangle){382, 431, 356, 51};
         case NEW_RUN:       return (Rectangle){353, 421, 203, 50};
@@ -62,10 +84,10 @@ static void Box(Rectangle rect, float roundness, Color fill, Color outline)
 static void Button(const App *app, Control control, const char *label, bool primary)
 {
     Rectangle rect = ViewControl(control);
-    bool hover = CheckCollisionPointRec(GetMousePosition(), rect);
+    bool hover = CheckCollisionPointRec(ViewPointer(GetMousePosition()), rect);
     Color fill = primary ? (hover ? INK : MINT) : (hover ? EDGE : PANEL);
     Box(rect, 0.25f, fill, primary ? fill : EDGE);
-    const float size = rect.height < 40 ? 15 : 21;
+    const float size = rect.height < 45 ? 18 : 23;
     float width = MeasureTextEx(app->sans, label, size, size * 0.019f).x;
     Text(app, label, rect.x + (rect.width - width) * 0.5f,
          rect.y + (rect.height - size) * 0.5f - 1, size, primary ? NIGHT : INK);
@@ -102,12 +124,16 @@ static void Background(void)
 static void Header(const App *app)
 {
     Mark(49, 35);
-    Text(app, "Signal Coil", 98, 34, 22, INK);
-    Mono(app, "CARGO RELAY", 99, 60, 11, MUTED);
+    Text(app, "Signal Coil", 98, 33, 26, INK);
+    Mono(app, "CARGO RELAY", 99, 62, 14, MUTED);
+#ifndef __EMSCRIPTEN__
+    Button(app, FULL_SCREEN, IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE) ?
+           "Exit full screen (F)" : "Full screen (F)", false);
+#endif
     if (app->screen == SETUP) {
         Button(app, AUDIO, app->muted ? "Sound off" : "Sound on", false);
     } else if (app->screen != CLOSED) {
-        Mono(app, TextFormat("BEST CARGO  %02d", app->best), 915, 46, 15, MINT);
+        Mono(app, TextFormat("BEST CARGO %02d", app->best), 714, 48, 18, MINT);
     }
 }
 
@@ -115,11 +141,11 @@ static void DimensionField(const App *app, int index, const char *label)
 {
     Rectangle rect = ViewControl(index == 0 ? FIELD_WIDTH : FIELD_HEIGHT);
     bool active = index == app->selected;
-    Mono(app, label, rect.x, rect.y - 25, 13, MUTED);
+    Mono(app, label, rect.x, rect.y - 28, 18, MUTED);
     Box(rect, 0.23f, DEEP, active ? MINT : EDGE);
-    Mono(app, app->dimensions[index], rect.x + 16, rect.y + 12, 27, INK);
+    Mono(app, app->dimensions[index], rect.x + 16, rect.y + 10, 31, INK);
     if (active && fmodf(app->clock, 1.0f) < 0.55f) {
-        float width = MeasureTextEx(app->mono, app->dimensions[index], 27, 0.9f).x;
+        float width = MeasureTextEx(app->mono, app->dimensions[index], 31, 0.9f).x;
         Line(rect.x + 19 + width, rect.y + 16, rect.x + 19 + width, rect.y + 42, 1, MINT);
     }
 }
@@ -174,19 +200,19 @@ static void DrawSetup(const App *app)
 {
     Text(app, "Signal", 60, 117, 88, INK);
     Text(app, "Coil", 60, 200, 88, MINT);
-    Text(app, "Thread the debris field.", 64, 311, 20, INK);
-    Text(app, "Deliver enough cargo to complete the relay.", 64, 339, 17, MUTED);
+    Text(app, "Thread the debris field.", 64, 304, 26, INK);
+    Text(app, "Link deliveries and find shortcuts.", 64, 341, 21, MUTED);
     DimensionField(app, 0, "GRID WIDTH");
     DimensionField(app, 1, "GRID LENGTH");
-    Mono(app, app->invalid ? app->notice : "5-36 cells per side  /  Tab to switch",
-         64, 504, 13, app->invalid ? CORAL : MUTED);
+    Text(app, app->invalid ? app->notice : "5-36 cells per side / Tab to switch",
+         64, 502, 18, app->invalid ? CORAL : MUTED);
     Button(app, LAUNCH, "Launch run", true);
-    Mono(app, "ENTER  LAUNCH", 65, 607, 12, MINT);
-    Mono(app, "WASD / ARROWS  STEER", 226, 607, 12, MUTED);
+    Mono(app, "ENTER  LAUNCH", 65, 607, 16, MINT);
+    Mono(app, "WASD / ARROWS", 230, 607, 16, MUTED);
     SetupArt(app);
-    Mono(app, "SPACE  BRAKE PULSE", 50, 688, 12, MUTED);
-    Mono(app, "P / ESC  PAUSE", 251, 688, 12, MUTED);
-    Mono(app, "M  SOUND", 410, 688, 12, MUTED);
+    Mono(app, "SPACE  BRAKE PULSE", 50, 686, 16, MUTED);
+    Mono(app, "P  PAUSE", 279, 686, 16, MUTED);
+    Mono(app, "M  SOUND", 410, 686, 16, MUTED);
 }
 
 static Vector2 ToScreen(BoardView board, Vector2 point)
@@ -239,6 +265,12 @@ static void DrawTile(const App *app, BoardView board, int x, int y, Tile tile)
         DrawRing(center, glow, glow + 1.15f, 0, 360, 24, Fade(color, 0.65f));
         Diamond(center, size * 0.23f, color);
         if (tile == CHARGED) Diamond(center, size * 0.10f, DEEP);
+    } else if (tile == GATE) {
+        float angle = fmodf(app->clock * 95, 360);
+        DrawCircleV(center, size * 0.42f, Fade(LILAC, 0.22f));
+        DrawRing(center, size * 0.31f, size * 0.42f, angle, angle + 125, 20, LILAC);
+        DrawRing(center, size * 0.31f, size * 0.42f, angle + 180, angle + 305, 20, LILAC);
+        DrawPolyLinesEx(center, 4, size * 0.21f, 0, fmaxf(1, size * 0.045f), LILAC);
     } else {
         DrawCircleV(center, 1, Fade(MUTED, 0.22f));
     }
@@ -247,9 +279,11 @@ static void DrawTile(const App *app, BoardView board, int x, int y, Tile tile)
 static Vector2 DrawPosition(const App *app, BoardView board, int index)
 {
     const Game *game = &app->game;
-    Vector2 next = CenterCell(board, GameSegment(game, index));
+    Cell current = GameSegment(game, index);
+    Vector2 next = CenterCell(board, current);
     if (!game->smooth_step || app->screen == RESULT) return next;
     Cell old = index + 1 < game->length ? GameSegment(game, index + 1) : game->old_tail;
+    if (GameDistance(current, old) > 1) return next;
     Vector2 previous = CenterCell(board, old);
     const float progress = fminf(1, app->phase / 0.65f);
     return (Vector2){previous.x + (next.x - previous.x) * progress,
@@ -267,7 +301,11 @@ static void DrawSnake(const App *app, BoardView board)
         float age = (float)i / (float)game->length;
         Color shade = ColorLerp(tip, (Color){34, 132, 114, 255}, age * 0.86f);
         float part_radius = radius * (1 - 0.28f * age);
-        DrawLineEx(part, next, part_radius * 1.65f, shade);
+        /* A gate can leave a temporary gap between consecutive body cells. */
+        float dx = part.x - next.x, dy = part.y - next.y;
+        if (dx * dx + dy * dy <= board.cell * board.cell * 2.25f) {
+            DrawLineEx(part, next, part_radius * 1.65f, shade);
+        }
         DrawCircleV(part, part_radius, shade);
         next = part;
     }
@@ -285,6 +323,7 @@ static Color FlashColor(Flash flash)
         case FLASH_IMPACT: return CORAL;
         case FLASH_PULSE: return ICE;
         case FLASH_SECTOR: return AMBER;
+        case FLASH_GATE: return LILAC;
         case FLASH_CARGO: case FLASH_NONE: return MINT;
     }
     return MINT;
@@ -296,7 +335,10 @@ static void DrawBoard(const App *app)
     BoardView board = MakeBoard(game);
     Rectangle panel = {48, 122, 724, 532};
     Box(panel, 0.035f, DEEP, EDGE);
-    BeginScissorMode((int)panel.x + 2, (int)panel.y + 2, (int)panel.width - 4, (int)panel.height - 4);
+    Camera2D camera = FitCamera();
+    Vector2 origin = GetWorldToScreen2D((Vector2){panel.x + 2, panel.y + 2}, camera);
+    BeginScissorMode((int)origin.x, (int)origin.y,
+                     (int)((panel.width - 4) * camera.zoom), (int)((panel.height - 4) * camera.zoom));
     for (int y = 0; y < game->height; ++y) {
         for (int x = 0; x < game->width; ++x) DrawTile(app, board, x, y, game->map[y][x]);
     }
@@ -314,7 +356,7 @@ static void DrawBoard(const App *app)
     EndScissorMode();
     if (app->screen == READY) {
         Box((Rectangle){256, 329, 308, 124}, 0.18f, Fade(DEEP, 0.97f), EDGE);
-        Mono(app, app->recovery ? "SHIELD USED" : "RELAY STARTING", 281, 352, 14, MINT);
+        Mono(app, app->recovery ? "SHIELD USED" : "RELAY STARTING", 281, 352, 17, MINT);
         Text(app, app->recovery ? "Back in the bay" : "Get ready", 281, 380, 29, INK);
         Mono(app, TextFormat("%d", (int)ceilf(app->ready_time)), 494, 355, 47, MINT);
     }
@@ -331,52 +373,65 @@ static void DrawSidebar(const App *app)
     const Game *game = &app->game;
     Color accent = SectorColor(game->sector);
     Box((Rectangle){794, 122, 278, 532}, 0.06f, PANEL, EDGE);
-    Mono(app, TextFormat("SECTOR  0%d / 03", game->sector), 813, 144, 13, accent);
-    Text(app, SectorName(game->sector), 812, 165, 32, INK);
-    for (int i = 0; i < 3; ++i) DrawMeter(813 + (float)i * 82, 211, 75, 1, i < game->sector ? accent : EDGE);
-    Line(813, 235, 1053, 235, 1, EDGE);
-    Mono(app, "CARGO DELIVERED", 813, 251, 13, MUTED);
-    Mono(app, TextFormat("%02d", game->delivered), 813, 267, 47, INK);
-    Mono(app, TextFormat("/ %02d", game->goal), 886, 286, 21, MUTED);
-    DrawMeter(813, 322, 240, (float)game->delivered / (float)game->goal, accent);
-    Mono(app, TextFormat("LENGTH %02d", game->length), 813, 345, 13, MUTED);
-    Mono(app, TextFormat("SHIELDS %02d", game->lives), 948, 345, 13, game->lives ? MINT : MUTED);
-    Line(813, 373, 1053, 373, 1, EDGE);
-    Text(app, "Brake pulse", 812, 389, 22, INK);
-    Mono(app, "SPACE", 996, 393, 13, ICE);
-    for (int i = 0; i < 3; ++i) {
-        Rectangle charge = {813 + (float)i * 82, 427, 75, 11};
+    Mono(app, TextFormat("SECTOR  %d / 3", game->sector), 813, 141, 18, accent);
+    Text(app, SectorName(game->sector), 812, 166, 34, INK);
+    for (int i = 0; i < 3; ++i) DrawMeter(813 + (float)i * 82, 207, 75, 1, i < game->sector ? accent : EDGE);
+    Line(813, 226, 1053, 226, 1, EDGE);
+    Mono(app, "CARGO DELIVERED", 813, 240, 17, MUTED);
+    Mono(app, TextFormat("%02d", game->delivered), 813, 258, 47, INK);
+    Mono(app, TextFormat("/ %02d", game->goal), 886, 277, 23, MUTED);
+    DrawMeter(813, 311, 240, (float)game->delivered / (float)game->goal, accent);
+    Mono(app, TextFormat("LENGTH %02d", game->length), 813, 330, 16, MUTED);
+    Mono(app, TextFormat("SHIELDS %02d", game->lives), 942, 330, 16, game->lives ? MINT : MUTED);
+    Line(813, 360, 1053, 360, 1, EDGE);
+    Text(app, "Brake pulse", 812, 372, 25, INK);
+    Mono(app, "SPACE", 991, 380, 16, ICE);
+    for (int i = 0; i < MAX_CHARGES; ++i) {
+        Rectangle charge = {813 + (float)i * 82, 411, 75, 12};
         Box(charge, 0.7f, i < game->pulse_charges ? ICE : DEEP,
             i < game->pulse_charges ? ICE : EDGE);
     }
     if (game->pulse_left > 0) {
-        DrawMeter(813, 451, 240, game->pulse_left / 2.5f, ICE);
+        DrawMeter(813, 443, 240, game->pulse_left / 2.5f, ICE);
     } else {
-        Mono(app, "RECHARGE EVERY 4 CARGO", 813, 447, 11, MUTED);
+        Text(app, "Refills at 4 cargo or a chain", 813, 432, 17, MUTED);
     }
-    Line(813, 475, 1053, 475, 1, EDGE);
+    Line(813, 462, 1053, 462, 1, EDGE);
+    if (app->chain_notice_left > 0) {
+        Mono(app, "CHAIN COMPLETE", 813, 473, 17, MINT);
+        Text(app, "Brake charge restored.", 813, 500, 17, MINT);
+    } else {
+        Mono(app, TextFormat("CARGO CHAIN %d/%d", game->chain_count, CHAIN_TARGET),
+             813, 473, 17, game->chain_count ? MINT : MUTED);
+        Text(app, game->chain_count ? TextFormat("Next pickup in %d moves", game->chain_left) :
+             TextFormat("Up to %d moves between pickups", CHAIN_WINDOW), 813, 500, 16, MUTED);
+    }
+
+    Box((Rectangle){810, 530, 246, 105}, 0.15f, DEEP, EDGE);
+    const char *title = game->gates_open ? "Relay gates" : "Charged cargo";
+    const char *detail = game->gates_open ? "Violet tiles are shortcuts." : "Amber cargo grants boosters.";
+    if (app->notice_left > 0) {
+        title = app->notice;
+        detail = app->detail;
+    }
+    Text(app, title, 824, 542, 23, app->notice_left <= 0 && game->gates_open ? LILAC : INK);
+    Text(app, detail, 824, 572, 17, MUTED);
     if (game->speed_left > 0) {
-        Mono(app, "SPEED BOOSTER", 813, 489, 13, AMBER);
-        Mono(app, TextFormat("%.1fs", game->speed_left), 1009, 489, 13, AMBER);
-        DrawMeter(813, 513, 240, game->speed_left / 5, AMBER);
-    } else {
-        Diamond((Vector2){819, 499}, 5, AMBER);
-        Text(app, "Charged cargo grants a booster.", 833, 490, 15, MUTED);
+        Mono(app, TextFormat("SPEED  %.1fs", game->speed_left), 824, 599, 16, AMBER);
+        DrawMeter(824, 620, 217, game->speed_left / 5, AMBER);
     }
-    Box((Rectangle){810, 542, 246, 92}, 0.15f, DEEP, EDGE);
-    Text(app, app->notice_left > 0 ? app->notice : "Steer the coil", 825, 557, 20, INK);
-    Text(app, app->notice_left > 0 ? app->detail : "Move with WASD or arrow keys.",
-         825, 589, 13, MUTED);
 }
 
 static void DrawRun(const App *app)
 {
     DrawBoard(app);
     DrawSidebar(app);
-    Mono(app, TextFormat("%02d x %02d GRID", app->game.width, app->game.height), 50, 687, 13, MUTED);
-    Mono(app, "WASD / ARROWS  STEER", 252, 687, 13, MUTED);
-    Mono(app, "P / ESC  PAUSE", 535, 687, 13, MUTED);
-    Mono(app, app->muted ? "M  SOUND OFF" : "M  SOUND ON", 945, 687, 13, MUTED);
+    Mono(app, TextFormat("%02d x %02d GRID", app->game.width, app->game.height), 50, 686, 16, MUTED);
+    Mono(app, "WASD / ARROWS  STEER", 222, 686, 16, MUTED);
+    Mono(app, "P  PAUSE", 486, 686, 16, MUTED);
+    Mono(app, app->game.gates_open ? "GATES OPEN" : "GATES IN SECTOR 2", 650, 686, 16,
+         app->game.gates_open ? LILAC : MUTED);
+    Mono(app, app->muted ? "M  SOUND OFF" : "M  SOUND ON", 938, 686, 16, MUTED);
 }
 
 static void DrawModal(const App *app)
@@ -402,8 +457,9 @@ static void DrawModal(const App *app)
 void ViewDraw(const App *app)
 {
     BeginDrawing();
+    ClearBackground(NIGHT);
+    BeginMode2D(FitCamera());
     Background();
-    Header(app);
     if (app->screen == SETUP) {
         DrawSetup(app);
     } else if (app->screen == CLOSED) {
@@ -414,5 +470,7 @@ void ViewDraw(const App *app)
         DrawRun(app);
         if (app->screen == PAUSED || app->screen == RESULT) DrawModal(app);
     }
+    Header(app);
+    EndMode2D();
     EndDrawing();
 }

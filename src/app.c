@@ -27,6 +27,10 @@ EM_JS(int, ReadBrowserClick, (float *x, float *y), {
     HEAPF32[y >> 2] = click.y;
     return 1;
 })
+
+EM_JS(int, BrowserCanvasWidth, (void), {
+    return Module.signalWidth || Module.canvas.width;
+})
 #endif
 
 typedef struct {
@@ -46,10 +50,13 @@ static Input ReadInput(void)
     }
 #ifdef __EMSCRIPTEN__
     input.click = ReadBrowserClick(&input.pointer.x, &input.pointer.y);
+    input.pointer.x *= GetScreenWidth();
+    input.pointer.y *= GetScreenHeight();
 #else
     input.click = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
     input.pointer = GetMousePosition();
 #endif
+    input.pointer = ViewPointer(input.pointer);
     return input;
 }
 
@@ -112,16 +119,17 @@ static Font LoadTypeface(const char *file, int size)
 
 bool AppInit(App *app)
 {
-    SetConfigFlags(FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT);
+    SetConfigFlags(FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE);
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Signal Coil");
     if (!IsWindowReady()) return false;
     SetExitKey(KEY_NULL);
 #ifndef __EMSCRIPTEN__
+    SetWindowMinSize(720, 460);
     SetTargetFPS(60);
 #endif
     srand((unsigned)time(NULL));
     app->sans = LoadTypeface("assets/SpaceGrotesk.ttf", 66);
-    app->mono = LoadTypeface("assets/SpaceMono.ttf", 28);
+    app->mono = LoadTypeface("assets/SpaceMono.ttf", 36);
     strcpy(app->dimensions[0], "16");
     strcpy(app->dimensions[1], "12");
     app->best = ReadBest();
@@ -148,6 +156,20 @@ static bool Clicked(const Input *input, Control control)
 {
     return input->click && CheckCollisionPointRec(input->pointer, ViewControl(control));
 }
+
+#ifndef __EMSCRIPTEN__
+static void ToggleDisplay(App *app)
+{
+    if (IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE)) {
+        ToggleBorderlessWindowed();
+        if (app->was_maximized) MaximizeWindow();
+        return;
+    }
+    app->was_maximized = IsWindowMaximized();
+    if (app->was_maximized) RestoreWindow();
+    ToggleBorderlessWindowed();
+}
+#endif
 
 static void OpenSetup(App *app)
 {
@@ -191,6 +213,7 @@ static void StartRun(App *app)
     app->ready_time = 1.8f;
     app->flash_left = 0;
     app->notice_left = 0;
+    app->chain_notice_left = 0;
     memset(app->particles, 0, sizeof app->particles);
 }
 
@@ -279,6 +302,7 @@ static void AnnounceDelivery(App *app, int old_sector)
 {
     Game *game = &app->game;
     Cell head = GameSegment(game, 0);
+    if (game->chain_reward) app->chain_notice_left = 2.2f;
     Burst(app, head, FLASH_CARGO, 14);
     AudioPlay(app, NOTE_CARGO);
     if (game->sector != old_sector) {
@@ -288,14 +312,15 @@ static void AnnounceDelivery(App *app, int old_sector)
     if (game->last_booster != BOOST_NONE) AudioPlay(app, NOTE_BOOST);
     /* The HUD always shows the sector, so the toast can prioritize a booster. */
     switch (game->last_booster) {
-        case BOOST_SPEED: Announce(app, "Speed Booster", "Faster movement for 5 seconds", 3.4f); break;
-        case BOOST_SHRINK: Announce(app, "Size Reducer", "Tail reduced by up to 3 segments", 3.4f); break;
+        case BOOST_SPEED: Announce(app, "Speed Booster", "Faster for 5 seconds.", 3.4f); break;
+        case BOOST_SHRINK: Announce(app, "Size Reducer", "Tail shortened by up to 3.", 3.4f); break;
         case BOOST_LIFE: Announce(app, "Extra Life", "One collision shield stored", 3.4f); break;
         case BOOST_NONE:
             if (game->sector != old_sector) {
-                Announce(app, "Sector advanced", "Signal quickened. More debris ahead.", 3.4f);
-            } else if (game->delivered % 4 == 0) {
-                Announce(app, "Pulse recharge", "Brake charges refill every 4 cargo", 2.4f);
+                Announce(app, "Sector advanced", old_sector == 1 && game->gates_open ?
+                         "Violet gates are now open." : "Faster moves. More debris.", 3.4f);
+            } else if (game->delivered % 4 == 0 && !game->chain_reward) {
+                Announce(app, "Pulse recharge", "Brake charge restored.", 2.4f);
             }
             break;
     }
@@ -305,6 +330,7 @@ static void UpdateEffects(App *app, float elapsed)
 {
     app->notice_left = fmaxf(0, app->notice_left - elapsed);
     app->flash_left = fmaxf(0, app->flash_left - elapsed);
+    app->chain_notice_left = fmaxf(0, app->chain_notice_left - elapsed);
     for (int i = 0; i < PARTICLE_COUNT; ++i) {
         Particle *particle = &app->particles[i];
         if (particle->remaining <= 0) continue;
@@ -321,6 +347,15 @@ static void TakeStep(App *app)
     Step result = GameStep(game, PopTurn(app));
     switch (result) {
         case STEP_MOVED: break;
+        case STEP_WARPED:
+            Burst(app, game->warp_entry, FLASH_GATE, 18);
+            Burst(app, GameSegment(game, 0), FLASH_GATE, 18);
+            AudioPlay(app, NOTE_GATE);
+            Announce(app, "Gate crossed", "Same heading at the exit.", 2.2f);
+            break;
+        case STEP_GATE_BLOCKED:
+            Announce(app, "Gate blocked", "Your body blocks the exit.", 2.2f);
+            break;
         case STEP_ATE:
             AnnounceDelivery(app, previous_sector);
             SaveBest(app);
@@ -360,7 +395,7 @@ static void RunFrame(App *app, const Input *input, float elapsed)
         return;
     }
     if (Pressed(input, KEY_SPACE) && GamePulse(&app->game)) {
-        Announce(app, "Brake pulse", "Movement slowed for 2.5 seconds", 2.5f);
+        Announce(app, "Brake pulse", "Slower for 2.5 seconds.", 2.5f);
         Burst(app, GameSegment(&app->game, 0), FLASH_PULSE, 14);
         AudioPlay(app, NOTE_PULSE);
     }
@@ -377,9 +412,18 @@ static void RunFrame(App *app, const Input *input, float elapsed)
 void AppFrame(void *context)
 {
     App *app = context;
+#ifdef __EMSCRIPTEN__
+    int width = BrowserCanvasWidth();
+    if (width != GetScreenWidth()) SetWindowSize(width, width * SCREEN_HEIGHT / SCREEN_WIDTH);
+#endif
     Input input = ReadInput();
     float elapsed = fminf(GetFrameTime(), 0.08f);
     if (app->screen != PAUSED) app->clock += elapsed;
+#ifndef __EMSCRIPTEN__
+    if (Pressed(&input, KEY_F) || Pressed(&input, KEY_F11) || Clicked(&input, FULL_SCREEN)) {
+        ToggleDisplay(app);
+    }
+#endif
     if ((app->screen == SETUP && Clicked(&input, AUDIO)) || Pressed(&input, KEY_M)) {
         app->muted = !app->muted;
         if (app->audio_ready) SetMasterVolume(app->muted ? 0.0f : 1.0f);

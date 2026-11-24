@@ -36,6 +36,7 @@ void AudioStart(App *app)
     app->sounds[NOTE_PULSE] = MakeCue(490, 250, 0.32f);
     app->sounds[NOTE_CRASH] = MakeCue(210, 68, 0.35f);
     app->sounds[NOTE_WIN] = MakeCue(440, 1100, 0.62f);
+    app->sounds[NOTE_GATE] = MakeCue(980, 310, 0.32f);
 }
 
 void AudioPlay(const App *app, Cue cue)

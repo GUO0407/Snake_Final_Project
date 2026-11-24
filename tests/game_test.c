@@ -7,6 +7,7 @@
 static void CheckLayout(Game *game)
 {
     int cargo = 0, rocks = 0;
+    assert(!game->gates_open && game->chain_count == 0);
     assert(game->map[game->food.y][game->food.x] == CARGO);
     for (int y = 0; y < game->height; ++y) {
         assert(game->map[y] == game->tiles + y * game->width);
@@ -129,6 +130,7 @@ static void TestBoosters(void)
                 assert(game.lives == 0 && game.delivered == 3 && !game.ended);
                 assert(GameSameCell(game.food, food));
                 assert(game.length == START_LENGTH && game.direction == EAST);
+                assert(game.chain_count == 0 && game.chain_left == 0);
                 break;
             }
             case BOOST_NONE: assert(!"Charged cargo must grant a booster."); break;
@@ -167,11 +169,123 @@ static void TestProgress(void)
     puts("PASS: sector progression, pulse inventory, charged cadence and win state");
 }
 
+static void TestGatePlacement(void)
+{
+    Game game = {0};
+    const int sizes[][2] = {{5, 5}, {5, 36}, {36, 5}, {16, 12}};
+    for (unsigned seed = 0; seed < 48; ++seed) {
+        srand(seed);
+        for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
+            assert(GameStart(&game, sizes[i][0], sizes[i][1]));
+            game.delivered = (game.goal + 2) / 3 - 1;
+            PutCargo(&game, 3, game.height / 2, CARGO);
+            assert(GameStep(&game, EAST) == STEP_ATE && game.sector == 2 && game.gates_open);
+            for (int j = 0; j < 2; ++j) {
+                Cell gate = game.gates[j];
+                assert(game.map[gate.y][gate.x] == GATE);
+                assert(gate.y != game.height / 2 || gate.x >= 5);
+                assert(!GameSameCell(gate, game.food));
+                for (int k = 0; k < game.length; ++k) {
+                    assert(!GameSameCell(gate, GameSegment(&game, k)));
+                }
+            }
+            assert(GameDistance(game.gates[0], game.gates[1]) >= 3);
+        }
+    }
+    GameDestroy(&game);
+    puts("PASS: 192 seeded gate pairs avoid cargo, the body and the launch bay");
+}
+
+static void ArrangeGateStep(Game *game)
+{
+    assert(GameStart(game, 9, 8));
+    game->map[game->food.y][game->food.x] = FLOOR;
+    game->gates_open = true;
+    game->gates[0] = (Cell){3, 4};
+    game->gates[1] = (Cell){6, 4};
+    game->map[4][3] = GATE;
+    game->map[4][6] = GATE;
+    game->map[4][7] = FLOOR;
+}
+
+static void TestGateTraversal(void)
+{
+    Game game = {0};
+    ArrangeGateStep(&game);
+    assert(GameStep(&game, EAST) == STEP_WARPED);
+    assert(GameSameCell(GameSegment(&game, 0), game.gates[1]));
+    assert(GameSameCell(GameSegment(&game, 1), (Cell){2, 4}));
+    assert(GameSameCell(game.warp_entry, game.gates[0]));
+    assert(game.direction == EAST && game.length == START_LENGTH && game.delivered == 0);
+    assert(GameStep(&game, EAST) == STEP_MOVED);
+    assert(GameSameCell(GameSegment(&game, 0), (Cell){7, 4}));
+
+    ArrangeGateStep(&game);
+    game.body[0] = (Cell){7, 4};
+    game.body[1] = (Cell){8, 4};
+    game.body[2] = (Cell){8, 5};
+    game.direction = WEST;
+    assert(GameStep(&game, WEST) == STEP_WARPED && game.direction == WEST);
+    assert(GameSameCell(GameSegment(&game, 0), game.gates[0]));
+
+    ArrangeGateStep(&game);
+    game.body[1] = game.gates[1];
+    assert(GameStep(&game, EAST) == STEP_GATE_BLOCKED && !game.ended);
+    assert(GameSameCell(GameSegment(&game, 0), game.gates[0]));
+
+    ArrangeGateStep(&game);
+    game.body[2] = game.gates[1];
+    assert(GameStep(&game, EAST) == STEP_WARPED);
+    GameDestroy(&game);
+    puts("PASS: both warp directions, occupied exits, vacating tail and preserved heading");
+}
+
+static void TestCargoChain(void)
+{
+    Game game = {0};
+    assert(GameStart(&game, 15, 8));
+    assert(GamePulse(&game) && game.pulse_charges == 0);
+    for (int i = 0; i < CHAIN_TARGET; ++i) {
+        PutCargo(&game, 3 + i, 4, CARGO);
+        assert(GameStep(&game, EAST) == STEP_ATE);
+        if (i < CHAIN_TARGET - 1) {
+            assert(game.chain_count == i + 1 && game.chain_left == CHAIN_WINDOW);
+        }
+    }
+    assert(game.chain_count == 0 && game.chain_left == 0);
+    assert(game.chain_reward && game.pulse_charges == 1);
+
+    assert(GameStart(&game, 15, 8));
+    PutCargo(&game, 8, 4, CARGO);
+    game.chain_count = CHAIN_TARGET - 1;
+    game.chain_left = 2;
+    GameAdvanceTimers(&game, 9);
+    assert(game.chain_left == 2);
+    assert(GameStep(&game, EAST) == STEP_MOVED && game.chain_left == 1);
+    assert(GameStep(&game, EAST) == STEP_MOVED && game.chain_left == 0 && game.chain_count == 0);
+    game.chain_count = CHAIN_TARGET - 1;
+    game.chain_left = 1;
+    PutCargo(&game, 5, 4, CARGO);
+    assert(GameStep(&game, EAST) == STEP_ATE && game.chain_reward && game.pulse_charges == 2);
+
+    game.pulse_charges = MAX_CHARGES;
+    game.chain_count = CHAIN_TARGET - 1;
+    game.chain_left = 1;
+    PutCargo(&game, 6, 4, CARGO);
+    assert(GameStep(&game, EAST) == STEP_ATE && !game.chain_reward);
+    assert(game.pulse_charges == MAX_CHARGES && game.chain_count == 0);
+    GameDestroy(&game);
+    puts("PASS: cargo chain rewards, final-move pickup, expiry and charge cap");
+}
+
 int main(void)
 {
     TestLayouts();
     TestMovement();
     TestBoosters();
     TestProgress();
+    TestGatePlacement();
+    TestGateTraversal();
+    TestCargoChain();
     return 0;
 }

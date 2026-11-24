@@ -19,6 +19,11 @@ bool GameSameCell(Cell a, Cell b)
     return a.x == b.x && a.y == b.y;
 }
 
+int GameDistance(Cell a, Cell b)
+{
+    return abs(a.x - b.x) + abs(a.y - b.y);
+}
+
 bool GameCanTurn(Direction current, Direction next)
 {
     return (unsigned)next <= WEST && ((int)current + 2) % 4 != (int)next;
@@ -102,7 +107,7 @@ static void AddRocks(Game *game, int count)
         Cell cell = {RandomBelow(game->width), RandomBelow(game->height)};
         Tile *tile = &game->map[cell.y][cell.x];
         if (*tile != FLOOR || InLaunchBay(game, cell) ||
-            abs(cell.x - head.x) + abs(cell.y - head.y) < 3 ||
+            GameDistance(cell, head) < 3 ||
             Covers(game, cell, game->length)) continue;
         *tile = ROCK;
         if (!FloorConnected(game, game->rocks + 1)) {
@@ -114,15 +119,49 @@ static void AddRocks(Game *game, int count)
     }
 }
 
-static bool PlaceFood(Game *game)
+static void MarkBody(Game *game)
 {
-    /* Mark the body once so the random search remains linear in board area. */
     memset(game->seen, 0, (size_t)Capacity(game) * sizeof *game->seen);
     for (int i = 0; i < game->length; ++i) {
         Cell part = GameSegment(game, i);
         game->seen[part.y * game->width + part.x] = true;
     }
+}
 
+static Cell PickGate(const Game *game, Cell partner)
+{
+    Cell chosen = {-1, -1};
+    int eligible = 0;
+    for (int y = 0; y < game->height; ++y) {
+        for (int x = 0; x < game->width; ++x) {
+            const Cell cell = {x, y};
+            if (game->map[y][x] != FLOOR || game->seen[y * game->width + x] ||
+                InLaunchBay(game, cell) ||
+                (partner.x >= 0 && GameDistance(cell, partner) < 3)) continue;
+            if (RandomBelow(++eligible) == 0) chosen = cell;
+        }
+    }
+    return chosen;
+}
+
+static void OpenGates(Game *game)
+{
+    MarkBody(game);
+    Cell first = PickGate(game, (Cell){-1, -1});
+    if (first.x < 0) return;
+    Cell second = PickGate(game, first);
+    if (second.x < 0) return;
+    game->gates[0] = first;
+    game->gates[1] = second;
+    game->map[first.y][first.x] = GATE;
+    game->map[second.y][second.x] = GATE;
+    game->gates_open = true;
+}
+
+static bool PlaceFood(Game *game)
+{
+    /* Mark the body once so the random search remains linear in board area. */
+    MarkBody(game);
     Cell chosen = {-1, -1};
     int eligible = 0;
     for (int y = 0; y < game->height; ++y) {
@@ -203,9 +242,28 @@ static Step Crash(Game *game, Cell attempted)
     --game->lives;
     game->speed_left = 0;
     game->pulse_left = 0;
+    game->chain_count = 0;
+    game->chain_left = 0;
     /* The protected lane guarantees a playable restart on any map. */
     PlaceSnake(game);
     return STEP_RESCUED;
+}
+
+static void RegisterDelivery(Game *game)
+{
+    if (++game->delivered % 4 == 0 && game->pulse_charges < MAX_CHARGES) {
+        ++game->pulse_charges;
+    }
+    if (++game->chain_count == CHAIN_TARGET) {
+        game->chain_count = 0;
+        game->chain_left = 0;
+        if (game->pulse_charges < MAX_CHARGES) {
+            ++game->pulse_charges;
+            game->chain_reward = true;
+        }
+    } else {
+        game->chain_left = CHAIN_WINDOW;
+    }
 }
 
 Step GameStep(Game *game, Direction direction)
@@ -214,6 +272,7 @@ Step GameStep(Game *game, Direction direction)
     if (!GameCanTurn(game->direction, direction)) direction = game->direction;
     Cell head = NextCell(GameSegment(game, 0), direction);
     game->last_booster = BOOST_NONE;
+    game->chain_reward = false;
     if (!InMap(game, head)) return Crash(game, head);
 
     Tile *tile = &game->map[head.y][head.x];
@@ -223,19 +282,33 @@ Step GameStep(Game *game, Direction direction)
         return Crash(game, head);
     }
 
+    Step move = STEP_MOVED;
+    if (*tile == GATE) {
+        Cell exit = game->gates[GameSameCell(head, game->gates[0]) ? 1 : 0];
+        if (Covers(game, exit, game->length - 1)) {
+            move = STEP_GATE_BLOCKED;
+        } else {
+            game->warp_entry = head;
+            head = exit;
+            move = STEP_WARPED;
+        }
+    }
+
     game->old_tail = GameSegment(game, game->length - 1);
     game->first = (game->first + Capacity(game) - 1) % Capacity(game);
     game->body[game->first] = head;
     game->direction = direction;
-    game->smooth_step = true;
-    if (!grow) return STEP_MOVED;
+    game->smooth_step = move != STEP_WARPED;
+    if (!grow) {
+        if (game->chain_left > 0 && --game->chain_left == 0) game->chain_count = 0;
+        return move;
+    }
 
     ++game->length;
-    ++game->delivered;
+    RegisterDelivery(game);
     if (*tile == CHARGED) ApplyBooster(game);
     if (game->last_booster == BOOST_SHRINK) game->smooth_step = false;
     *tile = FLOOR;
-    if (game->delivered % 4 == 0 && game->pulse_charges < 3) ++game->pulse_charges;
     if (game->delivered >= game->goal) {
         game->food = (Cell){-1, -1};
         game->ended = true;
@@ -245,6 +318,7 @@ Step GameStep(Game *game, Direction direction)
     if (sector > game->sector) {
         game->sector = sector;
         AddRocks(game, Capacity(game) / 54 + 1);
+        if (!game->gates_open) OpenGates(game);
     }
     if (!PlaceFood(game)) {
         /* A saturated floor also completes the run. */
