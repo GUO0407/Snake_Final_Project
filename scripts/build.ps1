@@ -1,0 +1,90 @@
+param(
+    [ValidateSet('Windows', 'Web', 'Test')]
+    [string]$Target = 'Windows'
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+Push-Location -LiteralPath $root
+try {
+    $scratch = Join-Path $root 'build'
+    New-Item -ItemType Directory -Force -Path $scratch | Out-Null
+    $warnings = @('-std=c11', '-Wall', '-Wextra', '-Wpedantic', '-Werror')
+    if ($Target -eq 'Test') {
+        $test = Join-Path $scratch 'game_test.exe'
+        & gcc @warnings -Isrc src/game.c tests/game_test.c -o $test
+        if ($LASTEXITCODE -ne 0) { throw 'Core test compilation failed.' }
+        & $test
+        if ($LASTEXITCODE -ne 0) { throw 'Core tests failed.' }
+        return
+    }
+
+    $tools = Join-Path $root '.tools'
+    $raylibRoot = Join-Path $tools 'raylib-5.5'
+    $raylib = Join-Path $raylibRoot 'src'
+    if (!(Test-Path -LiteralPath (Join-Path $raylib 'raylib.h'))) {
+        $archive = Join-Path $tools 'raylib.zip'
+        $sha256 = '00E8A7C85F7A5221E56EE8E4E1C6642B773EAE73D29379A91C8AC5149E803F42'
+        New-Item -ItemType Directory -Force -Path $tools | Out-Null
+        if (!(Test-Path -LiteralPath $archive) -or (Get-FileHash -LiteralPath $archive).Hash -ne $sha256) {
+            Curl.exe -fsSL 'https://codeload.github.com/raysan5/raylib/zip/refs/tags/5.5' -o $archive
+            if ($LASTEXITCODE -ne 0) { throw 'Raylib download failed.' }
+        }
+        if ((Get-FileHash -LiteralPath $archive).Hash -ne $sha256) { throw 'Raylib checksum mismatch.' }
+        Expand-Archive -LiteralPath $archive -DestinationPath $tools -Force
+    }
+
+    $out = Join-Path $root "dist/$($Target.ToLowerInvariant())"
+    $gameSources = @(Get-ChildItem -LiteralPath src -Filter '*.c' | ForEach-Object Name)
+    $gameSources = @($gameSources | ForEach-Object { "src/$_" })
+    New-Item -ItemType Directory -Force -Path $out | Out-Null
+    if ($Target -eq 'Windows') {
+        $lib = Join-Path $raylib 'libraylib.a'
+        if (!(Test-Path -LiteralPath $lib)) {
+            & mingw32-make -C $raylib PLATFORM=PLATFORM_DESKTOP RAYLIB_LIBTYPE=STATIC -j 4
+            if ($LASTEXITCODE -ne 0) { throw 'Desktop Raylib build failed.' }
+        }
+        $exe = Join-Path $out 'SignalCoil.exe'
+        & gcc @warnings -O2 -I $raylib @gameSources $lib -lopengl32 -lgdi32 -lwinmm -static-libgcc -mwindows -o $exe
+        if ($LASTEXITCODE -ne 0) { throw 'Windows game build failed.' }
+        Copy-Item -LiteralPath assets -Destination $out -Recurse -Force
+        $packageFiles = @($exe, (Join-Path $out 'assets'))
+        $package = Join-Path $root 'dist/SignalCoil-Windows.zip'
+    } else {
+        if (!(Get-Command emcc -ErrorAction SilentlyContinue)) {
+            $activate = Join-Path $tools 'emsdk/emsdk_env.ps1'
+            if (!(Test-Path -LiteralPath $activate)) { throw 'Activate Emscripten SDK 4.0.20 first.' }
+            . $activate
+            # The SDK environment script changes the current directory on some releases.
+            Set-Location -LiteralPath $root
+        }
+        $raylibNames = @('rcore', 'rshapes', 'rtextures', 'rtext', 'utils', 'rmodels', 'raudio')
+        $raylibSources = @($raylibNames | ForEach-Object { Join-Path $raylib "$_.c" })
+        $entry = Join-Path $out 'index.html'
+        $includes = Join-Path $raylib 'external/glfw/include'
+        $webDefines = @('-DPLATFORM_WEB', '-DGRAPHICS_API_OPENGL_ES2', '-D_DEFAULT_SOURCE')
+        $webOptions = @('-sUSE_GLFW=3', '-sALLOW_MEMORY_GROWTH=1')
+
+        # Compile game files separately so the strict warning policy applies only to our C code.
+        $objects = @()
+        foreach ($source in $gameSources) {
+            $object = Join-Path $scratch ([IO.Path]::GetFileNameWithoutExtension($source) + '-web.o')
+            & emcc @warnings @webDefines -O2 -I $raylib -c $source -o $object
+            if ($LASTEXITCODE -ne 0) { throw "Web compile failed for $source." }
+            $objects += $object
+        }
+        & emcc -O2 @webDefines @webOptions -I $raylib -I $includes @raylibSources @objects `
+            --preload-file 'assets@/assets' --shell-file web/shell.html -o $entry
+        if ($LASTEXITCODE -ne 0) { throw 'HTML5 game link failed.' }
+        $packageFiles = @('index.html', 'index.wasm', 'index.js', 'index.data' |
+            ForEach-Object { Join-Path $out $_ })
+        $package = Join-Path $root 'dist/SignalCoil-HTML5.zip'
+    }
+    $license = Join-Path $out 'raylib-LICENSE.txt'
+    Copy-Item -LiteralPath (Join-Path $raylibRoot 'LICENSE') -Destination $license -Force
+    $packageFiles += $license
+    Compress-Archive -LiteralPath $packageFiles -DestinationPath $package -Force
+    Write-Host "Created $package"
+} finally {
+    Pop-Location
+}
