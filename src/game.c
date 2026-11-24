@@ -320,6 +320,11 @@ static Step Crash(Game *game, Cell attempted, Impact impact)
     return STEP_RESCUED;
 }
 
+int GameChainWindow(const Game *game)
+{
+    return game->pilot == PILOT_KITE ? KITE_CHAIN_WINDOW : CHAIN_WINDOW;
+}
+
 static void RegisterDelivery(Game *game)
 {
     if (++game->delivered % 4 == 0 && game->pulse_charges < MAX_CHARGES) {
@@ -333,7 +338,7 @@ static void RegisterDelivery(Game *game)
             game->chain_reward = true;
         }
     } else {
-        game->chain_left = CHAIN_WINDOW;
+        game->chain_left = GameChainWindow(game);
     }
 }
 
@@ -345,6 +350,7 @@ Step GameStep(Game *game, Direction direction)
     game->last_booster = BOOST_NONE;
     game->last_impact = IMPACT_NONE;
     game->chain_reward = false;
+    game->passive_triggered = false;
     if (!InMap(game, head)) return Crash(game, head, IMPACT_WALL);
 
     Tile *tile = &game->map[head.y][head.x];
@@ -364,6 +370,12 @@ Step GameStep(Game *game, Direction direction)
             game->warp_entry = head;
             head = exit;
             move = STEP_WARPED;
+            if (game->pilot == PILOT_COIL && game->warp_charge_sector != game->sector &&
+                game->pulse_charges < MAX_CHARGES) {
+                ++game->pulse_charges;
+                game->warp_charge_sector = game->sector;
+                game->passive_triggered = true;
+            }
         }
     }
 
@@ -380,6 +392,10 @@ Step GameStep(Game *game, Direction direction)
     ++game->length;
     RegisterDelivery(game);
     if (*tile == CHARGED) ApplyBooster(game);
+    if (game->pilot == PILOT_SHELL && game->delivered % SHELL_ARMOR_CARGO == 0 && game->lives == 0) {
+        ++game->lives;
+        game->passive_triggered = true;
+    }
     /* The kept tail slides from its own old cell even when the booster removes segments. */
     if (game->last_booster == BOOST_SHRINK) game->old_tail = GameSegment(game, game->length);
     *tile = FLOOR;

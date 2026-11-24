@@ -37,7 +37,7 @@ void AudioStart(App *app)
     InitAudioDevice();
     if (!IsAudioDeviceReady()) return;
     app->audio_ready = true;
-    const Tone tones[NOTE_COUNT] = {
+    const Tone tones[NOTE_DIGIT_FIRST] = {
         [NOTE_CARGO]        = {630, 880, 0.14f, 0.14f, 0.00f, 8200},
         [NOTE_BOOST]        = {430, 1210, 0.34f, 0.32f, 0.06f, 9000},
         [NOTE_SECTOR]       = {300, 900, 0.42f, 0.27f, 0.00f, 8300},
@@ -53,15 +53,38 @@ void AudioStart(App *app)
         [NOTE_FAST]         = {480, 1250, 0.23f, 0.25f, 0.09f, 7800},
         [NOTE_SLOW_STEP]    = {320, 192, 0.13f, 0.18f, 0.02f, 5600},
         [NOTE_FAST_STEP]    = {737, 1120, 0.08f, 0.23f, 0.03f, 5700},
-        [NOTE_UI_EDIT]      = {760, 590, 0.09f, 0.08f, 0.00f, 5100},
-        [NOTE_UI_SELECT]    = {470, 790, 0.14f, 0.30f, 0.00f, 6200},
-        [NOTE_UI_TOGGLE]    = {880, 670, 0.15f, 0.15f, 0.00f, 6500},
+        [NOTE_PASSIVE]      = {550, 1160, 0.29f, 0.47f, 0.00f, 8100},
+        [NOTE_UI_WIDTH]     = {400, 535, 0.10f, 0.13f, 0.00f, 5300},
+        [NOTE_UI_LENGTH]    = {570, 710, 0.10f, 0.13f, 0.00f, 5300},
+        [NOTE_UI_TAB]       = {835, 1110, 0.11f, 0.28f, 0.00f, 5900},
+        [NOTE_UI_BACKSPACE] = {560, 280, 0.10f, 0.10f, 0.06f, 5800},
+        [NOTE_UI_DELETE]    = {315, 155, 0.14f, 0.23f, 0.16f, 6000},
+        [NOTE_UI_COIL]      = {470, 790, 0.14f, 0.30f, 0.00f, 6200},
+        [NOTE_UI_KITE]      = {750, 1350, 0.15f, 0.20f, 0.07f, 6200},
+        [NOTE_UI_SHELL]     = {255, 450, 0.17f, 0.55f, 0.10f, 6400},
+        [NOTE_UI_PREVIOUS]  = {695, 475, 0.11f, 0.26f, 0.00f, 5500},
+        [NOTE_UI_NEXT]      = {485, 735, 0.11f, 0.26f, 0.00f, 5500},
+        [NOTE_UI_OVERLAP]   = {440, 665, 0.15f, 0.21f, 0.00f, 6100},
+        [NOTE_UI_CLASSIC]   = {678, 285, 0.16f, 0.34f, 0.05f, 6200},
+        [NOTE_UI_LANGUAGE]  = {1040, 1260, 0.17f, 0.52f, 0.00f, 6000},
+        [NOTE_UI_DISPLAY]   = {610, 915, 0.23f, 0.38f, 0.08f, 6100},
+        [NOTE_UI_SOUND]     = {880, 670, 0.15f, 0.15f, 0.00f, 6500},
         [NOTE_UI_START]     = {455, 1040, 0.27f, 0.40f, 0.00f, 7300},
+        [NOTE_UI_RETRY]     = {650, 1050, 0.20f, 0.22f, 0.10f, 7000},
         [NOTE_UI_ERROR]     = {285, 155, 0.22f, 0.25f, 0.15f, 6600},
         [NOTE_UI_PAUSE]     = {610, 390, 0.16f, 0.18f, 0.00f, 5800},
-        [NOTE_UI_BACK]      = {520, 310, 0.18f, 0.10f, 0.00f, 5700}
+        [NOTE_UI_RESUME]    = {390, 650, 0.16f, 0.26f, 0.00f, 5800},
+        [NOTE_UI_BACK]      = {520, 310, 0.18f, 0.10f, 0.00f, 5700},
+        [NOTE_TURN_NORTH]   = {770, 895, 0.048f, 0.10f, 0.01f, 3400},
+        [NOTE_TURN_EAST]    = {575, 685, 0.053f, 0.09f, 0.01f, 3400},
+        [NOTE_TURN_SOUTH]   = {430, 320, 0.058f, 0.16f, 0.02f, 3600},
+        [NOTE_TURN_WEST]    = {650, 520, 0.050f, 0.09f, 0.01f, 3400}
     };
-    for (int i = 0; i < NOTE_COUNT; ++i) app->sounds[i] = MakeCue(tones[i]);
+    for (int i = 0; i < NOTE_DIGIT_FIRST; ++i) app->sounds[i] = MakeCue(tones[i]);
+    for (int i = NOTE_DIGIT_FIRST; i <= NOTE_DIGIT_LAST; ++i) {
+        float pitch = 390 + (float)(i - NOTE_DIGIT_FIRST) * 52;
+        app->sounds[i] = MakeCue((Tone){pitch, pitch * 1.17f, 0.087f, 0.14f, 0.0f, 5200});
+    }
 }
 
 void AudioPlay(const App *app, Cue cue)
@@ -81,7 +104,7 @@ void AudioToggleMute(App *app)
 {
     if (app->muted) {
         app->muted = false;
-        AudioUI(app, NOTE_UI_TOGGLE);
+        AudioUI(app, NOTE_UI_SOUND);
         return;
     }
     AudioStart(app);
@@ -90,7 +113,7 @@ void AudioToggleMute(App *app)
             if (IsSoundValid(app->sounds[i])) StopSound(app->sounds[i]);
         }
     }
-    AudioPlay(app, NOTE_UI_TOGGLE);
+    AudioPlay(app, NOTE_UI_SOUND);
     app->muted = true;
 }
 

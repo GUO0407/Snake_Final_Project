@@ -52,8 +52,8 @@ Rectangle ViewControl(Control control)
         case CHOOSE_COIL:
         case CHOOSE_KITE:
         case CHOOSE_SHELL:   return (Rectangle){526, 190 + (control - CHOOSE_COIL) * 145, 522, 128};
-        case RESUME:        return (Rectangle){382, 369, 356, 51};
-        case BACK_TO_SETUP: return (Rectangle){382, 431, 356, 51};
+        case RESUME:        return (Rectangle){706, 675, 170, 36};
+        case BACK_TO_SETUP: return (Rectangle){892, 675, 180, 36};
         case NEW_RUN:       return (Rectangle){353, 421, 203, 50};
         case END_SESSION:   return (Rectangle){568, 421, 199, 50};
         case REOPEN:        return (Rectangle){386, 379, 348, 53};
@@ -190,12 +190,12 @@ static void DimensionField(const App *app, int index, const char *label)
 static void DrawPilotPicker(const App *app)
 {
     const struct { Copy name, style, perk; } pilots[] = {
-        {{"Coil", "線圈"}, {"Balanced courier", "穩定的貨運員"},
-         {"Standard pace. 1 brake charge.", "標準速度，起始 1 次煞車。"}},
-        {{"Kite", "紙鳶"}, {"Fast scout", "敏捷的偵察員"},
-         {"Faster pace. 2 brake charges.", "移動較快，起始 2 次煞車。"}},
-        {{"Shell", "甲殼"}, {"Armored hauler", "重裝的運輸員"},
-         {"1 shield. No starting brake.", "起始 1 面護盾，無煞車。"}}
+        {{"Coil", "線圈"}, {"Standard pace and 1 brake", "標準速度，起始 1 次煞車"},
+         {"Warp restores 1 brake per sector.", "每區可透過傳送補回 1 次煞車。"}},
+        {{"Kite", "紙鳶"}, {"Faster pace and 2 brakes", "移動較快，起始 2 次煞車"},
+         {"Chain window extends to 16 moves.", "取貨連鎖的步數上限延長至 16 步。"}},
+        {{"Shell", "甲殼"}, {"1 shield and no starting brake", "起始 1 面護盾，無煞車"},
+         {"Every 5 deliveries can rebuild an empty shield.", "每送達 5 件貨物，若無盾則補 1 面。"}}
     };
     Box((Rectangle){504, 120, 566, 523}, 0.055f, DEEP, EDGE);
     Text(app, Local(app, "Choose a pilot", "選擇角色"), 526, 141, 29, INK);
@@ -222,7 +222,7 @@ static void DrawPilotPicker(const App *app)
         Text(app, Local(app, pilots[i].style.english, pilots[i].style.chinese),
              card.x + 127, card.y + 53, 20, INK);
         Text(app, Local(app, pilots[i].perk.english, pilots[i].perk.chinese),
-             card.x + 127, card.y + 85, 18, MUTED);
+             card.x + 127, card.y + 85, 17, color);
         if (active) {
             Box((Rectangle){card.x + 406, card.y + 18, 97, 26}, 0.50f, Fade(color, 0.12f), Fade(color, 0.45f));
             Text(app, Local(app, "Selected", "已選取"), card.x + 425, card.y + 22, 15, color);
@@ -397,7 +397,7 @@ static void DrawBoard(const App *app)
                             FlashColor(app->flash), app->flash_left / 0.42f);
     ArtBoundary(board.rect, frame);
     EndScissorMode();
-    if (app->screen == READY) {
+    if (app->screen == READY || (app->screen == PAUSED && app->before_pause == READY)) {
         Box((Rectangle){256, 329, 308, 124}, 0.18f, Fade(DEEP, 0.97f), EDGE);
         Mono(app, app->recovery ? Local(app, "SHIELD USED", "已消耗護盾") :
              Local(app, "RELAY STARTING", "任務即將開始"), 281, 352, 17, MINT);
@@ -450,7 +450,7 @@ static void DrawSidebar(const App *app)
         Mono(app, TextFormat(Local(app, "CARGO CHAIN %d/%d", "取貨連鎖 %d/%d"), game->chain_count, CHAIN_TARGET),
              813, 473, 17, game->chain_count ? MINT : MUTED);
         Text(app, game->chain_count ? TextFormat(Local(app, "Next pickup in %d moves", "剩 %d 步可完成下次取貨"), game->chain_left) :
-             TextFormat(Local(app, "Up to %d moves between pickups", "兩次取貨最多相隔 %d 步"), CHAIN_WINDOW),
+             TextFormat(Local(app, "Up to %d moves between pickups", "兩次取貨最多相隔 %d 步"), GameChainWindow(game)),
              813, 500, 16, MUTED);
     }
 
@@ -489,6 +489,13 @@ static void DrawRun(const App *app)
     }
     DrawBoard(app);
     DrawSidebar(app);
+    if (app->screen == PAUSED) {
+        Mono(app, Local(app, "PAUSED", "遊戲暫停"), 50, 682, 21, AMBER);
+        Text(app, Local(app, "Board and timers held.", "位置與計時已保留。"), 197, 682, 18, MUTED);
+        Button(app, RESUME, Local(app, "Resume / P", "繼續遊戲 / P"), true);
+        Button(app, BACK_TO_SETUP, Local(app, "Setup / Q", "返回設定 / Q"), false);
+        return;
+    }
     Mono(app, TextFormat(Local(app, "%02d x %02d GRID", "%02d x %02d 格"), app->game.width, app->game.height),
          50, 686, 16, MUTED);
     Mono(app, Local(app, "WASD / ARROWS  STEER", "WASD / 方向鍵移動"), 222, 686, 16, MUTED);
@@ -500,27 +507,20 @@ static void DrawRun(const App *app)
          Local(app, "M  SOUND ON", "M 音效開啟"), 938, 686, 16, MUTED);
 }
 
-static void DrawModal(const App *app)
+static void DrawResult(const App *app)
 {
     DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(NIGHT, 0.82f));
     Box((Rectangle){312, 205, 496, 329}, 0.11f, PANEL, EDGE);
-    if (app->screen == PAUSED) {
-        Center(app, Local(app, "Run paused", "遊戲暫停"), 246, 47, INK);
-        Center(app, Local(app, "Your position and timers are held.", "位置與計時都會保留。"), 316, 19, MUTED);
-        Button(app, RESUME, Local(app, "Resume  /  P", "繼續遊戲 / P"), true);
-        Button(app, BACK_TO_SETUP, Local(app, "Back to setup", "返回設定"), false);
-    } else {
-        Center(app, app->won ? Local(app, "Relay complete", "任務完成") :
-               Local(app, "Signal lost", "訊號中斷"), 244, 49, app->won ? MINT : CORAL);
-        Center(app, TextFormat(Local(app, "%d / %d cargo delivered", "已送達 %d / %d 個貨物"),
-                               app->game.delivered, app->game.goal),
-               318, 23, INK);
-        Center(app, Local(app, "Start a new game or end the session.", "開始新任務，或結束遊戲。"), 363, 17, MUTED);
-        Button(app, NEW_RUN, Local(app, "New run", "新任務"), true);
-        Button(app, END_SESSION, Local(app, "End session", "結束遊戲"), false);
-        Center(app, Local(app, "Enter  setup     /     R  retry     /     Q  end",
-                          "Enter 返回設定  /  R 重試  /  Q 結束"), 490, 15, MUTED);
-    }
+    Center(app, app->won ? Local(app, "Relay complete", "任務完成") :
+           Local(app, "Signal lost", "訊號中斷"), 244, 49, app->won ? MINT : CORAL);
+    Center(app, TextFormat(Local(app, "%d / %d cargo delivered", "已送達 %d / %d 個貨物"),
+                           app->game.delivered, app->game.goal),
+           318, 23, INK);
+    Center(app, Local(app, "Start a new game or end the session.", "開始新任務，或結束遊戲。"), 363, 17, MUTED);
+    Button(app, NEW_RUN, Local(app, "New run", "新任務"), true);
+    Button(app, END_SESSION, Local(app, "End session", "結束遊戲"), false);
+    Center(app, Local(app, "Enter  setup     /     R  retry     /     Q  end",
+                      "Enter 返回設定  /  R 重試  /  Q 結束"), 490, 15, MUTED);
 }
 
 void ViewDraw(const App *app)
@@ -537,7 +537,7 @@ void ViewDraw(const App *app)
         Button(app, REOPEN, Local(app, "Return to setup", "返回設定"), true);
     } else {
         DrawRun(app);
-        if (app->screen == PAUSED || app->screen == RESULT) DrawModal(app);
+        if (app->screen == RESULT) DrawResult(app);
     }
     Header(app);
     EndMode2D();

@@ -5,7 +5,8 @@
 
 enum {
     MIN_EDGE = 5, MAX_EDGE = 36, START_LENGTH = 3,
-    MAX_CHARGES = 3, CHAIN_TARGET = 3, CHAIN_WINDOW = 12
+    MAX_CHARGES = 3, CHAIN_TARGET = 3, CHAIN_WINDOW = 12,
+    KITE_CHAIN_WINDOW = 16, SHELL_ARMOR_CARGO = 5
 };
 
 typedef struct { int x, y; } Cell;
@@ -37,11 +38,12 @@ typedef struct {
     Cell gates[2], warp_entry;
     int delivered, goal, lives, sector, rocks, pulse_charges;
     int chain_count, chain_left;
+    int warp_charge_sector;
     float speed_left, pulse_left;
     Booster last_booster;
     Impact last_impact;
     bool ended, smooth_step;
-    bool gates_open, chain_reward;
+    bool gates_open, chain_reward, passive_triggered;
 } Game;
 
 bool GameStart(Game *game, int width, int height, Pilot pilot, BodyRule body_rule);
@@ -53,6 +55,7 @@ bool GameCanTurn(Direction current, Direction next);
 bool GameGateAhead(const Game *game, Direction direction, GateArrow *arrow);
 Step GameStep(Game *game, Direction direction);
 Tile GamePaceTile(const Game *game);
+int GameChainWindow(const Game *game);
 float GameInterval(const Game *game);
 void GameAdvanceTimers(Game *game, float seconds);
 bool GamePulse(Game *game);

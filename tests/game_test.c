@@ -387,6 +387,50 @@ static void TestBodyOverlap(void)
     puts("PASS: overlap mode allows body contact and body-covered exits while preserving solid hits");
 }
 
+static void TestPilotPassives(void)
+{
+    Game game = {0};
+    ArrangeGateStep(&game, RULE_OVERLAP);
+    game.sector = 2;
+    game.map[3][6] = FLOOR;
+    game.map[3][5] = FLOOR;
+    game.map[4][5] = FLOOR;
+    assert(GameStep(&game, EAST) == STEP_WARPED);
+    assert(game.passive_triggered && game.warp_charge_sector == 2 && game.pulse_charges == 2);
+    assert(GameStep(&game, NORTH) == STEP_MOVED);
+    assert(GameStep(&game, WEST) == STEP_MOVED);
+    assert(GameStep(&game, SOUTH) == STEP_MOVED);
+    assert(GameStep(&game, EAST) == STEP_WARPED);
+    assert(!game.passive_triggered && game.pulse_charges == 2);
+    game.sector = 3;
+    game.map[4][4] = FLOOR;
+    game.map[3][4] = FLOOR;
+    game.map[3][3] = FLOOR;
+    assert(GameStep(&game, EAST) == STEP_MOVED);
+    assert(GameStep(&game, NORTH) == STEP_MOVED);
+    assert(GameStep(&game, WEST) == STEP_MOVED);
+    assert(GameStep(&game, SOUTH) == STEP_WARPED);
+    assert(game.passive_triggered && game.warp_charge_sector == 3 && game.pulse_charges == MAX_CHARGES);
+
+    assert(GameStart(&game, 9, 8, PILOT_KITE, RULE_CLASSIC));
+    PutCargo(&game, 3, 4, CARGO);
+    assert(GameStep(&game, EAST) == STEP_ATE);
+    assert(GameChainWindow(&game) == KITE_CHAIN_WINDOW && game.chain_left == KITE_CHAIN_WINDOW);
+    assert(!game.passive_triggered);
+
+    assert(GameStart(&game, 9, 8, PILOT_SHELL, RULE_CLASSIC));
+    assert(GameChainWindow(&game) == CHAIN_WINDOW);
+    game.lives = 0;
+    game.delivered = SHELL_ARMOR_CARGO - 1;
+    PutCargo(&game, 3, 4, CARGO);
+    assert(GameStep(&game, EAST) == STEP_ATE && game.passive_triggered && game.lives == 1);
+    game.delivered = 2 * SHELL_ARMOR_CARGO - 1;
+    PutCargo(&game, 4, 4, CARGO);
+    assert(GameStep(&game, EAST) == STEP_ATE && !game.passive_triggered && game.lives == 1);
+    GameDestroy(&game);
+    puts("PASS: Coil recharges once per sector, Kite extends chains and Shell restores empty shields");
+}
+
 int main(void)
 {
     TestLayouts();
@@ -399,5 +443,6 @@ int main(void)
     TestPilots();
     TestPaceZones();
     TestBodyOverlap();
+    TestPilotPassives();
     return 0;
 }

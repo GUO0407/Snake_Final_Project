@@ -174,7 +174,7 @@ static void ToggleLanguage(App *app)
     if (app->chinese_font.texture.id == GetFontDefault().texture.id) return;
     app->chinese = !app->chinese;
     ApplyLanguage(app);
-    AudioUI(app, NOTE_UI_TOGGLE);
+    AudioUI(app, NOTE_UI_LANGUAGE);
 #ifndef __EMSCRIPTEN__
     FILE *file = fopen(LocalPath("signal-coil-language.txt"), "w");
     if (file) {
@@ -279,7 +279,7 @@ static void StartRun(App *app)
         Announce(app, "Map allocation failed. Try a smaller grid.", "地圖建立失敗，請縮小尺寸。", "", "", 0);
         return;
     }
-    AudioUI(app, NOTE_UI_START);
+    AudioUI(app, app->screen == RESULT ? NOTE_UI_RETRY : NOTE_UI_START);
     app->screen = READY;
     app->recovery = false;
     app->invalid = false;
@@ -299,13 +299,13 @@ static void SelectPilot(App *app, const Input *input)
     for (int pilot = 0; pilot < PILOT_COUNT; ++pilot) {
         if (Clicked(input, (Control)(CHOOSE_COIL + pilot))) {
             app->pilot = (Pilot)pilot;
-            AudioUI(app, NOTE_UI_SELECT);
+            AudioUI(app, (Cue)(NOTE_UI_COIL + pilot));
         }
     }
     int movement = Pressed(input, KEY_RIGHT) - Pressed(input, KEY_LEFT);
     if (movement != 0) {
         app->pilot = (Pilot)(((int)app->pilot + PILOT_COUNT + movement) % PILOT_COUNT);
-        AudioUI(app, NOTE_UI_SELECT);
+        AudioUI(app, movement < 0 ? NOTE_UI_PREVIOUS : NOTE_UI_NEXT);
     }
 }
 
@@ -320,14 +320,14 @@ static void SelectBodyRule(App *app, const Input *input)
     } else {
         return;
     }
-    AudioUI(app, NOTE_UI_SELECT);
+    AudioUI(app, app->body_rule == RULE_OVERLAP ? NOTE_UI_OVERLAP : NOTE_UI_CLASSIC);
 }
 
 static void EditDimensions(App *app, const Input *input)
 {
     if (Clicked(input, FIELD_WIDTH) || Clicked(input, FIELD_HEIGHT)) {
         app->selected = Clicked(input, FIELD_HEIGHT);
-        AudioUI(app, NOTE_UI_EDIT);
+        AudioUI(app, app->selected == 0 ? NOTE_UI_WIDTH : NOTE_UI_LENGTH);
     }
 
     /* Process digits and field changes in event order, even in the same frame. */
@@ -335,19 +335,19 @@ static void EditDimensions(App *app, const Input *input)
         int key = input->keys[i];
         if (key == KEY_TAB) {
             app->selected = 1 - app->selected;
-            AudioUI(app, NOTE_UI_EDIT);
+            AudioUI(app, NOTE_UI_TAB);
             continue;
         }
         char *field = app->dimensions[app->selected];
         int length = (int)strlen(field);
         if (key == KEY_BACKSPACE) {
             if (length > 0) field[length - 1] = '\0';
-            AudioUI(app, NOTE_UI_EDIT);
+            AudioUI(app, NOTE_UI_BACKSPACE);
             continue;
         }
         if (key == KEY_DELETE) {
             field[0] = '\0';
-            AudioUI(app, NOTE_UI_EDIT);
+            AudioUI(app, NOTE_UI_DELETE);
             continue;
         }
         int digit;
@@ -358,7 +358,7 @@ static void EditDimensions(App *app, const Input *input)
         field[length++] = (char)('0' + digit);
         field[length] = '\0';
         app->invalid = false;
-        AudioUI(app, NOTE_UI_EDIT);
+        AudioUI(app, (Cue)(NOTE_DIGIT_FIRST + digit));
     }
 }
 
@@ -367,6 +367,7 @@ static void QueueTurn(App *app, Direction turn)
     Direction current = app->turn_count > 0 ? app->turns[app->turn_count - 1] : app->game.direction;
     if (app->turn_count < 2 && turn != current && GameCanTurn(current, turn)) {
         app->turns[app->turn_count++] = turn;
+        AudioPlay(app, (Cue)(NOTE_TURN_NORTH + turn));
     }
 }
 
@@ -420,6 +421,7 @@ static void AnnounceDelivery(App *app, int old_sector)
     }
     Burst(app, head, FLASH_CARGO, 14);
     AudioPlay(app, NOTE_CARGO);
+    if (game->passive_triggered) AudioPlay(app, NOTE_PASSIVE);
     if (game->sector != old_sector) {
         Burst(app, head, FLASH_SECTOR, 20);
         AudioPlay(app, NOTE_SECTOR);
@@ -437,7 +439,9 @@ static void AnnounceDelivery(App *app, int old_sector)
             Announce(app, "Extra Life", "額外生命", "One collision shield stored.", "獲得 1 面防撞護盾。", 3.4f);
             break;
         case BOOST_NONE:
-            if (game->sector != old_sector) {
+            if (game->passive_triggered) {
+                Announce(app, "Armor rebuilt", "護盾再生", "Shell restored one shield.", "甲殼補回 1 面護盾。", 3.4f);
+            } else if (game->sector != old_sector) {
                 bool opened = old_sector == 1 && game->gates_open;
                 Announce(app, "Sector advanced", "進入新區域",
                          opened ? "Violet gates are now open." : "Faster moves. More debris.",
@@ -504,7 +508,12 @@ static void TakeStep(App *app)
             Burst(app, game->warp_entry, FLASH_GATE, 18);
             Burst(app, GameSegment(game, 0), FLASH_GATE, 18);
             AudioPlay(app, NOTE_GATE);
-            Announce(app, "Gate crossed", "穿越傳送門", "Same heading at the exit.", "離開時維持原方向。", 2.2f);
+            if (game->passive_triggered) {
+                AudioPlay(app, NOTE_PASSIVE);
+                Announce(app, "Warp recharge", "傳送充能", "Coil restored one brake.", "線圈補回 1 次煞車。", 2.8f);
+            } else {
+                Announce(app, "Gate crossed", "穿越傳送門", "Same heading at the exit.", "離開時維持原方向。", 2.2f);
+            }
             break;
         case STEP_GATE_BLOCKED:
             AudioPlay(app, NOTE_GATE_BLOCKED);
@@ -594,13 +603,12 @@ void AppFrame(void *context)
 #endif
     Input input = ReadInput();
     float elapsed = fminf(GetFrameTime(), 0.08f);
-    if (app->screen != PAUSED) app->clock += elapsed;
     if (Pressed(&input, KEY_L) || Clicked(&input, LANGUAGE)) ToggleLanguage(app);
 #ifdef __EMSCRIPTEN__
-    if (TakeDisplayCue()) AudioUI(app, NOTE_UI_TOGGLE);
+    if (TakeDisplayCue()) AudioUI(app, NOTE_UI_DISPLAY);
 #else
     if (Pressed(&input, KEY_F) || Pressed(&input, KEY_F11) || Clicked(&input, FULL_SCREEN)) {
-        AudioUI(app, NOTE_UI_TOGGLE);
+        AudioUI(app, NOTE_UI_DISPLAY);
         ToggleDisplay(app);
     }
 #endif
@@ -618,7 +626,7 @@ void AppFrame(void *context)
         case READY: case PLAY: RunFrame(app, &input, elapsed); break;
         case PAUSED:
             if (Pressed(&input, KEY_P) || Pressed(&input, KEY_ESCAPE) || Clicked(&input, RESUME)) {
-                AudioUI(app, NOTE_UI_SELECT);
+                AudioUI(app, NOTE_UI_RESUME);
                 app->screen = app->before_pause;
             } else if (Clicked(&input, BACK_TO_SETUP) || Pressed(&input, KEY_Q)) {
                 OpenSetup(app);
@@ -633,6 +641,9 @@ void AppFrame(void *context)
             if (Pressed(&input, KEY_ENTER) || Clicked(&input, REOPEN)) OpenSetup(app);
             break;
     }
-    if (app->screen != PAUSED) UpdateEffects(app, elapsed);
+    if (app->screen != PAUSED) {
+        app->clock += elapsed;
+        UpdateEffects(app, elapsed);
+    }
     ViewDraw(app);
 }

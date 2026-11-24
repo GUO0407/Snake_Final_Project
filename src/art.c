@@ -36,6 +36,12 @@ void ArtPilotHead(Pilot pilot, Direction direction, Vector2 center, float radius
     const Color light = ColorLerp(color, RAYWHITE, 0.58f);
     const Color shade = ColorLerp(color, dark, 0.36f);
     if (pilot == PILOT_KITE) {
+        for (int side = -1; side <= 1; side += 2) {
+            float wing = side * radius * 0.49f;
+            DrawLineEx(FacePoint(center, forward, -radius * 1.27f, wing),
+                       FacePoint(center, forward, -radius * 0.63f, wing),
+                       fmaxf(1, radius * 0.12f), Fade(light, 0.76f));
+        }
         Vector2 beak = FacePoint(center, forward, radius * 1.22f, 0);
         Vector2 wing_a = FacePoint(center, forward, -radius * 0.78f, -radius);
         Vector2 wing_b = FacePoint(center, forward, -radius * 0.78f, radius);
@@ -46,7 +52,12 @@ void ArtPilotHead(Pilot pilot, Direction direction, Vector2 center, float radius
         DrawPoly(center, 6, radius * 1.1f, angle, shade);
         DrawPoly(center, 6, radius * 0.88f, angle, color);
         DrawPolyLinesEx(center, 6, radius * 0.88f, angle, fmaxf(1, radius * 0.08f), light);
-        DrawCircleV(FacePoint(center, forward, -radius * 0.44f, 0), radius * 0.22f, light);
+        for (int side = -1; side <= 1; side += 2) {
+            DrawLineEx(FacePoint(center, forward, -radius * 0.63f, side * radius * 0.38f),
+                       FacePoint(center, forward, -radius * 0.23f, side * radius * 0.17f),
+                       fmaxf(1, radius * 0.09f), shade);
+        }
+        DrawPoly(FacePoint(center, forward, -radius * 0.44f, 0), 6, radius * 0.23f, angle, light);
     } else {
         DrawCircleV(center, radius * 1.04f, shade);
         DrawCircleV(FacePoint(center, forward, radius * 0.1f, 0), radius * 0.93f, color);
