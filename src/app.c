@@ -1,0 +1,356 @@
+#include "app.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+
+EM_JS(int, ReadBrowserBest, (void), {
+    try { return Number(localStorage.getItem('signal-coil-best')) || 0; }
+    catch (_) { return 0; }
+});
+
+EM_JS(void, WriteBrowserBest, (int score), {
+    try { localStorage.setItem('signal-coil-best', String(score)); }
+    catch (_) {}
+});
+#endif
+
+static const char *LocalPath(const char *file)
+{
+#ifdef __EMSCRIPTEN__
+    return TextFormat("/%s", file);
+#else
+    return TextFormat("%s%s", GetApplicationDirectory(), file);
+#endif
+}
+
+static int ReadBest(void)
+{
+    int score = 0;
+#ifdef __EMSCRIPTEN__
+    score = ReadBrowserBest();
+#else
+    FILE *file = fopen(LocalPath("signal-coil-best.txt"), "r");
+    if (file) {
+        if (fscanf(file, "%d", &score) != 1) score = 0;
+        fclose(file);
+    }
+#endif
+    return score >= 0 && score <= 24 ? score : 0;
+}
+
+static void SaveBest(App *app)
+{
+    if (app->game.delivered <= app->best) return;
+    app->best = app->game.delivered;
+#ifdef __EMSCRIPTEN__
+    WriteBrowserBest(app->best);
+#else
+    FILE *file = fopen(LocalPath("signal-coil-best.txt"), "w");
+    if (file) {
+        fprintf(file, "%d\n", app->best);
+        fclose(file);
+    }
+#endif
+}
+
+static Font LoadTypeface(const char *file, int size)
+{
+    const char *path = LocalPath(file);
+    if (!FileExists(path)) return GetFontDefault();
+    Font font = LoadFontEx(path, size, NULL, 95);
+    if (!IsFontValid(font)) return GetFontDefault();
+    SetTextureFilter(font.texture, TEXTURE_FILTER_BILINEAR);
+    return font;
+}
+
+bool AppInit(App *app)
+{
+    SetConfigFlags(FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT);
+    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Signal Coil");
+    if (!IsWindowReady()) return false;
+    SetExitKey(KEY_NULL);
+#ifndef __EMSCRIPTEN__
+    SetTargetFPS(60);
+#endif
+    srand((unsigned)time(NULL));
+    app->sans = LoadTypeface("assets/SpaceGrotesk.ttf", 96);
+    app->mono = LoadTypeface("assets/SpaceMono.ttf", 48);
+    strcpy(app->dimensions[0], "16");
+    strcpy(app->dimensions[1], "12");
+    app->best = ReadBest();
+    return true;
+}
+
+void AppDestroy(App *app)
+{
+    GameDestroy(&app->game);
+    AudioStop(app);
+    if (app->mono.texture.id != GetFontDefault().texture.id) UnloadFont(app->mono);
+    if (app->sans.texture.id != GetFontDefault().texture.id) UnloadFont(app->sans);
+    CloseWindow();
+}
+
+static void Announce(App *app, const char *title, const char *detail, float seconds)
+{
+    app->notice = title;
+    app->detail = detail;
+    app->notice_left = seconds;
+}
+
+static bool Clicked(Control control)
+{
+    return IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+           CheckCollisionPointRec(GetMousePosition(), ViewControl(control));
+}
+
+static void OpenSetup(App *app)
+{
+    GameDestroy(&app->game);
+    app->screen = SETUP;
+    app->invalid = false;
+    app->selected = 0;
+}
+
+static void EndSession(App *app)
+{
+#ifdef __EMSCRIPTEN__
+    GameDestroy(&app->game);
+    app->screen = CLOSED;
+#else
+    app->exit_requested = true;
+#endif
+}
+
+static void StartRun(App *app)
+{
+    int width = atoi(app->dimensions[0]);
+    int height = atoi(app->dimensions[1]);
+    if (width < MIN_EDGE || width > MAX_EDGE || height < MIN_EDGE || height > MAX_EDGE) {
+        app->invalid = true;
+        Announce(app, "Enter a value from 5 to 36 for each edge.", "", 0);
+        return;
+    }
+    if (!GameStart(&app->game, width, height)) {
+        app->invalid = true;
+        Announce(app, "Map allocation failed. Try a smaller grid.", "", 0);
+        return;
+    }
+    AudioStart(app);
+    app->screen = READY;
+    app->recovery = false;
+    app->invalid = false;
+    app->won = false;
+    app->turn_count = 0;
+    app->phase = 0;
+    app->ready_time = 1.8f;
+    app->flash_left = 0;
+    app->notice_left = 0;
+    memset(app->particles, 0, sizeof app->particles);
+}
+
+static void EditDimensions(App *app)
+{
+    if (Clicked(FIELD_WIDTH)) app->selected = 0;
+    if (Clicked(FIELD_HEIGHT)) app->selected = 1;
+    if (IsKeyPressed(KEY_TAB)) app->selected = 1 - app->selected;
+    char *field = app->dimensions[app->selected];
+    int length = (int)strlen(field);
+    if (IsKeyPressed(KEY_BACKSPACE) && length > 0) field[--length] = '\0';
+    if (IsKeyPressed(KEY_DELETE)) field[length = 0] = '\0';
+    for (int character = GetCharPressed(); character; character = GetCharPressed()) {
+        if (character < '0' || character > '9') continue;
+        if (length == 2) length = 0;
+        field[length++] = (char)character;
+        field[length] = '\0';
+        app->invalid = false;
+    }
+}
+
+static void QueueTurn(App *app, Direction turn)
+{
+    Direction current = app->turn_count > 0 ? app->turns[app->turn_count - 1] : app->game.direction;
+    if (app->turn_count < 2 && turn != current && GameCanTurn(current, turn)) {
+        app->turns[app->turn_count++] = turn;
+    }
+}
+
+static void ReadTurns(App *app)
+{
+    for (int key = GetKeyPressed(); key; key = GetKeyPressed()) {
+        switch (key) {
+            case KEY_W: case KEY_UP: QueueTurn(app, NORTH); break;
+            case KEY_D: case KEY_RIGHT: QueueTurn(app, EAST); break;
+            case KEY_S: case KEY_DOWN: QueueTurn(app, SOUTH); break;
+            case KEY_A: case KEY_LEFT: QueueTurn(app, WEST); break;
+            default: break;
+        }
+    }
+}
+
+static Direction PopTurn(App *app)
+{
+    if (app->turn_count == 0) return app->game.direction;
+    Direction result = app->turns[0];
+    app->turns[0] = app->turns[1];
+    --app->turn_count;
+    return result;
+}
+
+static void Burst(App *app, Cell where, Flash style, int count)
+{
+    for (int i = 0; i < count; ++i) {
+        float angle = (float)GetRandomValue(0, 628) * 0.01f;
+        float speed = (float)GetRandomValue(65, 245) * 0.01f;
+        float duration = (float)GetRandomValue(30, 70) * 0.01f;
+        Particle *particle = &app->particles[app->next_particle];
+        *particle = (Particle){
+            .position = {(float)where.x + 0.5f, (float)where.y + 0.5f},
+            .velocity = {cosf(angle) * speed, sinf(angle) * speed},
+            .remaining = duration, .duration = duration, .style = style
+        };
+        app->next_particle = (app->next_particle + 1) % PARTICLE_COUNT;
+    }
+    app->flash = style;
+    app->flash_left = 0.42f;
+}
+
+static void AnnounceDelivery(App *app, int old_sector)
+{
+    Game *game = &app->game;
+    Cell head = GameSegment(game, 0);
+    Burst(app, head, FLASH_CARGO, 14);
+    AudioPlay(app, NOTE_CARGO);
+    if (game->sector != old_sector) {
+        Burst(app, head, FLASH_SECTOR, 20);
+        AudioPlay(app, NOTE_SECTOR);
+    }
+    if (game->last_booster != BOOST_NONE) AudioPlay(app, NOTE_BOOST);
+    /* The HUD always shows the sector, so the toast can prioritize a booster. */
+    switch (game->last_booster) {
+        case BOOST_SPEED: Announce(app, "Speed Booster", "Faster movement for 5 seconds", 3.4f); break;
+        case BOOST_SHRINK: Announce(app, "Size Reducer", "Tail reduced by up to 3 segments", 3.4f); break;
+        case BOOST_LIFE: Announce(app, "Extra Life", "One collision shield stored", 3.4f); break;
+        case BOOST_NONE:
+            if (game->sector != old_sector) {
+                Announce(app, "Sector advanced", "Signal quickened. More debris ahead.", 3.4f);
+            } else if (game->delivered % 4 == 0) {
+                Announce(app, "Pulse recharge", "Brake charges refill every 4 cargo", 2.4f);
+            }
+            break;
+    }
+}
+
+static void UpdateEffects(App *app, float elapsed)
+{
+    app->notice_left = fmaxf(0, app->notice_left - elapsed);
+    app->flash_left = fmaxf(0, app->flash_left - elapsed);
+    for (int i = 0; i < PARTICLE_COUNT; ++i) {
+        Particle *particle = &app->particles[i];
+        if (particle->remaining <= 0) continue;
+        particle->remaining -= elapsed;
+        particle->position.x += particle->velocity.x * elapsed;
+        particle->position.y += particle->velocity.y * elapsed;
+    }
+}
+
+static void TakeStep(App *app)
+{
+    Game *game = &app->game;
+    int previous_sector = game->sector;
+    Step result = GameStep(game, PopTurn(app));
+    switch (result) {
+        case STEP_MOVED: break;
+        case STEP_ATE:
+            AnnounceDelivery(app, previous_sector);
+            SaveBest(app);
+            break;
+        case STEP_RESCUED:
+            Burst(app, game->impact, FLASH_IMPACT, 24);
+            AudioPlay(app, NOTE_CRASH);
+            app->recovery = true;
+            app->ready_time = 1.6f;
+            app->turn_count = 0;
+            app->phase = 0;
+            app->screen = READY;
+            break;
+        case STEP_LOST:
+        case STEP_WON:
+            app->won = result == STEP_WON;
+            Burst(app, app->won ? GameSegment(game, 0) : game->impact,
+                  app->won ? FLASH_SECTOR : FLASH_IMPACT, 30);
+            AudioPlay(app, app->won ? NOTE_WIN : NOTE_CRASH);
+            SaveBest(app);
+            app->screen = RESULT;
+            break;
+    }
+}
+
+static void RunFrame(App *app, float elapsed)
+{
+    if (IsKeyPressed(KEY_P) || IsKeyPressed(KEY_ESCAPE) || !IsWindowFocused()) {
+        app->before_pause = app->screen;
+        app->screen = PAUSED;
+        return;
+    }
+    ReadTurns(app);
+    if (app->screen == READY) {
+        app->ready_time -= elapsed;
+        if (app->ready_time <= 0) app->screen = PLAY;
+        return;
+    }
+    if (IsKeyPressed(KEY_SPACE) && GamePulse(&app->game)) {
+        Announce(app, "Brake pulse", "Movement slowed for 2.5 seconds", 2.5f);
+        Burst(app, GameSegment(&app->game, 0), FLASH_PULSE, 14);
+        AudioPlay(app, NOTE_PULSE);
+    }
+
+    /* Preserve fractional progress when an effect changes the tick interval. */
+    app->phase += elapsed / GameInterval(&app->game);
+    GameAdvanceTimers(&app->game, elapsed);
+    while (app->phase >= 1 && app->screen == PLAY) {
+        app->phase -= 1;
+        TakeStep(app);
+    }
+}
+
+void AppFrame(void *context)
+{
+    App *app = context;
+    float elapsed = fminf(GetFrameTime(), 0.08f);
+    app->clock += elapsed;
+    if ((app->screen == SETUP && Clicked(AUDIO)) || IsKeyPressed(KEY_M)) {
+        app->muted = !app->muted;
+        if (app->audio_ready) SetMasterVolume(app->muted ? 0.0f : 1.0f);
+        if (app->screen != SETUP) AudioStart(app);
+    }
+    switch (app->screen) {
+        case SETUP:
+            EditDimensions(app);
+            if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) || Clicked(LAUNCH)) StartRun(app);
+            break;
+        case READY: case PLAY: RunFrame(app, elapsed); break;
+        case PAUSED:
+            if (IsKeyPressed(KEY_P) || IsKeyPressed(KEY_ESCAPE) || Clicked(RESUME)) {
+                app->screen = app->before_pause;
+            } else if (Clicked(BACK_TO_SETUP) || IsKeyPressed(KEY_Q)) {
+                OpenSetup(app);
+            }
+            break;
+        case RESULT:
+            if (IsKeyPressed(KEY_ENTER) || Clicked(NEW_RUN)) OpenSetup(app);
+            else if (IsKeyPressed(KEY_R)) StartRun(app);
+            else if (IsKeyPressed(KEY_Q) || Clicked(END_SESSION)) EndSession(app);
+            break;
+        case CLOSED:
+            if (IsKeyPressed(KEY_ENTER) || Clicked(REOPEN)) OpenSetup(app);
+            break;
+    }
+    if (app->screen != PAUSED) UpdateEffects(app, elapsed);
+    ViewDraw(app);
+}
