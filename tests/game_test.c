@@ -36,18 +36,18 @@ static void TestLayouts(void)
 {
     Game game = {0};
     const int shapes[][2] = {{5, 5}, {5, 36}, {36, 5}, {11, 19}, {36, 36}};
-    assert(!GameStart(&game, 4, 5));
-    assert(!GameStart(&game, 36, 37));
+    assert(!GameStart(&game, 4, 5, PILOT_COIL));
+    assert(!GameStart(&game, 36, 37, PILOT_COIL));
     for (unsigned seed = 0; seed < 64; ++seed) {
         srand(seed);
         for (size_t i = 0; i < sizeof shapes / sizeof shapes[0]; ++i) {
-            assert(GameStart(&game, shapes[i][0], shapes[i][1]));
+            assert(GameStart(&game, shapes[i][0], shapes[i][1], PILOT_COIL));
             assert(game.width == shapes[i][0] && game.height == shapes[i][1]);
             CheckLayout(&game);
         }
     }
     Tile **map = game.map;
-    assert(!GameStart(&game, 1, 1) && game.map == map);
+    assert(!GameStart(&game, 1, 1, PILOT_COIL) && game.map == map);
     GameDestroy(&game);
     GameDestroy(&game);
     assert(game.map == NULL && game.body == NULL);
@@ -64,7 +64,7 @@ static void PutCargo(Game *game, int x, int y, Tile food)
 static void TestMovement(void)
 {
     Game game = {0};
-    assert(GameStart(&game, 5, 5));
+    assert(GameStart(&game, 5, 5, PILOT_COIL));
     PutCargo(&game, 3, 2, CARGO);
     assert(GameStep(&game, WEST) == STEP_ATE);
     assert(game.length == 4 && game.delivered == 1);
@@ -75,11 +75,11 @@ static void TestMovement(void)
     assert(GameStep(&game, EAST) == STEP_MOVED);
     assert(GameStep(&game, EAST) == STEP_LOST && game.ended);
 
-    assert(GameStart(&game, 6, 5));
+    assert(GameStart(&game, 6, 5, PILOT_COIL));
     game.map[1][2] = ROCK;
     assert(GameStep(&game, NORTH) == STEP_LOST);
 
-    assert(GameStart(&game, 6, 5));
+    assert(GameStart(&game, 6, 5, PILOT_COIL));
     game.body[0] = (Cell){2, 2};
     game.body[1] = (Cell){2, 3};
     game.body[2] = (Cell){3, 3};
@@ -101,7 +101,7 @@ static void TestBoosters(void)
     Game game = {0};
     bool found[4] = {false};
     for (unsigned seed = 0; seed < 100; ++seed) {
-        assert(GameStart(&game, 10, 8));
+        assert(GameStart(&game, 10, 8, PILOT_COIL));
         game.goal = 24;
         game.delivered = 2;
         game.length = 5;
@@ -144,7 +144,7 @@ static void TestBoosters(void)
 static void TestProgress(void)
 {
     Game game = {0};
-    assert(GameStart(&game, 5, 5));
+    assert(GameStart(&game, 5, 5, PILOT_COIL));
     assert(game.goal == 6);
     float base = GameInterval(&game);
     assert(GamePulse(&game) && !GamePulse(&game) && game.pulse_charges == 0);
@@ -176,7 +176,7 @@ static void TestGatePlacement(void)
     for (unsigned seed = 0; seed < 48; ++seed) {
         srand(seed);
         for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
-            assert(GameStart(&game, sizes[i][0], sizes[i][1]));
+            assert(GameStart(&game, sizes[i][0], sizes[i][1], PILOT_COIL));
             game.delivered = (game.goal + 2) / 3 - 1;
             PutCargo(&game, 3, game.height / 2, CARGO);
             assert(GameStep(&game, EAST) == STEP_ATE && game.sector == 2 && game.gates_open);
@@ -198,7 +198,7 @@ static void TestGatePlacement(void)
 
 static void ArrangeGateStep(Game *game)
 {
-    assert(GameStart(game, 9, 8));
+    assert(GameStart(game, 9, 8, PILOT_COIL));
     game->map[game->food.y][game->food.x] = FLOOR;
     game->gates_open = true;
     game->gates[0] = (Cell){3, 4};
@@ -243,7 +243,7 @@ static void TestGateTraversal(void)
 static void TestCargoChain(void)
 {
     Game game = {0};
-    assert(GameStart(&game, 15, 8));
+    assert(GameStart(&game, 15, 8, PILOT_COIL));
     assert(GamePulse(&game) && game.pulse_charges == 0);
     for (int i = 0; i < CHAIN_TARGET; ++i) {
         PutCargo(&game, 3 + i, 4, CARGO);
@@ -255,7 +255,7 @@ static void TestCargoChain(void)
     assert(game.chain_count == 0 && game.chain_left == 0);
     assert(game.chain_reward && game.pulse_charges == 1);
 
-    assert(GameStart(&game, 15, 8));
+    assert(GameStart(&game, 15, 8, PILOT_COIL));
     PutCargo(&game, 8, 4, CARGO);
     game.chain_count = CHAIN_TARGET - 1;
     game.chain_left = 2;
@@ -278,6 +278,33 @@ static void TestCargoChain(void)
     puts("PASS: cargo chain rewards, final-move pickup, expiry and charge cap");
 }
 
+static void TestPilots(void)
+{
+    Game game = {0};
+    assert(GameStart(&game, 9, 8, PILOT_COIL));
+    float normal_interval = GameInterval(&game);
+    assert(game.pilot == PILOT_COIL && game.pulse_charges == 1 && game.lives == 0);
+
+    assert(GameStart(&game, 9, 8, PILOT_KITE));
+    assert(game.pilot == PILOT_KITE && game.pulse_charges == 2 && game.lives == 0);
+    assert(GameInterval(&game) < normal_interval);
+    assert(GamePulse(&game) && game.pulse_charges == 1);
+
+    assert(GameStart(&game, 9, 8, PILOT_SHELL));
+    assert(game.pilot == PILOT_SHELL && game.pulse_charges == 0 && game.lives == 1);
+    assert(GameInterval(&game) == normal_interval && !GamePulse(&game));
+    game.map[3][2] = ROCK;
+    assert(GameStep(&game, NORTH) == STEP_RESCUED);
+    assert(game.pilot == PILOT_SHELL && game.lives == 0);
+    assert(GameStep(&game, NORTH) == STEP_LOST);
+    assert(!GameStart(&game, 9, 8, PILOT_COUNT) && game.pilot == PILOT_SHELL);
+
+    assert(GameStart(&game, 9, 8, PILOT_COIL));
+    assert(!game.ended && game.pulse_charges == 1 && game.lives == 0);
+    GameDestroy(&game);
+    puts("PASS: pilot loadouts, speed trade-off, shield use and clean restart");
+}
+
 int main(void)
 {
     TestLayouts();
@@ -287,5 +314,6 @@ int main(void)
     TestGatePlacement();
     TestGateTraversal();
     TestCargoChain();
+    TestPilots();
     return 0;
 }

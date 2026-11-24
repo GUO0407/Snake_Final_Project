@@ -1,7 +1,7 @@
 #include "app.h"
+#include "art.h"
 
 #include <math.h>
-#include <stddef.h>
 
 #define NIGHT   ((Color){10, 18, 23, 255})
 #define PANEL   ((Color){17, 29, 36, 255})
@@ -41,10 +41,15 @@ Rectangle ViewControl(Control control)
         case LAUNCH:        return (Rectangle){64, 531, 362, 58};
 #ifdef __EMSCRIPTEN__
         case AUDIO:         return (Rectangle){936, 34, 134, 42};
+        case LANGUAGE:      return (Rectangle){782, 34, 140, 42};
 #else
         case AUDIO:         return (Rectangle){744, 34, 134, 42};
+        case LANGUAGE:      return (Rectangle){590, 34, 140, 42};
 #endif
         case FULL_SCREEN:   return (Rectangle){892, 34, 178, 42};
+        case CHOOSE_COIL:
+        case CHOOSE_KITE:
+        case CHOOSE_SHELL:   return (Rectangle){526, 190 + (control - CHOOSE_COIL) * 145, 522, 128};
         case RESUME:        return (Rectangle){382, 369, 356, 51};
         case BACK_TO_SETUP: return (Rectangle){382, 431, 356, 51};
         case NEW_RUN:       return (Rectangle){353, 421, 203, 50};
@@ -54,19 +59,34 @@ Rectangle ViewControl(Control control)
     return (Rectangle){0};
 }
 
+static const char *Local(const App *app, const char *english, const char *chinese)
+{
+    return app->chinese ? chinese : english;
+}
+
+static Font TextFont(const App *app)
+{
+    return app->chinese ? app->chinese_font : app->sans;
+}
+
+static Font MonoFont(const App *app)
+{
+    return app->chinese ? app->chinese_font : app->mono;
+}
+
 static void Text(const App *app, const char *text, float x, float y, float size, Color color)
 {
-    DrawTextEx(app->sans, text, (Vector2){x, y}, size, size * 0.019f, color);
+    DrawTextEx(TextFont(app), text, (Vector2){x, y}, size, size * 0.019f, color);
 }
 
 static void Mono(const App *app, const char *text, float x, float y, float size, Color color)
 {
-    DrawTextEx(app->mono, text, (Vector2){x, y}, size, 0.9f, color);
+    DrawTextEx(MonoFont(app), text, (Vector2){x, y}, size, 0.9f, color);
 }
 
 static void Center(const App *app, const char *text, float y, float size, Color color)
 {
-    float width = MeasureTextEx(app->sans, text, size, size * 0.019f).x;
+    float width = MeasureTextEx(TextFont(app), text, size, size * 0.019f).x;
     Text(app, text, ((float)SCREEN_WIDTH - width) * 0.5f, y, size, color);
 }
 
@@ -88,9 +108,12 @@ static void Button(const App *app, Control control, const char *label, bool prim
     Color fill = primary ? (hover ? INK : MINT) : (hover ? EDGE : PANEL);
     Box(rect, 0.25f, fill, primary ? fill : EDGE);
     const float size = rect.height < 45 ? 18 : 23;
-    float width = MeasureTextEx(app->sans, label, size, size * 0.019f).x;
-    Text(app, label, rect.x + (rect.width - width) * 0.5f,
-         rect.y + (rect.height - size) * 0.5f - 1, size, primary ? NIGHT : INK);
+    const float spacing = size * 0.019f;
+    Font font = control == LANGUAGE ? app->chinese_font : TextFont(app);
+    float width = MeasureTextEx(font, label, size, spacing).x;
+    DrawTextEx(font, label, (Vector2){rect.x + (rect.width - width) / 2,
+                                    rect.y + (rect.height - size) / 2 - 1},
+               size, spacing, primary ? NIGHT : INK);
 }
 
 static void Diamond(Vector2 center, float size, Color color)
@@ -124,16 +147,26 @@ static void Background(void)
 static void Header(const App *app)
 {
     Mark(49, 35);
-    Text(app, "Signal Coil", 98, 33, 26, INK);
-    Mono(app, "CARGO RELAY", 99, 62, 14, MUTED);
+    Text(app, Local(app, "Signal Coil", "訊號線圈"), 98, 33, 26, INK);
+    Mono(app, Local(app, "CARGO RELAY", "貨運中繼站"), 99, 62, 14, MUTED);
+    if (app->chinese_font.texture.id != GetFontDefault().texture.id) {
+        Button(app, LANGUAGE, Local(app, "繁體中文 (L)", "English (L)"), false);
+    }
 #ifndef __EMSCRIPTEN__
     Button(app, FULL_SCREEN, IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE) ?
-           "Exit full screen (F)" : "Full screen (F)", false);
+           Local(app, "Exit full screen (F)", "離開全螢幕 (F)") :
+           Local(app, "Full screen (F)", "全螢幕 (F)"), false);
 #endif
     if (app->screen == SETUP) {
-        Button(app, AUDIO, app->muted ? "Sound off" : "Sound on", false);
+        Button(app, AUDIO, app->muted ? Local(app, "Sound off", "音效關閉") :
+               Local(app, "Sound on", "音效開啟"), false);
     } else if (app->screen != CLOSED) {
-        Mono(app, TextFormat("BEST CARGO %02d", app->best), 714, 48, 18, MINT);
+#ifdef __EMSCRIPTEN__
+        const float best_x = 928;
+#else
+        const float best_x = 738;
+#endif
+        Mono(app, TextFormat(Local(app, "BEST %02d", "最佳 %02d"), app->best), best_x, 48, 18, MINT);
     }
 }
 
@@ -145,74 +178,72 @@ static void DimensionField(const App *app, int index, const char *label)
     Box(rect, 0.23f, DEEP, active ? MINT : EDGE);
     Mono(app, app->dimensions[index], rect.x + 16, rect.y + 10, 31, INK);
     if (active && fmodf(app->clock, 1.0f) < 0.55f) {
-        float width = MeasureTextEx(app->mono, app->dimensions[index], 31, 0.9f).x;
+        float width = MeasureTextEx(MonoFont(app), app->dimensions[index], 31, 0.9f).x;
         Line(rect.x + 19 + width, rect.y + 16, rect.x + 19 + width, rect.y + 42, 1, MINT);
     }
 }
 
-static void SetupArt(const App *app)
+static void DrawPilotPicker(const App *app)
 {
-    Rectangle frame = {504, 120, 566, 523};
-    Box(frame, 0.055f, DEEP, EDGE);
-    Mono(app, "RELAY FIELD", 528, 141, 13, MINT);
-    Mono(app, "SIGNAL LIVE", 936, 141, 12, MUTED);
-    DrawCircle(922, 148, 3, MINT);
-    Rectangle field = {528, 174, 518, 382};
-    DrawRectangleGradientV((int)field.x, (int)field.y, (int)field.width,
-                           (int)field.height, (Color){23, 49, 53, 255}, NIGHT);
-    for (int y = 0; y < 11; ++y) {
-        for (int x = 0; x < 15; ++x) {
-            Vector2 dot = {field.x + 14 + x * 35, field.y + 15 + y * 35};
-            DrawCircleV(dot, 1.15f, Fade(MINT, 0.24f));
+    const struct { Copy name, style, perk; } pilots[] = {
+        {{"Coil", "線圈"}, {"Balanced courier", "穩定的貨運員"},
+         {"Standard pace. 1 brake charge.", "標準速度，起始 1 次煞車。"}},
+        {{"Kite", "紙鳶"}, {"Fast scout", "敏捷的偵察員"},
+         {"Faster pace. 2 brake charges.", "移動較快，起始 2 次煞車。"}},
+        {{"Shell", "甲殼"}, {"Armored hauler", "重裝的運輸員"},
+         {"1 shield. No starting brake.", "起始 1 面護盾，無煞車。"}}
+    };
+    Box((Rectangle){504, 120, 566, 523}, 0.055f, DEEP, EDGE);
+    Text(app, Local(app, "Choose a pilot", "選擇角色"), 526, 141, 29, INK);
+    Text(app, Local(app, "Click or use Left / Right", "點選卡片或按左右鍵"), 847, 149, 16, MUTED);
+    Vector2 pointer = ViewPointer(GetMousePosition());
+    for (int i = 0; i < PILOT_COUNT; ++i) {
+        Pilot pilot = (Pilot)i;
+        Rectangle card = ViewControl((Control)(CHOOSE_COIL + i));
+        Color color = ArtPilotColor(pilot);
+        bool active = app->pilot == pilot;
+        bool hover = CheckCollisionPointRec(pointer, card);
+        Box(card, 0.20f, ColorLerp(PANEL, color, active ? 0.11f : hover ? 0.06f : 0),
+            active ? color : EDGE);
+        Vector2 portrait = {card.x + 68, card.y + 64};
+        DrawCircleV(portrait, 47, Fade(color, 0.08f));
+        DrawRing(portrait, 39, 40.5f, 0, 360, 40, Fade(color, 0.24f));
+        if (active) {
+            float angle = fmodf(app->clock * 55, 360);
+            DrawRing(portrait, 44, 46, angle, angle + 108, 26, Fade(color, 0.76f));
+        }
+        ArtPilotHead(pilot, EAST, portrait, 26, color);
+        Text(app, Local(app, pilots[i].name.english, pilots[i].name.chinese),
+             card.x + 127, card.y + 14, 31, color);
+        Text(app, Local(app, pilots[i].style.english, pilots[i].style.chinese),
+             card.x + 127, card.y + 53, 20, INK);
+        Text(app, Local(app, pilots[i].perk.english, pilots[i].perk.chinese),
+             card.x + 127, card.y + 85, 18, MUTED);
+        if (active) {
+            Box((Rectangle){card.x + 406, card.y + 18, 97, 26}, 0.50f, Fade(color, 0.12f), Fade(color, 0.45f));
+            Text(app, Local(app, "Selected", "已選取"), card.x + 425, card.y + 22, 15, color);
         }
     }
-    DrawRectangleLinesEx(field, 1, EDGE);
-    const Vector2 route[] = {
-        {590, 477}, {670, 477}, {670, 400}, {753, 400}, {753, 454},
-        {841, 454}, {841, 322}, {927, 322}, {927, 260}, {977, 260}
-    };
-    for (size_t i = 1; i < sizeof route / sizeof route[0]; ++i) {
-        Color shade = ColorLerp((Color){30, 114, 104, 255}, MINT, (float)i / 9);
-        DrawLineEx(route[i - 1], route[i], 47, Fade(MINT, 0.075f));
-        DrawCircleV(route[i - 1], 23, Fade(MINT, 0.075f));
-        DrawCircleV(route[i - 1], 11, shade);
-        DrawLineEx(route[i - 1], route[i], 21, shade);
-    }
-    DrawCircleV(route[9], 15, MINT);
-    DrawCircleV((Vector2){982, 255}, 2.8f, NIGHT);
-    DrawCircleV((Vector2){982, 265}, 2.8f, NIGHT);
-    float halo = 18 + 4 * sinf(app->clock * 3.7f);
-    DrawCircleLines(976, 407, halo, Fade(AMBER, 0.55f));
-    Diamond((Vector2){976, 407}, 10, AMBER);
-    Diamond((Vector2){976, 407}, 3.5f, DEEP);
-    const Vector2 wrecks[] = {{609, 299}, {691, 258}, {798, 342}, {912, 502}};
-    for (size_t i = 0; i < sizeof wrecks / sizeof wrecks[0]; ++i) {
-        Box((Rectangle){wrecks[i].x - 11, wrecks[i].y - 11, 22, 22}, 0.2f, EDGE, MUTED);
-        Line(wrecks[i].x - 6, wrecks[i].y + 6, wrecks[i].x + 6, wrecks[i].y - 6, 1, MUTED);
-    }
-    Line(528, 576, 1046, 576, 1, EDGE);
-    Mono(app, "01  APPROACH", 529, 598, 13, MINT);
-    Mono(app, "02  TRANSFER", 700, 598, 13, MUTED);
-    Mono(app, "03  UPLINK", 876, 598, 13, MUTED);
 }
 
 static void DrawSetup(const App *app)
 {
-    Text(app, "Signal", 60, 117, 88, INK);
-    Text(app, "Coil", 60, 200, 88, MINT);
-    Text(app, "Thread the debris field.", 64, 304, 26, INK);
-    Text(app, "Link deliveries and find shortcuts.", 64, 341, 21, MUTED);
-    DimensionField(app, 0, "GRID WIDTH");
-    DimensionField(app, 1, "GRID LENGTH");
-    Text(app, app->invalid ? app->notice : "5-36 cells per side / Tab to switch",
+    Text(app, Local(app, "Signal", "訊號"), 60, 117, 88, INK);
+    Text(app, Local(app, "Coil", "線圈"), 60, 200, 88, MINT);
+    Text(app, Local(app, "Thread the debris field.", "穿過碎片場，完成貨運任務。"), 64, 304, 26, INK);
+    Text(app, Local(app, "Link deliveries and find shortcuts.", "連續取貨，利用傳送門抄近路。"), 64, 341, 21, MUTED);
+    DimensionField(app, 0, Local(app, "GRID WIDTH", "地圖寬度"));
+    DimensionField(app, 1, Local(app, "GRID LENGTH", "地圖長度"));
+    Text(app, app->invalid ? Local(app, app->notice.english, app->notice.chinese) :
+         Local(app, "5-36 cells per side / Tab to switch", "每邊 5 至 36 格 / Tab 切換欄位"),
          64, 502, 18, app->invalid ? CORAL : MUTED);
-    Button(app, LAUNCH, "Launch run", true);
-    Mono(app, "ENTER  LAUNCH", 65, 607, 16, MINT);
-    Mono(app, "WASD / ARROWS", 230, 607, 16, MUTED);
-    SetupArt(app);
-    Mono(app, "SPACE  BRAKE PULSE", 50, 686, 16, MUTED);
-    Mono(app, "P  PAUSE", 279, 686, 16, MUTED);
-    Mono(app, "M  SOUND", 410, 686, 16, MUTED);
+    Button(app, LAUNCH, Local(app, "Launch run", "開始任務"), true);
+    Mono(app, Local(app, "ENTER  LAUNCH", "Enter 開始"), 65, 607, 16, MINT);
+    Mono(app, Local(app, "WASD / ARROWS", "WASD / 方向鍵"), 230, 607, 16, MUTED);
+    DrawPilotPicker(app);
+    Mono(app, Local(app, "SPACE  BRAKE PULSE", "空白鍵 煞車"), 50, 686, 16, MUTED);
+    Mono(app, Local(app, "P  PAUSE", "P 暫停"), 279, 686, 16, MUTED);
+    Mono(app, Local(app, "M  SOUND", "M 音效"), 410, 686, 16, MUTED);
 }
 
 static Vector2 ToScreen(BoardView board, Vector2 point)
@@ -238,10 +269,10 @@ static Color SectorColor(int sector)
     return sector == 1 ? MINT : sector == 2 ? ICE : AMBER;
 }
 
-static const char *SectorName(int sector)
+static const char *SectorName(const App *app, int sector)
 {
-    const char *names[] = {"Approach", "Transfer", "Uplink"};
-    return names[sector - 1];
+    const Copy names[] = {{"Approach", "入場區"}, {"Transfer", "轉運區"}, {"Uplink", "上行區"}};
+    return Local(app, names[sector - 1].english, names[sector - 1].chinese);
 }
 
 static void DrawTile(const App *app, BoardView board, int x, int y, Tile tile)
@@ -252,11 +283,7 @@ static void DrawTile(const App *app, BoardView board, int x, int y, Tile tile)
     Color cell = (x + y) % 2 ? (Color){17, 31, 39, 255} : (Color){20, 35, 43, 255};
     DrawRectangleV(top, (Vector2){size, size}, cell);
     if (tile == ROCK) {
-        float gap = size * 0.12f;
-        Box((Rectangle){top.x + gap, top.y + gap, size - 2 * gap, size - 2 * gap},
-            0.3f, (Color){44, 63, 71, 255}, (Color){75, 95, 103, 255});
-        Line(center.x - size * 0.18f, center.y + size * 0.17f,
-             center.x + size * 0.15f, center.y - size * 0.17f, 1.4f, MUTED);
+        ArtRock(center, size, app->clock + x * 0.29f + y * 0.41f);
     } else if (tile == CARGO || tile == CHARGED) {
         float glow = size * (0.30f + 0.05f * sinf(app->clock * 5));
         Color color = tile == CHARGED ? AMBER : MINT;
@@ -266,11 +293,7 @@ static void DrawTile(const App *app, BoardView board, int x, int y, Tile tile)
         Diamond(center, size * 0.23f, color);
         if (tile == CHARGED) Diamond(center, size * 0.10f, DEEP);
     } else if (tile == GATE) {
-        float angle = fmodf(app->clock * 95, 360);
-        DrawCircleV(center, size * 0.42f, Fade(LILAC, 0.22f));
-        DrawRing(center, size * 0.31f, size * 0.42f, angle, angle + 125, 20, LILAC);
-        DrawRing(center, size * 0.31f, size * 0.42f, angle + 180, angle + 305, 20, LILAC);
-        DrawPolyLinesEx(center, 4, size * 0.21f, 0, fmaxf(1, size * 0.045f), LILAC);
+        ArtGate(center, size, app->clock);
     } else {
         DrawCircleV(center, 1, Fade(MUTED, 0.22f));
     }
@@ -293,28 +316,27 @@ static Vector2 DrawPosition(const App *app, BoardView board, int index)
 static void DrawSnake(const App *app, BoardView board)
 {
     const Game *game = &app->game;
-    Color tip = game->pulse_left > 0 ? ICE : game->speed_left > 0 ? AMBER : MINT;
+    Color tip = ArtPilotColor(game->pilot);
+    Color effect = game->pulse_left > 0 ? ICE : AMBER;
+    bool boosted = game->pulse_left > 0 || game->speed_left > 0;
+    if (boosted) tip = ColorLerp(tip, effect, 0.34f);
     float radius = board.cell * 0.30f;
     Vector2 next = DrawPosition(app, board, game->length - 1);
     for (int i = game->length - 1; i >= 0; --i) {
         Vector2 part = DrawPosition(app, board, i);
         float age = (float)i / (float)game->length;
-        Color shade = ColorLerp(tip, (Color){34, 132, 114, 255}, age * 0.86f);
+        Color shade = ColorLerp(tip, DEEP, age * 0.67f);
         float part_radius = radius * (1 - 0.28f * age);
         /* A gate can leave a temporary gap between consecutive body cells. */
         float dx = part.x - next.x, dy = part.y - next.y;
         if (dx * dx + dy * dy <= board.cell * board.cell * 2.25f) {
             DrawLineEx(part, next, part_radius * 1.65f, shade);
         }
-        DrawCircleV(part, part_radius, shade);
+        if (i > 0) DrawCircleV(part, part_radius, shade);
         next = part;
     }
-    Vector2 forward[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
-    Vector2 direction = forward[game->direction];
-    Vector2 eyes = {next.x + direction.x * radius * 0.34f, next.y + direction.y * radius * 0.34f};
-    Vector2 gap = {direction.y * radius * 0.42f, -direction.x * radius * 0.42f};
-    DrawCircleV((Vector2){eyes.x - gap.x, eyes.y - gap.y}, radius * 0.21f, NIGHT);
-    DrawCircleV((Vector2){eyes.x + gap.x, eyes.y + gap.y}, radius * 0.21f, NIGHT);
+    if (boosted) DrawRing(next, radius * 1.21f, radius * 1.31f, 0, 360, 24, Fade(effect, 0.68f));
+    ArtPilotHead(game->pilot, game->direction, next, radius, tip);
 }
 
 static Color FlashColor(Flash flash)
@@ -350,14 +372,16 @@ static void DrawBoard(const App *app)
         Diamond(ToScreen(board, particle->position), 1 + alpha * 3.8f,
                 Fade(FlashColor(particle->style), alpha));
     }
-    Color frame = ColorLerp(Fade(SectorColor(game->sector), 0.64f),
+    Color frame = ColorLerp(Fade(AMBER, 0.66f),
                             FlashColor(app->flash), app->flash_left / 0.42f);
-    DrawRectangleLinesEx(board.rect, 1.6f, frame);
+    ArtBoundary(board.rect, frame);
     EndScissorMode();
     if (app->screen == READY) {
         Box((Rectangle){256, 329, 308, 124}, 0.18f, Fade(DEEP, 0.97f), EDGE);
-        Mono(app, app->recovery ? "SHIELD USED" : "RELAY STARTING", 281, 352, 17, MINT);
-        Text(app, app->recovery ? "Back in the bay" : "Get ready", 281, 380, 29, INK);
+        Mono(app, app->recovery ? Local(app, "SHIELD USED", "已消耗護盾") :
+             Local(app, "RELAY STARTING", "任務即將開始"), 281, 352, 17, MINT);
+        Text(app, app->recovery ? Local(app, "Back in the bay", "回到起始區") :
+             Local(app, "Get ready", "準備出發"), 281, 380, 29, INK);
         Mono(app, TextFormat("%d", (int)ceilf(app->ready_time)), 494, 355, 47, MINT);
     }
 }
@@ -373,19 +397,20 @@ static void DrawSidebar(const App *app)
     const Game *game = &app->game;
     Color accent = SectorColor(game->sector);
     Box((Rectangle){794, 122, 278, 532}, 0.06f, PANEL, EDGE);
-    Mono(app, TextFormat("SECTOR  %d / 3", game->sector), 813, 141, 18, accent);
-    Text(app, SectorName(game->sector), 812, 166, 34, INK);
+    Mono(app, TextFormat(Local(app, "SECTOR  %d / 3", "區域  %d / 3"), game->sector), 813, 141, 18, accent);
+    Text(app, SectorName(app, game->sector), 812, 166, 34, INK);
     for (int i = 0; i < 3; ++i) DrawMeter(813 + (float)i * 82, 207, 75, 1, i < game->sector ? accent : EDGE);
     Line(813, 226, 1053, 226, 1, EDGE);
-    Mono(app, "CARGO DELIVERED", 813, 240, 17, MUTED);
+    Mono(app, Local(app, "CARGO DELIVERED", "已送達貨物"), 813, 240, 17, MUTED);
     Mono(app, TextFormat("%02d", game->delivered), 813, 258, 47, INK);
     Mono(app, TextFormat("/ %02d", game->goal), 886, 277, 23, MUTED);
     DrawMeter(813, 311, 240, (float)game->delivered / (float)game->goal, accent);
-    Mono(app, TextFormat("LENGTH %02d", game->length), 813, 330, 16, MUTED);
-    Mono(app, TextFormat("SHIELDS %02d", game->lives), 942, 330, 16, game->lives ? MINT : MUTED);
+    Mono(app, TextFormat(Local(app, "LENGTH %02d", "長度 %02d"), game->length), 813, 330, 16, MUTED);
+    Mono(app, TextFormat(Local(app, "SHIELDS %02d", "護盾 %02d"), game->lives),
+         942, 330, 16, game->lives ? MINT : MUTED);
     Line(813, 360, 1053, 360, 1, EDGE);
-    Text(app, "Brake pulse", 812, 372, 25, INK);
-    Mono(app, "SPACE", 991, 380, 16, ICE);
+    Text(app, Local(app, "Brake pulse", "煞車脈衝"), 812, 372, 25, INK);
+    Mono(app, Local(app, "SPACE", "空白鍵"), 991, 380, 16, ICE);
     for (int i = 0; i < MAX_CHARGES; ++i) {
         Rectangle charge = {813 + (float)i * 82, 411, 75, 12};
         Box(charge, 0.7f, i < game->pulse_charges ? ICE : DEEP,
@@ -394,30 +419,33 @@ static void DrawSidebar(const App *app)
     if (game->pulse_left > 0) {
         DrawMeter(813, 443, 240, game->pulse_left / 2.5f, ICE);
     } else {
-        Text(app, "Refills at 4 cargo or a chain", 813, 432, 17, MUTED);
+        Text(app, Local(app, "Refills at 4 cargo or a chain", "每 4 個貨物或完成連鎖可補充"), 813, 432, 17, MUTED);
     }
     Line(813, 462, 1053, 462, 1, EDGE);
     if (app->chain_notice_left > 0) {
-        Mono(app, "CHAIN COMPLETE", 813, 473, 17, MINT);
-        Text(app, "Brake charge restored.", 813, 500, 17, MINT);
+        Mono(app, Local(app, "CHAIN COMPLETE", "連鎖完成"), 813, 473, 17, MINT);
+        Text(app, Local(app, "Brake charge restored.", "補充 1 次煞車。"), 813, 500, 17, MINT);
     } else {
-        Mono(app, TextFormat("CARGO CHAIN %d/%d", game->chain_count, CHAIN_TARGET),
+        Mono(app, TextFormat(Local(app, "CARGO CHAIN %d/%d", "取貨連鎖 %d/%d"), game->chain_count, CHAIN_TARGET),
              813, 473, 17, game->chain_count ? MINT : MUTED);
-        Text(app, game->chain_count ? TextFormat("Next pickup in %d moves", game->chain_left) :
-             TextFormat("Up to %d moves between pickups", CHAIN_WINDOW), 813, 500, 16, MUTED);
+        Text(app, game->chain_count ? TextFormat(Local(app, "Next pickup in %d moves", "剩 %d 步可完成下次取貨"), game->chain_left) :
+             TextFormat(Local(app, "Up to %d moves between pickups", "兩次取貨最多相隔 %d 步"), CHAIN_WINDOW),
+             813, 500, 16, MUTED);
     }
 
     Box((Rectangle){810, 530, 246, 105}, 0.15f, DEEP, EDGE);
-    const char *title = game->gates_open ? "Relay gates" : "Charged cargo";
-    const char *detail = game->gates_open ? "Violet tiles are shortcuts." : "Amber cargo grants boosters.";
+    const char *title = game->gates_open ? Local(app, "Relay gates", "傳送門") :
+                        Local(app, "Charged cargo", "充能貨物");
+    const char *detail = game->gates_open ? Local(app, "Purple vortices are shortcuts.", "紫色漩渦可用來抄近路。") :
+                         Local(app, "Amber cargo grants boosters.", "琥珀色貨物會觸發道具。");
     if (app->notice_left > 0) {
-        title = app->notice;
-        detail = app->detail;
+        title = Local(app, app->notice.english, app->notice.chinese);
+        detail = Local(app, app->detail.english, app->detail.chinese);
     }
     Text(app, title, 824, 542, 23, app->notice_left <= 0 && game->gates_open ? LILAC : INK);
     Text(app, detail, 824, 572, 17, MUTED);
     if (game->speed_left > 0) {
-        Mono(app, TextFormat("SPEED  %.1fs", game->speed_left), 824, 599, 16, AMBER);
+        Mono(app, TextFormat(Local(app, "SPEED  %.1fs", "加速 %.1f 秒"), game->speed_left), 824, 599, 16, AMBER);
         DrawMeter(824, 620, 217, game->speed_left / 5, AMBER);
     }
 }
@@ -426,12 +454,15 @@ static void DrawRun(const App *app)
 {
     DrawBoard(app);
     DrawSidebar(app);
-    Mono(app, TextFormat("%02d x %02d GRID", app->game.width, app->game.height), 50, 686, 16, MUTED);
-    Mono(app, "WASD / ARROWS  STEER", 222, 686, 16, MUTED);
-    Mono(app, "P  PAUSE", 486, 686, 16, MUTED);
-    Mono(app, app->game.gates_open ? "GATES OPEN" : "GATES IN SECTOR 2", 650, 686, 16,
+    Mono(app, TextFormat(Local(app, "%02d x %02d GRID", "%02d x %02d 格"), app->game.width, app->game.height),
+         50, 686, 16, MUTED);
+    Mono(app, Local(app, "WASD / ARROWS  STEER", "WASD / 方向鍵移動"), 222, 686, 16, MUTED);
+    Mono(app, Local(app, "P  PAUSE", "P 暫停"), 486, 686, 16, MUTED);
+    Mono(app, app->game.gates_open ? Local(app, "GATES OPEN", "傳送門已開啟") :
+         Local(app, "GATES IN SECTOR 2", "第 2 區開啟傳送門"), 650, 686, 16,
          app->game.gates_open ? LILAC : MUTED);
-    Mono(app, app->muted ? "M  SOUND OFF" : "M  SOUND ON", 938, 686, 16, MUTED);
+    Mono(app, app->muted ? Local(app, "M  SOUND OFF", "M 音效關閉") :
+         Local(app, "M  SOUND ON", "M 音效開啟"), 938, 686, 16, MUTED);
 }
 
 static void DrawModal(const App *app)
@@ -439,18 +470,21 @@ static void DrawModal(const App *app)
     DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(NIGHT, 0.82f));
     Box((Rectangle){312, 205, 496, 329}, 0.11f, PANEL, EDGE);
     if (app->screen == PAUSED) {
-        Center(app, "Run paused", 246, 47, INK);
-        Center(app, "Your position and timers are held.", 316, 19, MUTED);
-        Button(app, RESUME, "Resume  /  P", true);
-        Button(app, BACK_TO_SETUP, "Back to setup", false);
+        Center(app, Local(app, "Run paused", "遊戲暫停"), 246, 47, INK);
+        Center(app, Local(app, "Your position and timers are held.", "位置與計時都會保留。"), 316, 19, MUTED);
+        Button(app, RESUME, Local(app, "Resume  /  P", "繼續遊戲 / P"), true);
+        Button(app, BACK_TO_SETUP, Local(app, "Back to setup", "返回設定"), false);
     } else {
-        Center(app, app->won ? "Relay complete" : "Signal lost", 244, 49, app->won ? MINT : CORAL);
-        Center(app, TextFormat("%d / %d cargo delivered", app->game.delivered, app->game.goal),
+        Center(app, app->won ? Local(app, "Relay complete", "任務完成") :
+               Local(app, "Signal lost", "訊號中斷"), 244, 49, app->won ? MINT : CORAL);
+        Center(app, TextFormat(Local(app, "%d / %d cargo delivered", "已送達 %d / %d 個貨物"),
+                               app->game.delivered, app->game.goal),
                318, 23, INK);
-        Center(app, "Start a new game or end the session.", 363, 17, MUTED);
-        Button(app, NEW_RUN, "New run", true);
-        Button(app, END_SESSION, "End session", false);
-        Center(app, "Enter  setup     /     R  retry     /     Q  end", 490, 15, MUTED);
+        Center(app, Local(app, "Start a new game or end the session.", "開始新任務，或結束遊戲。"), 363, 17, MUTED);
+        Button(app, NEW_RUN, Local(app, "New run", "新任務"), true);
+        Button(app, END_SESSION, Local(app, "End session", "結束遊戲"), false);
+        Center(app, Local(app, "Enter  setup     /     R  retry     /     Q  end",
+                          "Enter 返回設定  /  R 重試  /  Q 結束"), 490, 15, MUTED);
     }
 }
 
@@ -463,9 +497,9 @@ void ViewDraw(const App *app)
     if (app->screen == SETUP) {
         DrawSetup(app);
     } else if (app->screen == CLOSED) {
-        Center(app, "Session ended", 236, 62, INK);
-        Center(app, "Your best delivery count is saved.", 325, 22, MUTED);
-        Button(app, REOPEN, "Return to setup", true);
+        Center(app, Local(app, "Session ended", "遊戲已結束"), 236, 62, INK);
+        Center(app, Local(app, "Your best delivery count is saved.", "已儲存最佳送貨紀錄。"), 325, 22, MUTED);
+        Button(app, REOPEN, Local(app, "Return to setup", "返回設定"), true);
     } else {
         DrawRun(app);
         if (app->screen == PAUSED || app->screen == RESULT) DrawModal(app);

@@ -31,6 +31,14 @@ EM_JS(int, ReadBrowserClick, (float *x, float *y), {
 EM_JS(int, BrowserCanvasWidth, (void), {
     return Module.signalWidth || Module.canvas.width;
 })
+
+EM_JS(int, ReadBrowserLanguage, (void), {
+    return Module.signalChinese ? 1 : 0;
+})
+
+EM_JS(void, SetBrowserLanguage, (int chinese), {
+    Module.setSignalLanguage(Boolean(chinese));
+})
 #endif
 
 typedef struct {
@@ -117,6 +125,58 @@ static Font LoadTypeface(const char *file, int size)
     return font;
 }
 
+static Font LoadChineseTypeface(void)
+{
+    char *glyphs = LoadFileText(LocalPath("assets/chinese-glyphs.txt"));
+    if (!glyphs) return GetFontDefault();
+    int count = 0;
+    int *codepoints = LoadCodepoints(glyphs, &count);
+    Font font = GetFontDefault();
+    if (codepoints && count > 0) {
+        font = LoadFontEx(LocalPath("assets/SignalCoilTC.ttf"), 56, codepoints, count);
+        if (IsFontValid(font)) SetTextureFilter(font.texture, TEXTURE_FILTER_BILINEAR);
+    }
+    if (codepoints) UnloadCodepoints(codepoints);
+    UnloadFileText(glyphs);
+    return IsFontValid(font) ? font : GetFontDefault();
+}
+
+static bool ReadLanguage(void)
+{
+#ifdef __EMSCRIPTEN__
+    return ReadBrowserLanguage();
+#else
+    FILE *file = fopen(LocalPath("signal-coil-language.txt"), "r");
+    if (!file) return false;
+    bool chinese = fgetc(file) == '1';
+    fclose(file);
+    return chinese;
+#endif
+}
+
+static void ApplyLanguage(const App *app)
+{
+#ifdef __EMSCRIPTEN__
+    SetBrowserLanguage(app->chinese);
+#else
+    SetWindowTitle(app->chinese ? "訊號線圈" : "Signal Coil");
+#endif
+}
+
+static void ToggleLanguage(App *app)
+{
+    if (app->chinese_font.texture.id == GetFontDefault().texture.id) return;
+    app->chinese = !app->chinese;
+    ApplyLanguage(app);
+#ifndef __EMSCRIPTEN__
+    FILE *file = fopen(LocalPath("signal-coil-language.txt"), "w");
+    if (file) {
+        fputc(app->chinese ? '1' : '0', file);
+        fclose(file);
+    }
+#endif
+}
+
 bool AppInit(App *app)
 {
     SetConfigFlags(FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE);
@@ -130,6 +190,9 @@ bool AppInit(App *app)
     srand((unsigned)time(NULL));
     app->sans = LoadTypeface("assets/SpaceGrotesk.ttf", 66);
     app->mono = LoadTypeface("assets/SpaceMono.ttf", 36);
+    app->chinese_font = LoadChineseTypeface();
+    app->chinese = app->chinese_font.texture.id != GetFontDefault().texture.id && ReadLanguage();
+    ApplyLanguage(app);
     strcpy(app->dimensions[0], "16");
     strcpy(app->dimensions[1], "12");
     app->best = ReadBest();
@@ -140,15 +203,17 @@ void AppDestroy(App *app)
 {
     GameDestroy(&app->game);
     AudioStop(app);
+    if (app->chinese_font.texture.id != GetFontDefault().texture.id) UnloadFont(app->chinese_font);
     if (app->mono.texture.id != GetFontDefault().texture.id) UnloadFont(app->mono);
     if (app->sans.texture.id != GetFontDefault().texture.id) UnloadFont(app->sans);
     CloseWindow();
 }
 
-static void Announce(App *app, const char *title, const char *detail, float seconds)
+static void Announce(App *app, const char *title, const char *title_zh,
+                     const char *detail, const char *detail_zh, float seconds)
 {
-    app->notice = title;
-    app->detail = detail;
+    app->notice = (Copy){title, title_zh};
+    app->detail = (Copy){detail, detail_zh};
     app->notice_left = seconds;
 }
 
@@ -195,12 +260,12 @@ static void StartRun(App *app)
     int height = atoi(app->dimensions[1]);
     if (width < MIN_EDGE || width > MAX_EDGE || height < MIN_EDGE || height > MAX_EDGE) {
         app->invalid = true;
-        Announce(app, "Enter a value from 5 to 36 for each edge.", "", 0);
+        Announce(app, "Enter a value from 5 to 36 for each edge.", "長寬請各輸入 5 至 36。", "", "", 0);
         return;
     }
-    if (!GameStart(&app->game, width, height)) {
+    if (!GameStart(&app->game, width, height, app->pilot)) {
         app->invalid = true;
-        Announce(app, "Map allocation failed. Try a smaller grid.", "", 0);
+        Announce(app, "Map allocation failed. Try a smaller grid.", "地圖建立失敗，請縮小尺寸。", "", "", 0);
         return;
     }
     AudioStart(app);
@@ -215,6 +280,15 @@ static void StartRun(App *app)
     app->notice_left = 0;
     app->chain_notice_left = 0;
     memset(app->particles, 0, sizeof app->particles);
+}
+
+static void SelectPilot(App *app, const Input *input)
+{
+    for (int pilot = 0; pilot < PILOT_COUNT; ++pilot) {
+        if (Clicked(input, (Control)(CHOOSE_COIL + pilot))) app->pilot = (Pilot)pilot;
+    }
+    int movement = Pressed(input, KEY_RIGHT) - Pressed(input, KEY_LEFT);
+    app->pilot = (Pilot)(((int)app->pilot + PILOT_COUNT + movement) % PILOT_COUNT);
 }
 
 static void EditDimensions(App *app, const Input *input)
@@ -312,15 +386,23 @@ static void AnnounceDelivery(App *app, int old_sector)
     if (game->last_booster != BOOST_NONE) AudioPlay(app, NOTE_BOOST);
     /* The HUD always shows the sector, so the toast can prioritize a booster. */
     switch (game->last_booster) {
-        case BOOST_SPEED: Announce(app, "Speed Booster", "Faster for 5 seconds.", 3.4f); break;
-        case BOOST_SHRINK: Announce(app, "Size Reducer", "Tail shortened by up to 3.", 3.4f); break;
-        case BOOST_LIFE: Announce(app, "Extra Life", "One collision shield stored", 3.4f); break;
+        case BOOST_SPEED:
+            Announce(app, "Speed Booster", "速度提升", "Faster for 5 seconds.", "加速 5 秒。", 3.4f);
+            break;
+        case BOOST_SHRINK:
+            Announce(app, "Size Reducer", "身體縮短", "Tail shortened by up to 3.", "尾部最多縮短 3 格。", 3.4f);
+            break;
+        case BOOST_LIFE:
+            Announce(app, "Extra Life", "額外生命", "One collision shield stored.", "獲得 1 面防撞護盾。", 3.4f);
+            break;
         case BOOST_NONE:
             if (game->sector != old_sector) {
-                Announce(app, "Sector advanced", old_sector == 1 && game->gates_open ?
-                         "Violet gates are now open." : "Faster moves. More debris.", 3.4f);
+                bool opened = old_sector == 1 && game->gates_open;
+                Announce(app, "Sector advanced", "進入新區域",
+                         opened ? "Violet gates are now open." : "Faster moves. More debris.",
+                         opened ? "紫色傳送門已開啟。" : "速度加快，障礙增加。", 3.4f);
             } else if (game->delivered % 4 == 0 && !game->chain_reward) {
-                Announce(app, "Pulse recharge", "Brake charge restored.", 2.4f);
+                Announce(app, "Pulse recharge", "煞車補充", "Brake charge restored.", "補充 1 次煞車。", 2.4f);
             }
             break;
     }
@@ -351,10 +433,10 @@ static void TakeStep(App *app)
             Burst(app, game->warp_entry, FLASH_GATE, 18);
             Burst(app, GameSegment(game, 0), FLASH_GATE, 18);
             AudioPlay(app, NOTE_GATE);
-            Announce(app, "Gate crossed", "Same heading at the exit.", 2.2f);
+            Announce(app, "Gate crossed", "穿越傳送門", "Same heading at the exit.", "離開時維持原方向。", 2.2f);
             break;
         case STEP_GATE_BLOCKED:
-            Announce(app, "Gate blocked", "Your body blocks the exit.", 2.2f);
+            Announce(app, "Gate blocked", "傳送門受阻", "Your body blocks the exit.", "蛇身擋住了出口。", 2.2f);
             break;
         case STEP_ATE:
             AnnounceDelivery(app, previous_sector);
@@ -395,7 +477,7 @@ static void RunFrame(App *app, const Input *input, float elapsed)
         return;
     }
     if (Pressed(input, KEY_SPACE) && GamePulse(&app->game)) {
-        Announce(app, "Brake pulse", "Slower for 2.5 seconds.", 2.5f);
+        Announce(app, "Brake pulse", "煞車脈衝", "Slower for 2.5 seconds.", "減速 2.5 秒。", 2.5f);
         Burst(app, GameSegment(&app->game, 0), FLASH_PULSE, 14);
         AudioPlay(app, NOTE_PULSE);
     }
@@ -419,6 +501,7 @@ void AppFrame(void *context)
     Input input = ReadInput();
     float elapsed = fminf(GetFrameTime(), 0.08f);
     if (app->screen != PAUSED) app->clock += elapsed;
+    if (Pressed(&input, KEY_L) || Clicked(&input, LANGUAGE)) ToggleLanguage(app);
 #ifndef __EMSCRIPTEN__
     if (Pressed(&input, KEY_F) || Pressed(&input, KEY_F11) || Clicked(&input, FULL_SCREEN)) {
         ToggleDisplay(app);
@@ -432,6 +515,7 @@ void AppFrame(void *context)
     switch (app->screen) {
         case SETUP:
             EditDimensions(app, &input);
+            SelectPilot(app, &input);
             if (Pressed(&input, KEY_ENTER) || Pressed(&input, KEY_KP_ENTER) ||
                 Clicked(&input, LAUNCH)) StartRun(app);
             break;

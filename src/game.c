@@ -179,12 +179,17 @@ static bool PlaceFood(Game *game)
     return true;
 }
 
-bool GameStart(Game *game, int width, int height)
+bool GameStart(Game *game, int width, int height, Pilot pilot)
 {
-    if (width < MIN_EDGE || height < MIN_EDGE || width > MAX_EDGE || height > MAX_EDGE) {
+    if (width < MIN_EDGE || height < MIN_EDGE || width > MAX_EDGE || height > MAX_EDGE ||
+        (unsigned)pilot >= PILOT_COUNT) {
         return false;
     }
-    Game next = {.width = width, .height = height, .sector = 1, .pulse_charges = 1};
+    Game next = {
+        .width = width, .height = height, .sector = 1, .pilot = pilot,
+        .pulse_charges = pilot == PILOT_KITE ? 2 : pilot == PILOT_COIL ? 1 : 0,
+        .lives = pilot == PILOT_SHELL ? 1 : 0
+    };
     size_t area = (size_t)Capacity(&next);
     next.map = malloc((size_t)height * sizeof *next.map);
     next.tiles = malloc(area * sizeof *next.tiles);
@@ -333,6 +338,7 @@ float GameInterval(const Game *game)
 {
     const float starting_interval = 0.30f;
     float interval = starting_interval - 0.045f * (float)(game->sector - 1);
+    if (game->pilot == PILOT_KITE) interval *= 0.88f;
     if (game->speed_left > 0) interval *= 0.66f;
     if (game->pulse_left > 0) interval *= 1.7f;
     return interval;

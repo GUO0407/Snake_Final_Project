@@ -2,4 +2,5 @@
 /dist/
 /.tools/
 /signal-coil-best.txt
+/signal-coil-language.txt
 *.o

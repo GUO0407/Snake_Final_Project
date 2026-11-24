@@ -88,6 +88,38 @@
         const fullscreen = document.getElementById('fullscreen');
         const displayHelp = document.getElementById('display-help');
         const openPlayer = document.getElementById('open-player');
+        let aborted = false;
+        function savedLanguage() {
+            try { return localStorage.getItem('signal-coil-language') === 'zh-TW'; }
+            catch { return false; }
+        }
+        function displayCopy() {
+            const chinese = Module.signalChinese;
+            const active = document.fullscreenElement === player;
+            fullscreen.setAttribute('aria-pressed', String(active));
+            fullscreen.textContent = active
+                ? (chinese ? '離開全螢幕 (F)' : 'Exit full screen (F)')
+                : (chinese ? '全螢幕 (F)' : 'Full screen (F)');
+            displayHelp.textContent = window.parent === window
+                ? (chinese ? '請使用瀏覽器的全螢幕功能。' : 'Use your browser’s full-screen command.')
+                : (chinese ? '此頁面無法使用全螢幕。' : 'Full screen is unavailable here.');
+            openPlayer.textContent = chinese ? '在新分頁開啟遊戲' : 'Open game in a new tab';
+        }
+        function setSignalLanguage(chinese) {
+            Module.signalChinese = chinese;
+            document.documentElement.lang = chinese ? 'zh-TW' : 'en';
+            document.title = chinese ? '訊號線圈' : 'Signal Coil';
+            canvas.setAttribute('aria-label', chinese
+                ? '訊號線圈。使用 WASD 或方向鍵移動，按 L 切換語言。'
+                : 'Signal Coil. Use WASD or the arrow keys to steer. Press L to switch languages.');
+            status.textContent = aborted
+                ? (chinese ? '遊戲無法啟動。請啟用 WebGL 後重新載入。'
+                           : 'Signal Coil could not start. Reload with WebGL enabled.')
+                : (chinese ? '正在載入訊號線圈…' : 'Loading Signal Coil…');
+            displayCopy();
+            try { localStorage.setItem('signal-coil-language', chinese ? 'zh-TW' : 'en'); }
+            catch {}
+        }
         function syncCanvasSize() {
             const pixels = canvas.getBoundingClientRect().width * window.devicePixelRatio;
             const units = Math.max(80, Math.min(160, Math.round(pixels / 14)));
@@ -96,7 +128,6 @@
         function showDisplayHelp() {
             displayHelp.hidden = false;
             openPlayer.hidden = window.parent === window;
-            if (openPlayer.hidden) displayHelp.textContent = 'Use your browser’s full-screen command.';
         }
         async function toggleFullScreen() {
             try {
@@ -114,9 +145,7 @@
         }
         fullscreen.addEventListener('click', toggleFullScreen);
         document.addEventListener('fullscreenchange', () => {
-            const active = document.fullscreenElement === player;
-            fullscreen.setAttribute('aria-pressed', String(active));
-            fullscreen.textContent = active ? 'Exit full screen (F)' : 'Full screen (F)';
+            displayCopy();
             syncCanvasSize();
         });
         canvas.addEventListener('contextmenu', event => event.preventDefault());
@@ -142,6 +171,7 @@
         });
         var Module = {
             canvas,
+            setSignalLanguage,
             onRuntimeInitialized() {
                 status.hidden = true;
                 canvas.focus({ preventScroll: true });
@@ -150,10 +180,12 @@
                 window.addEventListener('resize', syncCanvasSize);
             },
             onAbort() {
+                aborted = true;
+                setSignalLanguage(Module.signalChinese);
                 status.hidden = false;
-                status.textContent = 'Signal Coil could not start. Reload with WebGL enabled.';
             }
         };
+        setSignalLanguage(savedLanguage());
     </script>
     {{{ SCRIPT }}}
 </body>

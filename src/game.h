@@ -10,6 +10,7 @@ enum {
 
 typedef struct { int x, y; } Cell;
 typedef enum { NORTH, EAST, SOUTH, WEST } Direction;
+typedef enum { PILOT_COIL, PILOT_KITE, PILOT_SHELL, PILOT_COUNT } Pilot;
 typedef enum { FLOOR, ROCK, CARGO, CHARGED, GATE } Tile;
 typedef enum { BOOST_NONE, BOOST_SPEED, BOOST_SHRINK, BOOST_LIFE } Booster;
 typedef enum {
@@ -26,6 +27,7 @@ typedef struct {
     bool *seen;
     int first, length;
     Direction direction;
+    Pilot pilot;
     Cell food, old_tail, impact;
     Cell gates[2], warp_entry;
     int delivered, goal, lives, sector, rocks, pulse_charges;
@@ -36,7 +38,7 @@ typedef struct {
     bool gates_open, chain_reward;
 } Game;
 
-bool GameStart(Game *game, int width, int height);
+bool GameStart(Game *game, int width, int height, Pilot pilot);
 void GameDestroy(Game *game);
 Cell GameSegment(const Game *game, int index);
 bool GameSameCell(Cell a, Cell b);

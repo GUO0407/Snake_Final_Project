@@ -1,0 +1,121 @@
+#include "art.h"
+
+#include <math.h>
+
+static Vector2 Offset(Vector2 center, float x, float y)
+{
+    return (Vector2){center.x + x, center.y + y};
+}
+
+static Vector2 FacePoint(Vector2 center, Vector2 forward, float x, float y)
+{
+    return Offset(center, forward.x * x - forward.y * y, forward.y * x + forward.x * y);
+}
+
+Color ArtPilotColor(Pilot pilot)
+{
+    switch (pilot) {
+        case PILOT_COIL: return (Color){134, 255, 201, 255};
+        case PILOT_KITE: return (Color){255, 173, 122, 255};
+        case PILOT_SHELL: return (Color){130, 203, 255, 255};
+        case PILOT_COUNT: break;
+    }
+    return WHITE;
+}
+
+void ArtPilotHead(Pilot pilot, Direction direction, Vector2 center, float radius, Color color)
+{
+    const Vector2 axes[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    const Vector2 forward = axes[direction];
+    const Color dark = {12, 23, 32, 255};
+    const Color light = ColorLerp(color, RAYWHITE, 0.58f);
+    const Color shade = ColorLerp(color, dark, 0.36f);
+    if (pilot == PILOT_KITE) {
+        Vector2 beak = FacePoint(center, forward, radius * 1.22f, 0);
+        Vector2 wing_a = FacePoint(center, forward, -radius * 0.78f, -radius);
+        Vector2 wing_b = FacePoint(center, forward, -radius * 0.78f, radius);
+        DrawTriangle(beak, wing_a, wing_b, color);
+        DrawTriangle(beak, wing_a, FacePoint(center, forward, -radius * 0.45f, 0), light);
+    } else if (pilot == PILOT_SHELL) {
+        float angle = (float)direction * 90 - 90;
+        DrawPoly(center, 6, radius * 1.1f, angle, shade);
+        DrawPoly(center, 6, radius * 0.88f, angle, color);
+        DrawPolyLinesEx(center, 6, radius * 0.88f, angle, fmaxf(1, radius * 0.08f), light);
+        DrawCircleV(FacePoint(center, forward, -radius * 0.44f, 0), radius * 0.22f, light);
+    } else {
+        DrawCircleV(center, radius * 1.04f, shade);
+        DrawCircleV(FacePoint(center, forward, radius * 0.1f, 0), radius * 0.93f, color);
+        DrawLineEx(FacePoint(center, forward, -radius * 0.95f, 0),
+                   FacePoint(center, forward, -radius * 1.20f, -radius * 0.45f),
+                   fmaxf(1, radius * 0.11f), light);
+        DrawCircleV(FacePoint(center, forward, -radius * 1.20f, -radius * 0.45f),
+                    radius * 0.13f, light);
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        Vector2 eye = FacePoint(center, forward, radius * 0.38f, side * radius * 0.32f);
+        DrawCircleV(eye, fmaxf(1, radius * 0.18f), dark);
+        DrawCircleV(Offset(eye, -radius * 0.045f, -radius * 0.050f), radius * 0.065f, light);
+    }
+}
+
+void ArtRock(Vector2 center, float size, float clock)
+{
+    const Color metal = {78, 54, 54, 255};
+    const Color plate = {125, 77, 61, 255};
+    const Color copper = {241, 153, 101, 255};
+    const Color warning = {255, 207, 135, 255};
+    const float edge = size * 0.41f;
+    Rectangle bounds = {center.x - edge, center.y - edge, edge * 2, edge * 2};
+    DrawRectangleRounded(bounds, 0.24f, 6, metal);
+    DrawRectangleRoundedLinesEx(bounds, 0.24f, 6, fmaxf(1, size * 0.024f), copper);
+    DrawRectangleV(Offset(center, -size * 0.26f, -size * 0.16f),
+                   (Vector2){size * 0.52f, size * 0.32f}, plate);
+    for (int bar = -1; bar <= 1; ++bar) {
+        float x = (float)bar * size * 0.14f;
+        DrawLineEx(Offset(center, x - size * 0.07f, size * 0.12f),
+                   Offset(center, x + size * 0.07f, -size * 0.12f),
+                   fmaxf(1, size * 0.065f), warning);
+    }
+    for (int bolt = -1; bolt <= 1; bolt += 2) {
+        DrawCircleV(Offset(center, bolt * size * 0.29f, size * 0.29f), size * 0.04f, copper);
+    }
+    float blink = 0.60f + 0.28f * sinf(clock * 3.4f);
+    DrawCircleV(Offset(center, size * 0.28f, -size * 0.29f), size * 0.055f,
+                ColorLerp(copper, RAYWHITE, blink));
+}
+
+void ArtGate(Vector2 center, float size, float clock)
+{
+    const Color orchid = {210, 164, 255, 255};
+    const Color cyan = {154, 228, 255, 255};
+    const float phase = fmodf(clock * 112, 360);
+    DrawCircleGradient((int)center.x, (int)center.y, size * 0.53f,
+                       Fade(orchid, 0.58f), Fade(orchid, 0));
+    DrawCircleV(center, size * 0.36f, (Color){40, 29, 75, 255});
+    DrawRing(center, size * 0.35f, size * 0.43f, phase, phase + 116, 24, orchid);
+    DrawRing(center, size * 0.35f, size * 0.43f, phase + 180, phase + 296, 24, cyan);
+    for (int i = 0; i < 3; ++i) {
+        const float radius = size * (0.12f + (float)i * 0.067f);
+        const float start = 300 - phase + (float)i * 84;
+        DrawRing(center, radius, radius + size * 0.043f, start, start + 164, 18,
+                 ColorLerp(cyan, orchid, (float)i * 0.42f));
+    }
+    DrawCircleV(center, size * (0.058f + 0.013f * sinf(clock * 7)), RAYWHITE);
+}
+
+void ArtBoundary(Rectangle board, Color signal)
+{
+    const Rectangle rim = {board.x - 6, board.y - 6, board.width + 12, board.height + 12};
+    DrawRectangleLinesEx(rim, 5, (Color){78, 58, 54, 255});
+    for (float x = board.x + 7; x < board.x + board.width - 7; x += 19) {
+        DrawLineEx((Vector2){x, rim.y + 4}, (Vector2){x + 3, rim.y + 1}, 1.5f, signal);
+        DrawLineEx((Vector2){x, rim.y + rim.height - 1},
+                   (Vector2){x + 3, rim.y + rim.height - 4}, 1.5f, signal);
+    }
+    for (float y = board.y + 7; y < board.y + board.height - 7; y += 19) {
+        DrawLineEx((Vector2){rim.x + 1, y + 3}, (Vector2){rim.x + 4, y}, 1.5f, signal);
+        DrawLineEx((Vector2){rim.x + rim.width - 4, y + 3},
+                   (Vector2){rim.x + rim.width - 1, y}, 1.5f, signal);
+    }
+    DrawRectangleLinesEx(board, 1.5f, signal);
+}

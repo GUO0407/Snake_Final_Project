@@ -8,13 +8,16 @@ enum { SCREEN_WIDTH = 1120, SCREEN_HEIGHT = 720, PARTICLE_COUNT = 96 };
 
 typedef enum { SETUP, READY, PLAY, PAUSED, RESULT, CLOSED } Screen;
 typedef enum {
-    FIELD_WIDTH, FIELD_HEIGHT, LAUNCH, AUDIO, FULL_SCREEN,
+    FIELD_WIDTH, FIELD_HEIGHT, LAUNCH, AUDIO, LANGUAGE, FULL_SCREEN,
+    CHOOSE_COIL, CHOOSE_KITE, CHOOSE_SHELL,
     RESUME, BACK_TO_SETUP, NEW_RUN, END_SESSION, REOPEN
 } Control;
 typedef enum {
     NOTE_CARGO, NOTE_BOOST, NOTE_SECTOR, NOTE_PULSE, NOTE_CRASH, NOTE_WIN, NOTE_GATE, NOTE_COUNT
 } Cue;
 typedef enum { FLASH_NONE, FLASH_CARGO, FLASH_SECTOR, FLASH_PULSE, FLASH_IMPACT, FLASH_GATE } Flash;
+
+typedef struct { const char *english, *chinese; } Copy;
 
 typedef struct {
     Vector2 position, velocity;
@@ -25,16 +28,17 @@ typedef struct {
 typedef struct {
     Game game;
     Screen screen, before_pause;
-    Font sans, mono;
+    Font sans, mono, chinese_font;
     Sound sounds[NOTE_COUNT];
     bool audio_ready, muted, exit_requested, won, recovery, invalid;
-    bool was_maximized;
+    bool was_maximized, chinese;
+    Pilot pilot;
     char dimensions[2][3];
     int selected, best;
     Direction turns[2];
     int turn_count;
     float phase, ready_time, clock, notice_left, flash_left, chain_notice_left;
-    const char *notice, *detail;
+    Copy notice, detail;
     Flash flash;
     Particle particles[PARTICLE_COUNT];
     int next_particle;
