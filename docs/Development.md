@@ -23,3 +23,4 @@ Codex helped generate and revise C11 code for the game model and collisions, hea
 | Stage | AI-assisted work | Evidence |
 | --- | --- | --- |
 | Requirements | Read the assignment and README template, checked the five PDF pages, and identified the walkthrough-duration conflict. | README notes and walkthrough. |
+| Player feedback | Increased text size and contrast, added full-screen and resize behavior, then implemented paired gates and cargo chains. | `src/view.c`, `web/shell.html`, `src/game.c`, and the extended core tests. |

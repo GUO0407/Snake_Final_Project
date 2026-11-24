@@ -16,7 +16,7 @@ Steer a cargo snake through a debris field, deliver a full manifest, and spend b
 
 ## About the Game
 
-Signal Coil sets Snake inside a cargo relay. Steer the coil through cluttered lanes, collect cargo to complete the manifest, and open three sectors of increasing difficulty. Amber cargo grants a random booster. Brake pulses give you a limited way to slow the coil before a tight turn. An extra-life shield sends you back to the launch bay with your delivery progress intact.
+Signal Coil sets Snake inside a cargo relay. Steer the coil through cluttered lanes, collect cargo to complete the manifest, and open three sectors of increasing difficulty. Link quick pickups to earn a brake charge and take the violet relay gates to cross the board. Amber cargo grants a random booster. An extra-life shield sends you back to the launch bay with your delivery progress intact.
 
 ## How to Build and Run
 
@@ -64,8 +64,11 @@ The build also discovers an activated SDK in `.tools/emsdk`. Open `http://127.0.
 | Steer | W / A / S / D or arrow keys |
 | Brake pulse | Space |
 | Pause or resume | P or Esc |
+| Full screen | F or **Full screen** in either build. F11 also works on Windows |
 | Toggle sound | M |
 | After a run | Enter for setup, R to retry the same dimensions, Q to end |
+
+On Windows, drag the window edge or use the maximize button. In the HTML5 player, **Full screen (F)** sits above the game. Use **Open game in a new tab** if the embed disallows full screen. In browser full screen, use P to pause and Esc to leave full screen.
 
 Click the game once to focus it if browser keyboard input is inactive. Ending a run with Q closes the Windows application. In a browser, it ends the session and offers a return to setup.
 
@@ -81,6 +84,9 @@ Click the game once to focus it if browser keyboard input is inactive. Ending a 
 
 - **Three rising sectors.** Each sector increases the baseline speed and adds randomly positioned debris. A breadth-first search verifies each candidate preserves floor connectivity and leaves at least two exits per floor tile.
 - **Brake pulse.** Slow movement for 2.5 active seconds. Begin with one charge and restore one every four deliveries, up to three. Brake and speed modifiers can overlap and pause together.
+- **Cargo chains.** Collect three cargo with at most 12 moves between consecutive pickups to earn an additional brake charge. The HUD counts down the moves until the chain expires. A shield rescue resets the chain.
+- **Relay gates.** Sector 2 opens two linked violet gates. Move onto either to emerge at its partner facing the same direction. If your body covers the exit, you stay on the entrance tile. Gates are placed away from the launch bay, snake, and cargo.
+- **Scalable display.** Windows supports resizable and borderless full-screen play. The Web player supports full screen and increases its drawing resolution on larger and high-DPI displays. The layout keeps the board and larger HUD text in proportion.
 - **Visual and audio feedback.** Raylib draws an animated relay diagram, interpolated body, cargo halos, particle bursts, a directional face, and a live HUD. Short original sound cues are generated as PCM waveforms in C.
 - **Input and record.** A two-turn queue supports rapid corners while rejecting direct reversals. Window focus loss pauses the run. Best deliveries persist in a local file on Windows or browser local storage when available.
 

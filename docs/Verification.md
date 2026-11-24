@@ -8,7 +8,7 @@ This check maps the course rubric to source files, local test results, and submi
 | Booster system | 20% | `ApplyBooster`, `Crash`, and `GameInterval`. Tests activate all three random outcomes, check speed expiry and size reduction, and exercise shield recovery. | Implemented and locally tested. |
 | Functions | 10% | `src/main.c` delegates initialization, frame dispatch and cleanup. The rules, app, view and audio live in separate files. | Source checked. Explain the structure in the walkthrough. |
 | Pointers | 10% | `Game` owns five explicit `malloc` allocations. Map rows alias contiguous tile storage. State passes by pointer. Project C files declare no file-scope data. | Source and core symbols checked. Show ownership in the walkthrough. |
-| Advanced Part | 15% | Three sectors, connectivity and exit checks, constrained brake pulses, turn buffering, animation, synthesized cues and a local best count. | Implemented. Explain the algorithms and tools during the walkthrough. |
+| Advanced Part | 15% | Three sectors, connectivity and exit checks, brake pulses, paired relay gates, cargo chains, scalable display, turn buffering, animation, synthesized cues and a local best count. | Implemented. Explain the algorithms and tools during the walkthrough. |
 | Architecture and comments | 5% | Comments explain ownership, random sampling, the tail exception, fractional tick timing, and audio generation. | Source reviewed and compiled with strict warnings. |
 | GitHub repository | 5% | Private repository with staged commits, English README, solo contribution table, build commands and supporting docs. | Pushed. Hosted links and TA access remain submission steps. |
 | Gameplay through itch.io | 5% | `dist/SignalCoil-HTML5.zip` has a root `index.html` and self-contained release files. | Local browser build checked. Hosted preview and class jam entry pending. |
@@ -16,7 +16,7 @@ This check maps the course rubric to source files, local test results, and submi
 
 ## Core rules
 
-The GCC test target passed all four suites. It generated 320 layouts across 64 fixed seeds and five dimension pairs, including 5 × 36, 36 × 5 and 36 × 36. It checked floor exits, valid occupancy, board limits and cleanup. Separate scenarios verified growth, reverse rejection, wall, obstacle and self collision, entry into the vacating tail, the three boosters, recovery, charge accounting, sector thresholds and winning. The same suites also passed after WebAssembly compilation and execution under Node. GCC's static analyzer completed on the model. The model's exported defined symbols were functions.
+All seven core suites passed with GCC and with WebAssembly under Node. Baseline coverage includes 320 seeded layouts, movement and collisions, three boosters, shield recovery and the win condition. The new tests check 192 seeded gate placements across four board sizes, both warp directions, occupied exits and a vacating tail. Cargo chain tests cover charge rewards, picking up on the final allowed move, expiry, shield reset and the charge limit.
 
 ```powershell
 & ./scripts/build.ps1 Test
@@ -26,11 +26,15 @@ The GCC test target passed all four suites. It generated 320 layouts across 64 f
 
 The Win64 build used GCC 14.2.0 and Raylib 5.5 on Windows 11. The executable opened a native window titled **Signal Coil** and closed with exit code 0. The Windows ZIP contains the executable, both font files and the relevant licenses.
 
+The updated desktop build exposes resize and maximize controls. A native test resized the client area, used F11 to enter borderless full screen, and used F11 again to restore the previous size.
+
 ## HTML5
 
 The Web build used Emscripten SDK 4.0.20. The Windows and Web builds use the same C files. The browser package includes its HTML shell, JS loader, WebAssembly and local assets. The archive entry paths and the Wasm header were verified.
 
 The local Chrome test exercised scaled clicks at 840 × 540, fast width and length edits, rejection of 4 × 7, and launch of 5 × 7. It exercised S steering, Space braking, a pause that kept the frame stable, resume, collision loss, retry, session end, and return to setup. Use the hosted preview procedure in [deployment](Deployment.md) before handing the link to a TA.
+
+The display update was tested in Chrome with a 1.5 device pixel ratio. The drawing buffer increased when the viewport expanded from 840 × 580 to 1480 × 970. The player entered full screen using the button, returned using F, and accepted scaled clicks into both dimension fields and the launch control. A restricted cross-origin embed offered a link that opened the game in a separate tab.
 
 ## Live-change rehearsal
 

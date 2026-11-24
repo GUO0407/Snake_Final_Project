@@ -9,7 +9,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 | 1:35–3:15 | `Game`, `GameStart`, `GameDestroy`, `AddRocks` and `PlaceFood` |
 | 3:15–4:35 | `GameSegment`, `GameStep`, turn input and collision checks |
 | 4:35–5:55 | `ApplyBooster`, `GameInterval`, `Crash` and triggered feedback |
-| 5:55–7:15 | Sector update, `FloorConnected`, `GamePulse`, drawing and audio |
+| 5:55–7:15 | Sector update, `FloorConnected`, relay gates, cargo chains and display scaling |
 | 7:15–7:50 | Core test output, repository commit history and Web build |
 | 7:50–9:35 | Live edit, recompile, run and show the timing difference |
 | 9:35–10:00 | State the win condition and show the submission links |
@@ -48,11 +48,13 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 “At the one-third and two-thirds delivery thresholds, the relay advances to a new sector. Steps become faster and the game attempts more debris placements. For each candidate, I temporarily mark the cell as rock and flood-fill from the launch bay. The queue visits each reachable non-rock neighbor once. I undo a rock if the visited count is too low or if a floor tile has fewer than two possible exits. A moving snake can still block its own escape.
 
-“Space spends a brake charge and increases the step interval for 2.5 seconds. Four deliveries recharge one slot, capped at three. The speed and brake timers are tracked separately, so both can apply. The renderer blends the previous and new grid positions for a smooth move. It also draws a ring around cargo and particles on pickups, sector changes and crashes. The sound cues use arrays of PCM samples generated with sine waves and a fading envelope, then passed to Raylib.”
+“When Sector 2 opens, `OpenGates` marks occupied cells and samples two free tiles outside the bay. `GameStep` checks the exit before moving the head. The heading stays the same and the renderer skips interpolation across the jump. The gate has its own synthesized cue.
+
+“Space spends one brake charge. Four deliveries recharge a slot, and so does a chain of three pickups made within twelve moves of each other. `RegisterDelivery` updates the chain and the three-charge cap. Resize the window and point to `FitCamera`. It scales the board and HUD together. `ViewPointer` uses the inverse transform so the buttons still line up.”
 
 ## 7:15–7:50 · Tests and packaging
 
-“The tests compile the model alone. They try 320 seeded layouts, including narrow rectangular maps, check a tail that is safe to enter, force all three booster effects across seeds, and check the win and rescue states. The repository history separates the core rules, interface, build, and documentation. The Web target uses Emscripten to build the same sources and packages an `index.html` entry point for itch.io.”
+“The tests compile the model alone. They try 320 seeded layouts, exercise all three boosters, and cover gate placement and travel, chain expiry, and winning. The repository history separates the rules, interface, build, and documentation. The Web target uses Emscripten to package the same sources with an `index.html` entry point for itch.io.”
 
 ## 7:50–9:35 · Live edit, rebuild and confirm
 
