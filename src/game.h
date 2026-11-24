@@ -1,0 +1,41 @@
+#ifndef SIGNAL_COIL_GAME_H
+#define SIGNAL_COIL_GAME_H
+
+#include <stdbool.h>
+
+enum { MIN_EDGE = 5, MAX_EDGE = 36, START_LENGTH = 3 };
+
+typedef struct { int x, y; } Cell;
+typedef enum { NORTH, EAST, SOUTH, WEST } Direction;
+typedef enum { FLOOR, ROCK, CARGO, CHARGED } Tile;
+typedef enum { BOOST_NONE, BOOST_SPEED, BOOST_SHRINK, BOOST_LIFE } Booster;
+typedef enum { STEP_MOVED, STEP_ATE, STEP_RESCUED, STEP_LOST, STEP_WON } Step;
+
+/* A Game owns its five allocations and must start zero-initialized. */
+typedef struct {
+    int width, height;
+    Tile **map;
+    Tile *tiles;
+    Cell *body;
+    Cell *search;
+    bool *seen;
+    int first, length;
+    Direction direction;
+    Cell food, old_tail, impact;
+    int delivered, goal, lives, sector, rocks, pulse_charges;
+    float speed_left, pulse_left;
+    Booster last_booster;
+    bool ended, smooth_step;
+} Game;
+
+bool GameStart(Game *game, int width, int height);
+void GameDestroy(Game *game);
+Cell GameSegment(const Game *game, int index);
+bool GameSameCell(Cell a, Cell b);
+bool GameCanTurn(Direction current, Direction next);
+Step GameStep(Game *game, Direction direction);
+float GameInterval(const Game *game);
+void GameAdvanceTimers(Game *game, float seconds);
+bool GamePulse(Game *game);
+
+#endif

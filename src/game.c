@@ -1,0 +1,276 @@
+#include "game.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+static int RandomBelow(int limit)
+{
+    const unsigned range = (unsigned)RAND_MAX + 1u;
+    const unsigned ceiling = range - range % (unsigned)limit;
+    unsigned draw;
+    do {
+        draw = (unsigned)rand();
+    } while (draw >= ceiling);
+    return (int)(draw % (unsigned)limit);
+}
+
+bool GameSameCell(Cell a, Cell b)
+{
+    return a.x == b.x && a.y == b.y;
+}
+
+bool GameCanTurn(Direction current, Direction next)
+{
+    return (unsigned)next <= WEST && ((int)current + 2) % 4 != (int)next;
+}
+
+static Cell NextCell(Cell cell, Direction direction)
+{
+    const Cell offset[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    return (Cell){cell.x + offset[direction].x, cell.y + offset[direction].y};
+}
+
+static bool InMap(const Game *game, Cell cell)
+{
+    return cell.x >= 0 && cell.x < game->width &&
+           cell.y >= 0 && cell.y < game->height;
+}
+
+static int Capacity(const Game *game)
+{
+    return game->width * game->height;
+}
+
+Cell GameSegment(const Game *game, int index)
+{
+    return game->body[(game->first + index) % Capacity(game)];
+}
+
+static bool Covers(const Game *game, Cell cell, int count)
+{
+    for (int i = 0; i < count; ++i) {
+        if (GameSameCell(GameSegment(game, i), cell)) return true;
+    }
+    return false;
+}
+
+static bool InLaunchBay(const Game *game, Cell cell)
+{
+    return cell.y == game->height / 2 && cell.x < START_LENGTH + 2;
+}
+
+static void PlaceSnake(Game *game)
+{
+    game->first = 0;
+    game->length = START_LENGTH;
+    game->direction = EAST;
+    for (int i = 0; i < START_LENGTH; ++i) {
+        game->body[i] = (Cell){START_LENGTH - 1 - i, game->height / 2};
+    }
+}
+
+/* Check that each non-rock cell is still connected to the protected bay. */
+static bool FloorConnected(Game *game, int rocks)
+{
+    int read = 0, end = 1;
+    Cell start = {0, game->height / 2};
+    memset(game->seen, 0, (size_t)Capacity(game) * sizeof *game->seen);
+    game->search[0] = start;
+    game->seen[start.y * game->width] = true;
+    while (read < end) {
+        Cell current = game->search[read++];
+        for (Direction direction = NORTH; direction <= WEST; ++direction) {
+            Cell next = NextCell(current, direction);
+            if (!InMap(game, next)) continue;
+            int slot = next.y * game->width + next.x;
+            if (game->seen[slot] || game->map[next.y][next.x] == ROCK) continue;
+            game->seen[slot] = true;
+            game->search[end++] = next;
+        }
+    }
+    return end == Capacity(game) - rocks;
+}
+
+static void AddRocks(Game *game, int count)
+{
+    Cell head = GameSegment(game, 0);
+    int area = Capacity(game);
+    for (int attempt = 0; attempt < area * 4 && count > 0; ++attempt) {
+        Cell cell = {RandomBelow(game->width), RandomBelow(game->height)};
+        Tile *tile = &game->map[cell.y][cell.x];
+        if (*tile != FLOOR || InLaunchBay(game, cell) ||
+            abs(cell.x - head.x) + abs(cell.y - head.y) < 3 ||
+            Covers(game, cell, game->length)) continue;
+        *tile = ROCK;
+        if (!FloorConnected(game, game->rocks + 1)) {
+            *tile = FLOOR;
+            continue;
+        }
+        ++game->rocks;
+        --count;
+    }
+}
+
+static bool PlaceFood(Game *game)
+{
+    /* Mark the body once so the random search remains linear in board area. */
+    memset(game->seen, 0, (size_t)Capacity(game) * sizeof *game->seen);
+    for (int i = 0; i < game->length; ++i) {
+        Cell part = GameSegment(game, i);
+        game->seen[part.y * game->width + part.x] = true;
+    }
+
+    Cell chosen = {-1, -1};
+    int eligible = 0;
+    for (int y = 0; y < game->height; ++y) {
+        for (int x = 0; x < game->width; ++x) {
+            /* Keep the three respawn cells clear even when the bay is empty. */
+            if (y == game->height / 2 && x < START_LENGTH) continue;
+            if (game->map[y][x] != FLOOR || game->seen[y * game->width + x]) continue;
+            /* Reservoir sampling gives each eligible cell the same chance. */
+            if (RandomBelow(++eligible) == 0) chosen = (Cell){x, y};
+        }
+    }
+    game->food = chosen;
+    if (eligible == 0) return false;
+    game->map[chosen.y][chosen.x] = (game->delivered + 1) % 3 == 0 ? CHARGED : CARGO;
+    return true;
+}
+
+bool GameStart(Game *game, int width, int height)
+{
+    if (width < MIN_EDGE || height < MIN_EDGE || width > MAX_EDGE || height > MAX_EDGE) {
+        return false;
+    }
+    Game next = {.width = width, .height = height, .sector = 1, .pulse_charges = 1};
+    size_t area = (size_t)Capacity(&next);
+    next.map = malloc((size_t)height * sizeof *next.map);
+    next.tiles = malloc(area * sizeof *next.tiles);
+    next.body = malloc(area * sizeof *next.body);
+    next.search = malloc(area * sizeof *next.search);
+    next.seen = malloc(area * sizeof *next.seen);
+    if (!next.map || !next.tiles || !next.body || !next.search || !next.seen) {
+        GameDestroy(&next);
+        return false;
+    }
+    for (int y = 0; y < height; ++y) next.map[y] = next.tiles + y * width;
+    for (size_t i = 0; i < area; ++i) next.tiles[i] = FLOOR;
+    next.goal = Capacity(&next) / 5;
+    if (next.goal < 6) next.goal = 6;
+    if (next.goal > 24) next.goal = 24;
+    PlaceSnake(&next);
+    AddRocks(&next, Capacity(&next) / 26 + 1);
+    PlaceFood(&next);
+    GameDestroy(game);
+    *game = next;
+    return true;
+}
+
+void GameDestroy(Game *game)
+{
+    free(game->seen);
+    free(game->search);
+    free(game->body);
+    free(game->tiles);
+    free(game->map);
+    *game = (Game){0};
+}
+
+static void ApplyBooster(Game *game)
+{
+    game->last_booster = (Booster)(BOOST_SPEED + RandomBelow(3));
+    switch (game->last_booster) {
+        case BOOST_SPEED: game->speed_left = 5.0f; break;
+        case BOOST_SHRINK:
+            game->length = game->length > START_LENGTH + 3 ? game->length - 3 : START_LENGTH;
+            break;
+        case BOOST_LIFE: ++game->lives; break;
+        case BOOST_NONE: break;
+    }
+}
+
+static Step Crash(Game *game, Cell attempted)
+{
+    game->impact = attempted;
+    game->smooth_step = false;
+    if (game->lives == 0) {
+        game->ended = true;
+        return STEP_LOST;
+    }
+    --game->lives;
+    game->speed_left = 0;
+    game->pulse_left = 0;
+    /* The protected lane guarantees a playable restart on any map. */
+    PlaceSnake(game);
+    return STEP_RESCUED;
+}
+
+Step GameStep(Game *game, Direction direction)
+{
+    if (game->ended) return game->delivered >= game->goal ? STEP_WON : STEP_LOST;
+    if (!GameCanTurn(game->direction, direction)) direction = game->direction;
+    Cell head = NextCell(GameSegment(game, 0), direction);
+    game->last_booster = BOOST_NONE;
+    if (!InMap(game, head)) return Crash(game, head);
+
+    Tile *tile = &game->map[head.y][head.x];
+    bool grow = *tile == CARGO || *tile == CHARGED;
+    /* The tail vacates on a non-growth step, so it is legal to enter it. */
+    if (*tile == ROCK || Covers(game, head, game->length - (grow ? 0 : 1))) {
+        return Crash(game, head);
+    }
+
+    game->old_tail = GameSegment(game, game->length - 1);
+    game->first = (game->first + Capacity(game) - 1) % Capacity(game);
+    game->body[game->first] = head;
+    game->direction = direction;
+    game->smooth_step = true;
+    if (!grow) return STEP_MOVED;
+
+    ++game->length;
+    ++game->delivered;
+    if (*tile == CHARGED) ApplyBooster(game);
+    if (game->last_booster == BOOST_SHRINK) game->smooth_step = false;
+    *tile = FLOOR;
+    if (game->delivered % 4 == 0 && game->pulse_charges < 3) ++game->pulse_charges;
+    if (game->delivered >= game->goal) {
+        game->food = (Cell){-1, -1};
+        game->ended = true;
+        return STEP_WON;
+    }
+    int sector = 1 + game->delivered * 3 / game->goal;
+    if (sector > game->sector) {
+        game->sector = sector;
+        AddRocks(game, Capacity(game) / 54 + 1);
+    }
+    if (!PlaceFood(game)) {
+        /* A saturated floor also completes the run. */
+        game->goal = game->delivered;
+        game->ended = true;
+        return STEP_WON;
+    }
+    return STEP_ATE;
+}
+
+float GameInterval(const Game *game)
+{
+    const float starting_interval = 0.30f;
+    float interval = starting_interval - 0.045f * (float)(game->sector - 1);
+    if (game->speed_left > 0) interval *= 0.66f;
+    if (game->pulse_left > 0) interval *= 1.7f;
+    return interval;
+}
+
+void GameAdvanceTimers(Game *game, float seconds)
+{
+    game->speed_left = game->speed_left > seconds ? game->speed_left - seconds : 0;
+    game->pulse_left = game->pulse_left > seconds ? game->pulse_left - seconds : 0;
+}
+
+bool GamePulse(Game *game)
+{
+    if (game->pulse_charges == 0 || game->pulse_left > 0 || game->ended) return false;
+    --game->pulse_charges;
+    game->pulse_left = 2.5f;
+    return true;
+}
