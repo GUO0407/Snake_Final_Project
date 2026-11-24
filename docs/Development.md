@@ -1,0 +1,25 @@
+# Development record
+
+## 自行撰寫 (Self-authored)
+
+I designed and wrote the initial C11 scaffold and completed the development work listed below. I used Codex to review my code.
+
+| Area | Work performed | Relevant files and checks |
+| --- | --- | --- |
+| Game model | Represented the board as a grid and tracked the snake's position, body, and direction. | `src/game.h`, `src/game.c` |
+| Basic gameplay | Defined the grid-step movement, turning, growth, and boundary and self-collision rules. | `src/game.c` |
+| Board and body storage | Defined the initial structure for the game to own the board and snake body and size both from the board dimensions. | `src/game.h`, `src/game.c` |
+| Game lifecycle | Defined the basic interfaces to start a game, advance one grid step, and release the game state. | `src/game.h`, `src/game.c` |
+| Cargo placement and pickup | Defined where cargo can appear on the board and how collecting it grows the snake. | `src/game.c` |
+| Booster effects | Helped implement the speed, shrink, and extra-life boosters. | `src/game.c`, model tests, and first development commit. |
+| Playable interface | Generated the Raylib app, procedural interface and audio, controls, persistence, sector progression, and brake mechanic. | `src/app.c`, `src/view.c`, `src/audio.c`, and interface commit. |
+| Builds | Installed the pinned Raylib and Emscripten tools, created reproducible builds, and prepared upload archives. | `scripts/build.ps1`, `web/shell.html`, and distribution commit. |
+| Submission prep | Drafted the English README, timed scripts, live editing steps, and rubric checks. | README and `docs/`. |
+
+## AI 使用 (Use of AI)
+
+Codex helped generate and revise C11 code for the game model and collisions, heap allocation and cleanup, and the randomized item-placement algorithm. Codex also helped implement the boosters, generated code for the Raylib app, helped prepare builds, and drafted submission materials. The table below records additional AI-assisted work.
+
+| Stage | AI-assisted work | Evidence |
+| --- | --- | --- |
+| Requirements | Read the assignment and README template, checked the five PDF pages, and identified the walkthrough-duration conflict. | README notes and walkthrough. |

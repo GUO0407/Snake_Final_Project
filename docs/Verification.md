@@ -1,0 +1,37 @@
+# Rubric and verification
+
+This check maps the course rubric to source files, local test results, and submission items. The course assigns the final score after reviewing the hosted build, repository, and recordings.
+
+| Rubric item | Weight | Evidence | Status |
+| --- | ---: | --- | --- |
+| Map system | 25% | `GameStart`, `PlaceFood`, `AddRocks`, and `GameStep` in `src/game.c`. The setup takes two independent dimensions. Tests cover random placement, growth, turn validation, wall/body/debris collision and victory. | Implemented and locally tested. |
+| Booster system | 20% | `ApplyBooster`, `Crash`, and `GameInterval`. Tests activate all three random outcomes, check speed expiry and size reduction, and exercise shield recovery. | Implemented and locally tested. |
+| Functions | 10% | `src/main.c` delegates initialization, frame dispatch and cleanup. The rules, app, view and audio live in separate files. | Source checked. Explain the structure in the walkthrough. |
+| Pointers | 10% | `Game` owns five explicit `malloc` allocations. Map rows alias contiguous tile storage. State passes by pointer. Project C files declare no file-scope data. | Source and core symbols checked. Show ownership in the walkthrough. |
+| Advanced Part | 15% | Three sectors, connectivity and exit checks, constrained brake pulses, turn buffering, animation, synthesized cues and a local best count. | Implemented. Explain the algorithms and tools during the walkthrough. |
+| Architecture and comments | 5% | Comments explain ownership, random sampling, the tail exception, fractional tick timing, and audio generation. | Source reviewed and compiled with strict warnings. |
+| GitHub repository | 5% | Private repository with staged commits, English README, solo contribution table, build commands and supporting docs. | Pushed. Hosted links and TA access remain submission steps. |
+| Gameplay through itch.io | 5% | `dist/SignalCoil-HTML5.zip` has a root `index.html` and self-contained release files. | Local browser build checked. Hosted preview and class jam entry pending. |
+| 1-minute showcase quality | 5% | [Timed shot list and script](Showcase.md). | Script ready. Recording, editing and upload pending. |
+
+## Core rules
+
+The GCC test target passed all four suites. It generated 320 layouts across 64 fixed seeds and five dimension pairs, including 5 × 36, 36 × 5 and 36 × 36. It checked floor exits, valid occupancy, board limits and cleanup. Separate scenarios verified growth, reverse rejection, wall, obstacle and self collision, entry into the vacating tail, the three boosters, recovery, charge accounting, sector thresholds and winning. The same suites also passed after WebAssembly compilation and execution under Node. GCC's static analyzer completed on the model. The model's exported defined symbols were functions.
+
+```powershell
+& ./scripts/build.ps1 Test
+```
+
+## Windows
+
+The Win64 build used GCC 14.2.0 and Raylib 5.5 on Windows 11. The executable opened a native window titled **Signal Coil** and closed with exit code 0. The Windows ZIP contains the executable, both font files and the relevant licenses.
+
+## HTML5
+
+The Web build used Emscripten SDK 4.0.20. The Windows and Web builds use the same C files. The browser package includes its HTML shell, JS loader, WebAssembly and local assets. The archive entry paths and the Wasm header were verified.
+
+The local Chrome test exercised scaled clicks at 840 × 540, fast width and length edits, rejection of 4 × 7, and launch of 5 × 7. It exercised S steering, Space braking, a pause that kept the frame stable, resume, collision loss, retry, session end, and return to setup. Use the hosted preview procedure in [deployment](Deployment.md) before handing the link to a TA.
+
+## Live-change rehearsal
+
+A fresh native link succeeded with `starting_interval` changed from `0.30f` to `0.48f` in a temporary copy of the model. A diagnostic build printed both expected intervals. The release source uses `0.30f`. See the live-change section in the [walkthrough script](Walkthrough.md).
