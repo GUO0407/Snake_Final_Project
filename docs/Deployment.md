@@ -20,8 +20,11 @@ Choose Coil, Kite, or Shell to pilot a flexible carrier through the relay field.
 
 Type your grid width and length to begin. Use WASD or the arrow keys to steer, Space to brake, P to pause, M to toggle sound, and F for full screen. Press L to switch between English and Traditional Chinese. A 5 × 7 field makes for a short first run.
 
+Body overlap lets you cross your own trail. Choose Classic to include self-collisions. When a move is aimed into a violet gate, the arrow at the paired gate shows the exit heading.
+
 ## Before submission
 
+- Select **Classic** when demonstrating the course's self-collision rule.
 - Record and upload both videos using the scripts. Verify the links in a private browser session or with an account that has the same permissions as the TAs.
 - Replace all three pending link entries in the README and complete its **Use of Generative AI** section. Use the development record and your own review when preparing the disclosure.
 - Confirm the TAs can access the private GitHub repository using the course's announced procedure. Submit the GitHub URL on Moodle by January 7, 2027 at 11:59 p.m.

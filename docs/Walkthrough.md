@@ -4,7 +4,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 | Time | On screen |
 | --- | --- |
-| 0:00–0:40 | Launch screen, compare pilots, independently edit both grid dimensions, start a run |
+| 0:00–0:40 | Launch screen, select Classic and a pilot, edit both grid dimensions, start a run |
 | 0:40–1:35 | `src/main.c`, `AppFrame` in `src/app.c` |
 | 1:35–3:15 | `Game`, `GameStart`, `GameDestroy`, `AddRocks` and `PlaceFood` |
 | 3:15–4:35 | `GameSegment`, `GameStep`, turn input and collision checks |
@@ -16,7 +16,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 0:00–0:40 · What the player does
 
-“This is Wiggle Express, a Snake game about carrying cargo through three debris sectors. Coil has the normal pace, Kite trades a faster pace for an extra brake, and Shell starts with a shield. I will choose Coil on an eleven by seven field. WASD changes my direction. Mint cargo counts toward my delivery goal, amber cargo awards a random booster, and Space activates a brake pulse.”
+“This is Wiggle Express, a Snake game about carrying cargo through three debris sectors. Coil has the normal pace, Kite trades a faster pace for an extra brake, and Shell starts with a shield. I will choose Coil and Classic on an eleven by seven field. WASD changes my direction. Mint cargo counts toward my delivery goal, amber cargo awards a random booster, and Space activates a brake pulse.”
 
 ## 0:40–1:35 · Entry point and structure
 
@@ -48,7 +48,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 “At the one-third and two-thirds delivery thresholds, the relay advances to a new sector. Steps become faster and the game attempts more debris placements. For each candidate, I temporarily mark the cell as rock and flood-fill from the launch bay. The queue visits each reachable non-rock neighbor once. I undo a rock if the visited count is too low or if a floor tile has fewer than two possible exits. A moving snake can still block its own escape.
 
-“When Sector 2 opens, `OpenGates` marks occupied cells and samples two free tiles outside the bay. `GameStep` checks the exit before moving the head. The heading stays the same and the renderer skips interpolation across the jump. The gate has its own synthesized cue.
+“When Sector 2 opens, `OpenGates` samples two free tiles outside the bay. `GameGateAhead` uses the next queued turn to preview the paired exit and heading. Classic checks the snake's body, and overlap mode lets the head cross it. The two modes share wall and debris collisions. The gate has its own synthesized cue.
 
 “Space spends one brake charge. Deliver four cargo or chain three quick pickups to recharge it. Blue strips give more time for each move and pink strips give less. `AdvanceMotion` keeps fractional progress when the pace changes, and the renderer uses the full step interval to slide each segment. Settings actions, wall hits, gates and terrain transitions have distinct cues synthesized in `audio.c`. Press L to switch the HUD language.”
 

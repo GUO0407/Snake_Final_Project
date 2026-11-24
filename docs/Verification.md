@@ -4,7 +4,7 @@ This check maps the course rubric to source files, local test results, and submi
 
 | Rubric item | Weight | Evidence | Status |
 | --- | ---: | --- | --- |
-| Map system | 25% | `GameStart`, `PlaceFood`, `AddRocks`, and `GameStep` in `src/game.c`. The setup takes two independent dimensions. Tests cover random placement, growth, turn validation, wall/body/debris collision and victory. | Implemented and locally tested. |
+| Map system | 25% | `GameStart`, `PlaceFood`, `AddRocks`, and `GameStep` in `src/game.c`. The setup takes two independent dimensions. Classic implements the assignment's wall, body, and debris collision rules. | Implemented and locally tested. Select Classic for the walkthrough. |
 | Booster system | 20% | `ApplyBooster`, `Crash`, and `GameInterval`. Tests activate all three random outcomes, check speed expiry and size reduction, and exercise shield recovery. | Implemented and locally tested. |
 | Functions | 10% | `src/main.c` delegates initialization, frame dispatch and cleanup. The rules, app, view and audio live in separate files. | Source checked. Explain the structure in the walkthrough. |
 | Pointers | 10% | `Game` owns five explicit `malloc` allocations. Map rows alias contiguous tile storage. State passes by pointer. Project C files declare no file-scope data. | Source and core symbols checked. Show ownership in the walkthrough. |
@@ -16,7 +16,7 @@ This check maps the course rubric to source files, local test results, and submi
 
 ## Core rules
 
-All nine core suites passed with GCC and with WebAssembly under Node. Baseline coverage includes 320 seeded layouts, movement and collision types, three boosters, shield recovery and the win condition. Tests check 192 seeded gate placements, traversal, occupied exits, cargo chains, pilot loadouts, zone timing, and the interaction between zones, braking, and speed boosts.
+All ten core suites passed with GCC and with WebAssembly under Node. They cover 320 seeded layouts, collisions in both modes, three boosters, recovery, the win condition, 192 seeded gate placements and pace timing. Gate tests verify that the preview agrees with actual traversal for both headings, the vacating tail, and body-covered exits.
 
 ```powershell
 & ./scripts/build.ps1 Test
@@ -41,6 +41,8 @@ The display update was tested in Chrome with a 1.5 device pixel ratio. The drawi
 Chrome also checked mouse and keyboard pilot selection, starting inventories for all three characters, language changes during setup and pause, translated browser controls, and language persistence across reload. The English and Chinese screens were visually reviewed. Both vortex tiles were checked in a played Sector 2 run.
 
 In the movement update, the snake's visible head kept moving across the last third of a regular step. A Chrome test verified PCM output for field editing, all three pilot buttons, language, sound, full screen, both launch outcomes, entry to each speed zone, a gate crossing, and an outer wall impact. A settings action remained silent after mute confirmation.
+
+The rule update was tested in Chrome with the English and Chinese setup. The same replay crossed the snake's body in overlap mode and crashed in Classic. The exit arrow pointed west before a queued gate entry and remained visible on arrival. Audio output was captured on entry and the next tile in both speed zones.
 
 ## Live-change rehearsal
 

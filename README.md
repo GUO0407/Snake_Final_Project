@@ -61,6 +61,7 @@ The build also discovers an activated SDK in `.tools/emsdk`. Open `http://127.0.
 | --- | --- |
 | Change grid width and length | Type digits, use Backspace or Delete, and switch fields with Tab or a click |
 | Choose a pilot | Click a character card or press Left / Right on the setup screen |
+| Choose the body rule | Click **Body overlap** or **Classic**, or press B on the setup screen |
 | Launch | Enter or **Launch run** |
 | Steer | W / A / S / D or arrow keys |
 | Brake pulse | Space |
@@ -80,17 +81,18 @@ English is the first-launch default. Choose Traditional Chinese in the header to
 
 ### Basic Part
 
-- **Map system.** The player chooses independent widths and lengths from 5 to 36. A heap-allocated 2D grid stores debris and cargo. `rand()` determines their placement. The snake grows by one on every pickup before any booster takes effect. A wall, body, or debris collision ends an unshielded run. Deliver 6 to 24 cargo, depending on area, to win. Both outcomes offer a new game or an end to the session.
+- **Map system.** The player chooses independent widths and lengths from 5 to 36. A heap-allocated 2D grid stores debris and cargo. `rand()` determines their placement. The snake grows by one on every pickup before any booster takes effect. In Classic, a wall, body, or debris collision ends an unshielded run. Deliver 6 to 24 cargo, depending on area, to win. Both outcomes offer a new game or an end to the session.
 - **Booster system.** Every third cargo is amber and calls `rand()` to select one of three effects. **Speed Booster** speeds up the coil for five active seconds. **Size Reducer** trims up to three segments with a minimum length of three. **Extra Life** stores a shield that absorbs a collision and restarts the coil in the bay, keeping cargo progress.
 - **Functions and pointers.** A short `main` delegates initialization, frames, and cleanup. `GameStart` creates the map rows, contiguous tiles, circular snake body, and search buffers with `malloc`. Functions receive pointers to their context. Project code declares no file-scope data variables.
 
 ### Extra Part
 
 - **Three rising sectors.** Each sector increases the baseline speed and adds randomly positioned debris. A breadth-first search verifies each candidate preserves floor connectivity and leaves at least two exits per floor tile.
-- **Speed zones.** Blue floor strips lengthen the step interval by 32%. Pink strips shorten it by 24%. The effect applies while the head is on a strip and composes with brake pulses and speed boosters.
+- **Speed zones.** Blue floor strips lengthen the step interval by 32%. Pink strips shorten it by 24%. The effect applies while the head is on a strip and composes with brake pulses and speed boosters. Each strip has an entry cue and a shorter cue on every following step within the strip.
+- **Body overlap.** The default rule lets the head cross its own body, including at a gate exit. Walls and debris count as collisions in both modes. Choose Classic to play with the assignment's self-collision rule.
 - **Brake pulse.** Slow movement for 2.5 active seconds. Begin with one charge and restore one every four deliveries, up to three. Brake and speed modifiers can overlap and pause together.
 - **Cargo chains.** Collect three cargo with at most 12 moves between consecutive pickups to earn an additional brake charge. The HUD counts down the moves until the chain expires. A shield rescue resets the chain.
-- **Relay gates.** Sector 2 opens two linked violet gates. Move onto either to emerge at its partner facing the same direction. If your body covers the exit, you stay on the entrance tile. Gates are placed away from the launch bay, snake, and cargo.
+- **Relay gates.** Sector 2 opens two linked violet gates. Before entry, a gold arrow on the paired gate shows the projected exit heading. The arrow stays briefly after the snake emerges. In Classic, a red cross marks a body-blocked path. Gates are placed away from the launch bay, snake, and cargo.
 - **Three pilots.** Coil uses the standard pace with one brake charge. Kite starts with two charges and moves faster. Shell starts with one shield and no brake charge. Each has its own color and head silhouette.
 - **Animated board art.** Procedurally drawn barricades have alternating warning stripes and blinking lights. Stripes along the rim mark the boundary, and the relay gates animate as rotating vortices.
 - **Scalable display.** Windows supports resizable and borderless full-screen play. The Web player supports full screen and increases its drawing resolution on larger and high-DPI displays. The layout keeps the board and larger HUD text in proportion.
