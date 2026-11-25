@@ -28,7 +28,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 “The setup reads two separate numbers. Each must be at least five and the maximum is thirty-six. The game repeats the validation before allocating. The `map` member is a pointer to an array of row pointers. `tiles` points to a single allocation holding all cells. Row zero points to the start, row one points one width later, and so on. That gives me `map[y][x]` while keeping the cell data contiguous. For eleven by seven, there are seven row pointers and seventy-seven tiles.
 
-“The snake body and both search buffers also use `malloc`. The `Game` struct owns the five allocations. `StartGame` reserves enough rows and cells for both the chosen cargo board and the twenty-four-by-sixteen chase board. It builds a temporary state and destroys that partial state on failure. On success it frees the previous state and takes ownership of the new one.
+“The snake body and both search buffers also use `malloc`. The `Game` struct owns the five allocations. `StartGame` reserves enough rows and cells for both the chosen cargo board and the thirty-by-twenty chase board. It builds a temporary state and destroys that partial state on failure. On success it frees the previous state and takes ownership of the new one.
 
 “Food sits on one free tile. I mark occupied cells, scan the grid, and when I find the nth eligible tile, I select it with probability one in n. This produces one random eligible tile without saving a second list or repeatedly guessing random positions. `RandomBelow` uses the C library's `rand()` and rejects the uneven tail of its range. The obstacle generator also uses it to sample x and y. It protects the launch bay, avoids the snake and cargo, and applies an extra reachability check.”
 
@@ -50,11 +50,11 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 “The violet gates in Stages 3 and 4 are paired shortcuts. `GameGatePreview` uses up to two queued turns to predict the entry and exit. The renderer joins the gates and displays a large direction arrow. In `GamePulse`, the chosen pilot determines the duration, and the movement and collision functions apply the corresponding effect. Coil’s warp, Ember’s first debris crossing, and Aegis’s first regular shield spent can each refill one charge per stage.
 
-“In Stage 5, both pursuers score turns by distance and space to turn. Frost Viper is more likely to project ahead of the player. Each stores its choice for the next tick and avoids the other’s occupied and reserved cells. The red and blue tiles show those choices. Pink strips and a brake delay both snakes. The violet pair offers a shortcut, and stepping into the open gold door wins.”
+“In Stage 5, both pursuers score legal turns. Iron Viper can project a line of fire. Frost Viper can mark a row of ice ahead of the player. The model stores the marked cells and counts down on movement ticks before resolving collisions. `ChaseRouteLongEnough` rejects portal pairs that would put the finish under twenty-two moves from the start. `GameRematch` reuses the buffers and generates a fresh arena after victory.”
 
 ## 7:15–7:50 · Tests and packaging
 
-“The tests compile the model alone. They try 320 seeded layouts, exercise all three boosters, and cover gate travel, eighty campaign layouts, pursuit variation and chase retry. The repository history separates the rules, interface and documentation. The Web target uses Emscripten to package the same sources with an `index.html` entry point for itch.io.”
+“The tests compile the model alone. They try 320 seeded layouts, exercise all three boosters, and cover gate travel, eighty campaign layouts, attack timing, minimum finish distance, and rematches. The repository history separates the rules, interface and documentation. The Web target uses Emscripten to package the same sources with an `index.html` entry point for itch.io.”
 
 ## 7:50–9:35 · Live edit, rebuild and confirm
 
@@ -78,4 +78,4 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 9:35–10:00 · Close
 
-“On the result screen, I can pick a new size, retry the current stage after a loss, or end the session. Clearing the four cargo stages leads to the chase. I win by steering through the gold door. The repository README has the build commands, controls, playable game and showcase link.”
+“On the result screen, I can pick a new size, retry the current stage after a loss, or end the session. I win by steering through the gold door, and the rematch button generates a new Stage 5 without replaying the cargo stages. The repository README has the build commands, controls, playable game and showcase link.”

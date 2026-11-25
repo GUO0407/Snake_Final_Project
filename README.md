@@ -16,7 +16,7 @@ Weave a cargo snake through speed zones, take a warp shortcut, and deliver the f
 
 ## About the Game
 
-Wiggle Express is a five-stage Snake campaign. Pick a pilot and collect 2, 3, 4, and 5 cargo in the first four stages. Each target lights up a gold exit door. Steer through it to advance. The fifth stage is a chase on a fixed 24 × 16 arena. Reach the gold door while escaping Iron Viper and Frost Viper. The exit can appear on any edge, opposite the player's starting side.
+Wiggle Express is a five-stage Snake campaign. Pick a pilot and collect 2, 3, 4, and 5 cargo in the first four stages. Each target lights up a gold exit door. Steer through it to advance. The fifth stage is a chase on a 30 × 20 arena. Dodge Iron Viper's fire and Frost Viper's ice walls to reach the gold door. The exit appears across from the player and stays at least 22 moves away, even with warp shortcuts.
 
 ## How to Build and Run
 
@@ -69,7 +69,7 @@ The build also discovers an activated SDK in `.tools/emsdk`. Open `http://127.0.
 | Full screen | F or **Full screen** in either build. F11 also works on Windows |
 | Toggle sound | M |
 | Switch UI language | L or the language button in the header |
-| After a run | Enter for setup, R to retry the current stage after a loss or start from Stage 1 after victory, Q to end |
+| After a run | Enter for setup, R to retry after a loss or rematch Stage 5 after victory, Q to end |
 
 On Windows, drag the window edge or use the maximize button. In the HTML5 player, **Full screen (F)** sits above the game. Use **Open game in a new tab** if the embed disallows full screen. In browser full screen, use P to pause and Esc to leave full screen.
 
@@ -89,8 +89,8 @@ English is the first-launch default. Choose Traditional Chinese in the header to
 
 ### Extra Part
 
-- **Four cargo stages and a final chase.** Each stage start draws a new player position and heading. The first board starts clear, and later cargo stages add debris and shorten the movement interval. A breadth-first search keeps the floor connected with at least two exits per floor tile. A second search places the cargo exit after the last pickup. The map buffers reserve space for both the chosen cargo dimensions and the larger chase. R retries the current stage with a new layout after a loss. A shield returns the player to the same protected starting lane.
-- **Twin Vipers.** Red Iron Viper tends to follow the player, while blue Frost Viper is more likely to aim ahead. They start on different flanks, score legal turns, and sample among similar scores. Matching warning tiles show their committed moves. The two snakes reserve different cells. Hitting either snake or its marked next cell costs a shield. In the chase, both pursuers, the exit, barriers, speed strips and the warp pair start in new positions. The finish door is open from the start, and the floor remains connected with the warp pair excluded.
+- **Four cargo stages and a final chase.** Each stage start draws a new player position and heading. The first board starts clear, and later cargo stages add debris and shorten the movement interval. A breadth-first search keeps the floor connected with at least two exits per floor tile. A second search places the cargo exit after the last pickup. The map buffers reserve space for both the chosen cargo dimensions and the larger chase. The result screen offers a fresh layout for the current stage after a loss and a direct rematch after victory. A shield returns the player to the same protected starting lane.
+- **Twin Vipers.** Iron Viper breathes fire up to five tiles. Frost Viper raises a temporary ice wall ahead of the player. Both attacks mark their tiles two moves before activation. Ordinary movement has separate colored warnings. Both pursuers, the exit, barriers, speed strips and the warp pair get new starting positions on a rematch. The exit is open at the start. The floor remains connected without using the warp pair, and the shortest possible route still takes at least 22 moves with it.
 - **Speed zones.** Blue floor strips lengthen the step interval by 32%. Pink strips shorten it by 24% and make both Vipers hold while the player's head is on pink. The pace effects compose with brake pulses and speed boosters. Each strip has an entry cue and a shorter cue on every following step within the strip.
 - **Body overlap.** The default rule lets the head cross its own body, including at a gate exit. Choose Classic to include self-collisions. Walls and debris are hazards in both modes, and Ember can phase through debris while dashing.
 - **Pilot abilities.** Space uses one energy charge. Coil slows movement for 2.5 seconds and delays both Vipers for two steps. Ember speeds up and phases through debris for 1.8 seconds. Aegis can absorb one hit in a four-second window, returning to the launch lane with regular shields intact. Each ability has its own animation and sound.
