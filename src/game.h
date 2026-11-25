@@ -7,7 +7,9 @@ enum {
     MIN_EDGE = 5, MAX_EDGE = 36, START_LENGTH = 3,
     MAX_CHARGES = 3, CHAIN_TARGET = 3, CHAIN_WINDOW = 12,
     CAMPAIGN_STAGES = 5, CAMPAIGN_CARGO = (CAMPAIGN_STAGES - 1) * (CAMPAIGN_STAGES + 2) / 2,
-    BOSS_COUNT = 2, BOSS_LENGTH = 3, CHASE_WIDTH = 24, CHASE_HEIGHT = 16
+    BOSS_IRON = 0, BOSS_FROST = 1, BOSS_COUNT = 2, BOSS_LENGTH = 3,
+    CHASE_WIDTH = 30, CHASE_HEIGHT = 20, CHASE_MIN_ROUTE = 22,
+    ATTACK_CELLS = 5, ATTACK_WINDUP = 2
 };
 
 typedef struct { int x, y; } Cell;
@@ -17,7 +19,7 @@ typedef enum { PILOT_COIL, PILOT_EMBER, PILOT_AEGIS, PILOT_COUNT } Pilot;
 typedef enum { RULE_OVERLAP, RULE_CLASSIC } BodyRule;
 typedef enum { FLOOR, ROCK, CARGO, CHARGED, GATE, SLOW_ZONE, FAST_ZONE, EXIT_DOOR } Tile;
 typedef enum { BOOST_NONE, BOOST_SPEED, BOOST_SHRINK, BOOST_LIFE } Booster;
-typedef enum { IMPACT_NONE, IMPACT_WALL, IMPACT_ROCK, IMPACT_BODY, IMPACT_BOSS } Impact;
+typedef enum { IMPACT_NONE, IMPACT_WALL, IMPACT_ROCK, IMPACT_BODY, IMPACT_BOSS, IMPACT_FIRE, IMPACT_ICE } Impact;
 typedef enum {
     STEP_MOVED, STEP_ATE, STEP_WARPED, STEP_GATE_BLOCKED, STEP_RESCUED, STEP_LOST, STEP_WON,
     STEP_EXIT_OPEN, STEP_STAGE, STEP_GUARDED
@@ -31,6 +33,12 @@ typedef struct {
     int cadence;
     bool moved, intercepting;
 } Boss;
+
+typedef struct {
+    Cell cells[ATTACK_CELLS];
+    int count, windup, life, cooldown;
+    Direction direction;
+} BossAttack;
 
 /* A Game owns its five allocations and must start zero-initialized. */
 typedef struct {
@@ -58,11 +66,13 @@ typedef struct {
     Impact last_impact;
     bool ended, smooth_step;
     bool gates_open, chain_reward, passive_triggered;
+    BossAttack attacks[BOSS_COUNT];
 } Game;
 
 bool GameStart(Game *game, int width, int height, Pilot pilot, BodyRule body_rule);
 bool GameStartCampaign(Game *game, int width, int height, Pilot pilot, BodyRule body_rule);
 void GameRetryStage(Game *game);
+bool GameRematch(Game *game);
 void GameDestroy(Game *game);
 Cell GameSegment(const Game *game, int index);
 bool GameSameCell(Cell a, Cell b);
