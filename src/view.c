@@ -55,8 +55,9 @@ Rectangle ViewControl(Control control)
         case CHOOSE_AEGIS:   return (Rectangle){526, 190 + (control - CHOOSE_COIL) * 145, 522, 128};
         case RESUME:        return (Rectangle){706, 675, 170, 36};
         case BACK_TO_SETUP: return (Rectangle){892, 675, 180, 36};
-        case NEW_RUN:       return (Rectangle){353, 421, 203, 50};
-        case END_SESSION:   return (Rectangle){568, 421, 199, 50};
+        case RETRY_RESULT:  return (Rectangle){353, 391, 414, 50};
+        case NEW_RUN:       return (Rectangle){353, 455, 203, 50};
+        case END_SESSION:   return (Rectangle){568, 455, 199, 50};
         case REOPEN:        return (Rectangle){386, 379, 348, 53};
     }
     return (Rectangle){0};
@@ -404,7 +405,9 @@ static void DrawBoss(const App *app, BoardView board, int index)
         DrawPoly(parts[i], 6, size * 0.27f, 30, armor);
         DrawPolyLinesEx(parts[i], 6, size * 0.27f, 30, fmaxf(1, size * 0.029f), trim);
     }
-    ArtBossHead(boss->direction, parts[0], size * 0.33f, trim);
+    const BossAttack *attack = &app->game.attacks[index];
+    Direction facing = index == BOSS_IRON && attack->windup > 0 ? attack->direction : boss->direction;
+    ArtBossHead(facing, parts[0], size * 0.33f, trim);
 }
 
 static Color FlashColor(Flash flash)
@@ -472,6 +475,14 @@ static void DrawBoard(const App *app, const GateArrow *route)
     }
     if (game->stage == CAMPAIGN_STAGES) {
         for (int i = 0; i < BOSS_COUNT; ++i) {
+            const BossAttack *attack = &game->attacks[i];
+            if (attack->windup == 0 && attack->life == 0) continue;
+            for (int j = 0; j < attack->count; ++j) {
+                ArtBossAttack(CenterCell(board, attack->cells[j]), board.cell, app->clock,
+                              i == BOSS_FROST, attack->windup > 0);
+            }
+        }
+        for (int i = 0; i < BOSS_COUNT; ++i) {
             Cell next = game->bosses[i].next;
             if (!game->ended && next.x >= 0) {
                 ArtBossWarning(CenterCell(board, next), board.cell, app->clock, BossAccent(i));
@@ -518,10 +529,20 @@ static void DrawBossSidebar(const App *app)
         ArtBossHead(WEST, (Vector2){858, y + 9}, 32, accent);
         Text(app, i == 0 ? Local(app, "Iron Viper", "鐵牙蝰蛇") : Local(app, "Frost Viper", "霜牙蝰蛇"),
              912, y - 14, 22, INK);
+        const BossAttack *attack = &game->attacks[i];
         const char *status = boss->next.x < 0 ? Local(app, "HOLDING", "暫停追擊") :
                              boss->intercepting ? Local(app, "CUTTING AHEAD", "提前攔截") :
                              Local(app, "PURSUING", "追蹤中");
-        Mono(app, status, 912, y + 16, 15, boss->next.x < 0 ? MUTED : accent);
+        Color signal = boss->next.x < 0 ? MUTED : accent;
+        if (attack->windup > 0) {
+            status = TextFormat(i == BOSS_IRON ? Local(app, "FIRE IN %d", "噴火倒數 %d") :
+                                Local(app, "ICE WALL IN %d", "冰牆倒數 %d"), attack->windup);
+            signal = i == BOSS_IRON ? AMBER : ICE;
+        } else if (attack->life > 0) {
+            status = i == BOSS_IRON ? Local(app, "FIRE ACTIVE", "正在噴火") : Local(app, "ICE WALL UP", "冰牆已升起");
+            signal = i == BOSS_IRON ? AMBER : ICE;
+        }
+        Mono(app, status, 912, y + 16, 15, signal);
     }
     Line(813, 415, 1053, 415, 1, EDGE);
     Mono(app, TextFormat(Local(app, "SHIELDS %02d", "護盾 %02d"), game->lives), 813, 442, 16, MINT);
@@ -534,7 +555,7 @@ static void DrawBossSidebar(const App *app)
     Text(app, Local(app, "Reach the gold door", "穿過金色終點門"), 855, 510, 21, AMBER);
     Text(app, Local(app, "Marks show their next moves.", "驚嘆號標示雙蛇下一步。"), 823, 551, 17, INK);
     Text(app, TextFormat(Local(app, "Space: %s", "空白鍵：%s"), AbilityName(app, game->pilot)), 823, 578, 18, energy);
-    Text(app, Local(app, "Use pink strips to pull away.", "利用粉紅加速區拉開距離。"), 823, 603, 17, MUTED);
+    Text(app, Local(app, "Stripes warn of fire or ice.", "斜線格預告火焰或冰牆。"), 823, 603, 17, MUTED);
 }
 
 static void DrawSidebar(const App *app)
@@ -674,17 +695,18 @@ static void DrawRun(const App *app)
 static void DrawResult(const App *app)
 {
     DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(NIGHT, 0.82f));
-    Box((Rectangle){312, 205, 496, 329}, 0.11f, PANEL, EDGE);
+    Box((Rectangle){312, 205, 496, 349}, 0.11f, PANEL, EDGE);
     Center(app, app->won ? Local(app, "Outran both Vipers", "成功甩開雙蛇") :
            Local(app, "Signal lost", "訊號中斷"), 244, 49, app->won ? MINT : CORAL);
     Center(app, app->won ? Local(app, "All five stages cleared", "五關全數通過") :
            TextFormat(Local(app, "Stage %d / %d", "第 %d / %d 關"), app->game.stage, CAMPAIGN_STAGES), 318, 23, INK);
-    Center(app, app->won ? Local(app, "Start a new relay to play again.", "開始新任務即可再次挑戰。") :
-           Local(app, "Press R to retry this stage.", "按 R 重試這一關。"), 363, 17, MUTED);
-    Button(app, NEW_RUN, Local(app, "New run", "新任務"), true);
+    Center(app, app->won ? Local(app, "The rematch generates a fresh arena.", "再戰會重新生成整張地圖。") :
+           Local(app, "Retry this stage with a fresh map.", "重新生成地圖，再試這一關。"), 353, 17, MUTED);
+    Button(app, RETRY_RESULT, app->won ? Local(app, "Rematch the Vipers / R", "再戰雙蛇 / R") :
+           Local(app, "Retry stage / R", "重試當關 / R"), true);
+    Button(app, NEW_RUN, Local(app, "New run", "新任務"), false);
     Button(app, END_SESSION, Local(app, "End session", "結束遊戲"), false);
-    Center(app, Local(app, "Enter  setup     /     R  retry     /     Q  end",
-                      "Enter 返回設定  /  R 重試  /  Q 結束"), 490, 15, MUTED);
+    Center(app, Local(app, "Enter  setup     /     Q  end", "Enter 返回設定  /  Q 結束"), 524, 15, MUTED);
 }
 
 void ViewDraw(const App *app)

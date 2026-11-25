@@ -291,6 +291,19 @@ static void ReadyRound(App *app, float seconds, bool recovery)
     app->ready_time = seconds;
 }
 
+static void BeginRun(App *app, Cue cue, float countdown)
+{
+    AudioUI(app, cue);
+    ReadyRound(app, countdown, false);
+    app->invalid = false;
+    app->won = false;
+    app->flash_left = 0;
+    app->notice_left = 0;
+    app->chain_notice_left = 0;
+    app->gate_feedback_left = 0;
+    memset(app->particles, 0, sizeof app->particles);
+}
+
 static void StartRun(App *app)
 {
     int width = atoi(app->dimensions[0]);
@@ -301,24 +314,23 @@ static void StartRun(App *app)
         Announce(app, "Enter a value from 5 to 36 for each edge.", "長寬請各輸入 5 至 36。", "", "", 0);
         return;
     }
-    bool retry = app->screen == RESULT && !app->won;
-    if (retry) {
-        GameRetryStage(&app->game);
-    } else if (!GameStartCampaign(&app->game, width, height, app->pilot, app->body_rule)) {
+    if (!GameStartCampaign(&app->game, width, height, app->pilot, app->body_rule)) {
         app->invalid = true;
         AudioUI(app, NOTE_UI_ERROR);
         Announce(app, "Map allocation failed. Try a smaller grid.", "地圖建立失敗，請縮小尺寸。", "", "", 0);
         return;
     }
-    AudioUI(app, retry ? NOTE_UI_RETRY : NOTE_UI_START);
-    ReadyRound(app, 1.8f, false);
-    app->invalid = false;
-    app->won = false;
-    app->flash_left = 0;
-    app->notice_left = 0;
-    app->chain_notice_left = 0;
-    app->gate_feedback_left = 0;
-    memset(app->particles, 0, sizeof app->particles);
+    BeginRun(app, NOTE_UI_START, 1.8f);
+}
+
+static void ReplayStage(App *app)
+{
+    if (app->won) {
+        if (GameRematch(&app->game)) BeginRun(app, NOTE_BOSS_INTRO, 2.7f);
+    } else {
+        GameRetryStage(&app->game);
+        BeginRun(app, NOTE_UI_RETRY, app->game.stage == CAMPAIGN_STAGES ? 2.7f : 1.8f);
+    }
 }
 
 static void SelectPilot(App *app, const Input *input)
@@ -489,6 +501,8 @@ static void PlayImpact(const App *app)
         case IMPACT_ROCK: AudioPlay(app, NOTE_ROCK); break;
         case IMPACT_BODY: AudioPlay(app, NOTE_BODY); break;
         case IMPACT_BOSS: AudioPlay(app, NOTE_BOSS_IMPACT); break;
+        case IMPACT_FIRE: AudioPlay(app, NOTE_FIRE_IMPACT); break;
+        case IMPACT_ICE: AudioPlay(app, NOTE_ICE_IMPACT); break;
         case IMPACT_NONE: break;
     }
 }
@@ -513,7 +527,19 @@ static void TakeStep(App *app)
 {
     Game *game = &app->game;
     Tile previous_zone = GamePaceTile(game);
+    int previous_windup[BOSS_COUNT];
+    for (int i = 0; i < BOSS_COUNT; ++i) previous_windup[i] = game->attacks[i].windup;
     Step result = GameStep(game, PopTurn(app));
+    if (game->stage == CAMPAIGN_STAGES) {
+        for (int i = 0; i < BOSS_COUNT; ++i) {
+            const BossAttack *attack = &game->attacks[i];
+            if (previous_windup[i] == 0 && attack->windup > 0) {
+                AudioPlay(app, i == BOSS_IRON ? NOTE_FIRE_WARN : NOTE_ICE_WARN);
+            } else if (previous_windup[i] > 0 && attack->windup == 0 && attack->life > 0) {
+                AudioPlay(app, i == BOSS_IRON ? NOTE_FIRE_CAST : NOTE_ICE_CAST);
+            }
+        }
+    }
     switch (result) {
         case STEP_MOVED:
             PlayZoneStep(app, previous_zone);
@@ -695,7 +721,7 @@ void AppFrame(void *context)
             break;
         case RESULT:
             if (Pressed(&input, KEY_ENTER) || Clicked(&input, NEW_RUN)) OpenSetup(app);
-            else if (Pressed(&input, KEY_R)) StartRun(app);
+            else if (Pressed(&input, KEY_R) || Clicked(&input, RETRY_RESULT)) ReplayStage(app);
             else if (Pressed(&input, KEY_Q) || Clicked(&input, END_SESSION)) EndSession(app);
             break;
         case CLOSED:

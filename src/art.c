@@ -157,6 +157,44 @@ void ArtBossWarning(Vector2 center, float size, float clock, Color accent)
     DrawCircleV(Offset(center, 0, size * 0.17f), fmaxf(1, size * 0.05f), accent);
 }
 
+void ArtBossAttack(Vector2 center, float size, float clock, bool frost, bool warning)
+{
+    Color accent = frost ? (Color){117, 238, 255, 255} : (Color){255, 172, 68, 255};
+    Rectangle tile = {center.x - size * 0.44f, center.y - size * 0.44f, size * 0.88f, size * 0.88f};
+    float edge = fmaxf(1.25f, size * 0.058f);
+    if (warning) {
+        float alpha = 0.77f + 0.18f * sinf(clock * 12);
+        DrawRectangleRounded(tile, 0.17f, 4, Fade(accent, 0.17f));
+        DrawRectangleRoundedLinesEx(tile, 0.17f, 4, edge, Fade(accent, alpha));
+        for (int i = -1; i <= 1; ++i) {
+            float x = i * size * 0.13f;
+            DrawLineEx(Offset(center, x - size * 0.09f, size * 0.17f),
+                       Offset(center, x + size * 0.09f, -size * 0.17f), edge, Fade(accent, alpha));
+        }
+        return;
+    }
+    if (frost) {
+        DrawRectangleRounded(tile, 0.18f, 4, (Color){21, 96, 137, 255});
+        DrawRectangleRoundedLinesEx(tile, 0.18f, 4, edge, accent);
+        DrawTriangle(Offset(center, -size * 0.07f, -size * 0.39f),
+                     Offset(center, -size * 0.32f, size * 0.30f),
+                     Offset(center, size * 0.32f, size * 0.20f), accent);
+        DrawLineEx(Offset(center, -size * 0.05f, -size * 0.30f),
+                   Offset(center, -size * 0.13f, size * 0.15f), edge, RAYWHITE);
+    } else {
+        DrawRectangleRounded(tile, 0.28f, 4, (Color){131, 48, 28, 255});
+        for (int i = -1; i <= 1; ++i) {
+            float x = i * size * 0.22f;
+            float tip = size * (-0.25f + 0.11f * sinf(clock * 17 + i));
+            DrawTriangle(Offset(center, x - size * 0.04f, tip),
+                         Offset(center, x - size * 0.15f, size * 0.24f),
+                         Offset(center, x + size * 0.15f, size * 0.24f), accent);
+        }
+        DrawLineEx(Offset(center, -size * 0.27f, size * 0.25f),
+                   Offset(center, size * 0.27f, size * 0.25f), edge, (Color){255, 237, 168, 255});
+    }
+}
+
 void ArtRock(Vector2 center, float size, float clock)
 {
     const Color metal = {78, 54, 54, 255};
