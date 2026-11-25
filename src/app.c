@@ -539,6 +539,7 @@ static void TakeStep(App *app)
             break;
         case STEP_EXIT_OPEN:
             AnnounceDelivery(app);
+            if (!game->gates_open) app->gate_feedback_left = 0;
             Burst(app, game->exit, FLASH_SECTOR, 22);
             AudioPlay(app, NOTE_EXIT_OPEN);
             SaveBest(app);

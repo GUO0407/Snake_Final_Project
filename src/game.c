@@ -466,6 +466,21 @@ static Step OpenStageExit(Game *game)
             }
         }
     }
+    if (best < 0) {
+        /* If a vortex is the only way forward, use its square for the exit. */
+        for (Direction direction = NORTH; direction <= WEST; ++direction) {
+            Cell cell = NextCell(head, direction);
+            if (!GameCanTurn(game->direction, direction) || !InMap(game, cell) ||
+                game->map[cell.y][cell.x] == ROCK || HitsBody(game, cell, false)) continue;
+            if (game->map[cell.y][cell.x] == GATE) {
+                Cell partner = PairedGate(game, cell);
+                game->map[partner.y][partner.x] = FLOOR;
+                game->gates_open = false;
+            }
+            door = cell;
+            break;
+        }
+    }
     game->exit = door;
     game->food = (Cell){-1, -1};
     game->map[door.y][door.x] = EXIT_DOOR;

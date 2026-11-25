@@ -511,6 +511,19 @@ static void TestCampaign(void)
             assert(game.width == shapes[i][0] && game.height == shapes[i][1]);
         }
     }
+    assert(GameStartCampaign(&game, 5, 5, PILOT_COIL, RULE_CLASSIC));
+    PutCargo(&game, 3, 2, CARGO);
+    assert(GameStep(&game, EAST) == STEP_ATE);
+    PutCargo(&game, 4, 2, CARGO);
+    game.gates_open = true;
+    game.gates[0] = (Cell){4, 1};
+    game.gates[1] = (Cell){0, 0};
+    game.map[1][4] = GATE;
+    game.map[0][0] = GATE;
+    game.map[3][4] = ROCK;
+    assert(GameStep(&game, EAST) == STEP_EXIT_OPEN);
+    assert(GameSameCell(game.exit, (Cell){4, 1}) && game.map[0][0] == FLOOR && !game.gates_open);
+    assert(GameStep(&game, NORTH) == STEP_STAGE && game.stage == 2);
     GameDestroy(&game);
     puts("PASS: 80 five-stage campaigns, safe exit walking, map reuse and progressive pace");
 }
