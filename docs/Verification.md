@@ -16,7 +16,7 @@ This check maps the course rubric to source files, local test results, and submi
 
 ## Core rules
 
-All fourteen core suites passed with GCC and with WebAssembly under Node. The model checks 320 seeded layouts, both collision modes, boosters, recovery, winning, gate placement and heading, pace timing, and the three pilot abilities and recharge traits. Targeted cases verify an exit after two queued turns, Ember's unchanged debris and expired dash, and Aegis preserving regular shields on a guarded impact.
+All fifteen core suites passed with GCC and with WebAssembly under Node. The model checks 320 seeded layouts, both collision modes, boosters, recovery, winning, gate placement and heading, pace timing, and the pilot abilities. Targeted cases verify Aegis's two speed-strip rewards, Ice Age's arena-wide slowdown, separated meteor zones, and a guarded magma impact.
 
 The campaign suite verifies 80 seeded layout and rule combinations. It checks starting headings, safe launch cells, varied exits and warp positions, and allocation reuse on the 30 × 20 chase board. Its shortest-path check includes teleports and allows debris crossing to verify a conservative 22-move minimum. The chase suite covers victory, retry, and a fresh rematch. The attack suite checks two-step windups, brake delay, fire and ice collisions, and ice expiration. An earlier native routing check completed the first four stages in 200 generated campaigns without replacing cargo.
 
@@ -57,6 +57,8 @@ The release was played locally in Chrome on an 8 × 7 cargo board and a 24 × 16
 For the pilot update, Chrome activated all three abilities with Space and checked their 2.5, 1.8, and 4.0 second durations before the countdown completed. Aegis then collided and returned to its launch lane with the same shield count. A separate playthrough reached Stage 3, showed a left-facing warp preview, and emerged at the paired exit facing left. `dist/evidence/pilot-abilities-01-roster.png` and `dist/evidence/pilot-abilities-02-portal.png` show the Traditional Chinese roster and portal preview. The rebuilt archives matched their files, and the packaged Windows executable launched and closed normally.
 
 The rematch release was played from Stage 1 to victory in Chrome. Both bosses displayed warnings before their attacks activated, and the game was paused to capture the fire line and ice wall. Clicking the Traditional Chinese rematch button opened a 30 × 20 arena with different terrain and start positions while retaining all four cargo stages. The new finish was at least 22 moves away. Both archives matched the rebuilt files, and the packaged Windows executable launched and closed normally.
+
+The elemental release was played from Stage 1 to victory in Chrome. Both ultimates progressed from warning to active effects. The runtime loaded the bundled atlas, both Japanese voice files and both ultimate effects, and the Web Audio check observed non-silent buffers. The captured Traditional Chinese screens are `dist/evidence/elements-01-ice-age.png` and `dist/evidence/elements-02-meteor-volcano.png`. Both archives matched the rebuilt files, and the packaged Windows executable launched and closed normally.
 
 ## Live-change rehearsal
 

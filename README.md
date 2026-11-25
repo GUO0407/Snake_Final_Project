@@ -16,7 +16,7 @@ Weave a cargo snake through speed zones, take a warp shortcut, and deliver the f
 
 ## About the Game
 
-Wiggle Express is a five-stage Snake campaign. Pick a pilot and collect 2, 3, 4, and 5 cargo in the first four stages. Each target lights up a gold exit door. Steer through it to advance. The fifth stage is a chase on a 30 × 20 arena. Dodge Iron Viper's fire and Frost Viper's ice walls to reach the gold door. The exit appears across from the player and stays at least 22 moves away, even with warp shortcuts.
+Wiggle Express is a five-stage Snake campaign. Pick a pilot and collect 2, 3, 4, and 5 cargo in the first four stages. Each target lights up a gold exit door. Steer through it to advance. The fifth stage is a chase on a 30 × 20 arena. Evade Iron Viper's magma and Frost Viper's ice to reach the gold door. The exit appears across from the player and stays at least 22 moves away, even with warp shortcuts.
 
 ## How to Build and Run
 
@@ -90,13 +90,13 @@ English is the first-launch default. Choose Traditional Chinese in the header to
 ### Extra Part
 
 - **Four cargo stages and a final chase.** Each stage start draws a new player position and heading. The first board starts clear, and later cargo stages add debris and shorten the movement interval. A breadth-first search keeps the floor connected with at least two exits per floor tile. A second search places the cargo exit after the last pickup. The map buffers reserve space for both the chosen cargo dimensions and the larger chase. The result screen offers a fresh layout for the current stage after a loss and a direct rematch after victory. A shield returns the player to the same protected starting lane.
-- **Twin Vipers.** Iron Viper breathes fire up to five tiles. Frost Viper raises a temporary ice wall ahead of the player. Both attacks mark their tiles two moves before activation. Ordinary movement has separate colored warnings. Both pursuers, the exit, barriers, speed strips and the warp pair get new starting positions on a rematch. The exit is open at the start. The floor remains connected without using the warp pair, and the shortest possible route still takes at least 22 moves with it.
+- **Twin Vipers.** Iron Viper fires a magma stream up to five tiles. Frost Viper marks and raises ice walls that last eight moves. Ice Age freezes the whole arena and multiplies the movement interval by 1.5 for eleven moves. Meteor Volcano marks up to three separated landing zones, then leaves magma pools for six moves. Each ultimate has an original Japanese callout and a layered impact sound. The finish and warp pair are randomized on a rematch while preserving a walking route of at least 22 moves, including any shortcuts.
 - **Speed zones.** Blue floor strips lengthen the step interval by 32%. Pink strips shorten it by 24% and make both Vipers hold while the player's head is on pink. The pace effects compose with brake pulses and speed boosters. Each strip has an entry cue and a shorter cue on every following step within the strip.
 - **Body rules.** Classic is the default and treats contact with the snake's own body as a collision. Select Body overlap to cross your own body, including at a gate exit. Walls and debris are hazards in both modes, and Ember can phase through debris while dashing.
 - **Pilot abilities.** Space uses one energy charge. Coil slows movement for 2.5 seconds and delays both Vipers for two steps. Ember speeds up and phases through debris for 1.8 seconds. Aegis can absorb one hit in a four-second window, returning to the launch lane with regular shields intact. Each ability has its own animation and sound.
 - **Cargo chains.** Collect three cargo with at most 12 moves between consecutive pickups to earn an ability charge. Every four deliveries also restore a charge, up to three. The HUD counts down the moves until the chain expires. A rescue resets the chain.
 - **Relay gates.** Stages 3 and 4 can place two linked violet gates. The chase has a randomly placed pair that the player can use while the Vipers go around. When the next one or two moves lead into a gate, a dashed line connects the highlighted entrance to the exit. A large gold arrow and a direction label show the heading. The cue stays briefly after the warp. In Classic, a coral cross marks a body-blocked route.
-- **Pilot recharge traits.** Coil can recover energy on its first warp each stage. Ember starts with two charges and can recover one the first time it dashes through debris in a stage. Aegis starts with an extra regular shield and can recover an energy charge when it first spends a regular shield in a stage.
+- **Pilot recharge traits.** Coil can recover energy on its first warp each stage. Ember starts with two charges and can recover one the first time it dashes through debris in a stage. Aegis starts with an extra regular shield and charges by moving through three consecutive tiles of the same pace type. Each of the blue and pink types can grant one charge per stage.
 - **Animated board art.** Procedurally drawn barricades have alternating warning stripes and blinking lights. Stripes along the rim mark the boundary, and the relay gates animate as rotating vortices.
 - **Scalable display.** Windows supports resizable and borderless full-screen play. The Web player supports full screen and increases its drawing resolution on larger and high-DPI displays. The layout keeps the board and larger HUD text in proportion.
 - **Continuous movement and audio.** The snake moves throughout each grid interval, with timing accounting for changes in terrain and timed effects. Digits, accepted turns, selection, editing, pause, and resume have distinct synthesized cues. Collisions, gates, zones, and deliveries have their own event sounds.
@@ -110,6 +110,7 @@ English is the first-launch default. Choose Traditional Chinese in the header to
 - GCC and MinGW Make for native Windows builds. Emscripten and WebGL for the browser build.
 - Space Grotesk and Space Mono distributed under the SIL Open Font License. [Font files and licenses](assets/)
 - Signal Coil TC is a bundled glyph subset derived from Noto Sans TC under the SIL Open Font License. [Upstream font and license](https://github.com/google/fonts/tree/main/ofl/notosanstc)
+- The elemental atlas uses original generated art. Open JTalk and the licensed NIT ATR503 M001 voice produced the two offline Japanese calls. [Art prompt and development record](docs/Development.md) · [Audio attribution](assets/audio/NOTICE.txt)
 
 ## Use of Generative AI  (required)
 
