@@ -11,7 +11,7 @@ void ArtGate(Vector2 center, float size, float clock);
 void ArtGateArrow(Vector2 center, float size, Direction direction, bool blocked);
 void ArtExitDoor(Vector2 center, float size, float clock);
 void ArtBossHead(Direction direction, Vector2 center, float radius);
-void ArtBossTail(Vector2 center, float radius, float clock);
+void ArtBossWarning(Vector2 center, float size, float clock);
 Color ArtZoneColor(Tile tile);
 void ArtZone(Vector2 center, float size, Tile tile);
 void ArtBoundary(Rectangle board, Color signal);

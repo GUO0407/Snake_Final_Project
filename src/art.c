@@ -136,14 +136,16 @@ void ArtBossHead(Direction direction, Vector2 center, float radius)
     DrawPoly(BossPoint(center, forward, radius, -0.42f, 0), 4, radius * 0.14f, angle, ember);
 }
 
-void ArtBossTail(Vector2 center, float radius, float clock)
+void ArtBossWarning(Vector2 center, float size, float clock)
 {
-    const Color gold = {255, 197, 71, 255};
-    float pulse = 0.68f + 0.22f * sinf(clock * 6);
-    DrawCircleGradient((int)center.x, (int)center.y, radius * 1.7f, Fade(gold, pulse), Fade(gold, 0));
-    DrawPoly(center, 4, radius, 0, gold);
-    DrawPoly(center, 4, radius * 0.54f, 0, (Color){79, 35, 25, 255});
-    DrawPoly(center, 4, radius * 0.30f, 0, RAYWHITE);
+    const Color red = {255, 83, 100, 255};
+    float pulse = 0.76f + 0.20f * sinf(clock * 9);
+    Rectangle tile = {center.x - size * 0.43f, center.y - size * 0.43f, size * 0.86f, size * 0.86f};
+    DrawRectangleRounded(tile, 0.22f, 4, Fade(red, 0.25f));
+    DrawRectangleRoundedLinesEx(tile, 0.22f, 4, fmaxf(1, size * 0.055f), Fade(red, pulse));
+    DrawLineEx(Offset(center, 0, -size * 0.20f), Offset(center, 0, size * 0.04f),
+               fmaxf(1, size * 0.09f), red);
+    DrawCircleV(Offset(center, 0, size * 0.17f), fmaxf(1, size * 0.05f), red);
 }
 
 void ArtRock(Vector2 center, float size, float clock)

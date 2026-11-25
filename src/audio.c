@@ -81,7 +81,6 @@ void AudioStart(App *app)
         [NOTE_TURN_WEST]    = {650, 520, 0.050f, 0.09f, 0.01f, 3400},
         [NOTE_EXIT_OPEN]    = {510, 1280, 0.48f, 0.51f, 0.02f, 8400},
         [NOTE_BOSS_INTRO]   = {260, 72, 0.66f, 0.61f, 0.26f, 10000},
-        [NOTE_BOSS_HIT]     = {1125, 240, 0.37f, 0.42f, 0.22f, 9600},
         [NOTE_BOSS_IMPACT]  = {220, 58, 0.31f, 0.57f, 0.58f, 9900}
     };
     for (int i = 0; i < NOTE_DIGIT_FIRST; ++i) app->sounds[i] = MakeCue(tones[i]);

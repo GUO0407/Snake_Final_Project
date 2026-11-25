@@ -553,12 +553,6 @@ static void TakeStep(App *app)
             AudioPlay(app, game->stage == CAMPAIGN_STAGES ? NOTE_BOSS_INTRO : NOTE_SECTOR);
             ReadyRound(app, game->stage == CAMPAIGN_STAGES ? 2.7f : 1.35f, false);
             break;
-        case STEP_BOSS_HIT:
-            Burst(app, game->boss.impact, FLASH_IMPACT, 24);
-            AudioPlay(app, NOTE_BOSS_HIT);
-            Announce(app, "Armor broken", "魔王護甲破裂", "Aim for the glowing tail again.", "再次撞擊發光的尾巴。", 3.0f);
-            ReadyRound(app, 1.35f, false);
-            break;
         case STEP_RESCUED:
             app->gate_feedback_left = 0;
             Burst(app, game->impact, FLASH_IMPACT, 24);
@@ -568,7 +562,7 @@ static void TakeStep(App *app)
         case STEP_LOST:
         case STEP_WON:
             app->won = result == STEP_WON;
-            Burst(app, app->won ? game->boss.impact : game->impact,
+            Burst(app, app->won ? game->exit : game->impact,
                   app->won ? FLASH_SECTOR : FLASH_IMPACT, 30);
             if (app->won) AudioPlay(app, NOTE_WIN);
             else PlayImpact(app);
