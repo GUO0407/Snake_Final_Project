@@ -22,11 +22,11 @@ Type your grid width and length for the first four stages. Use WASD or the arrow
 
 Coil brakes and delays the Vipers. Ember dashes through debris. Aegis can absorb one hit and return to the launch lane with regular shields intact.
 
-Body overlap lets you cross your own trail. Choose Classic to include self-collisions. When approaching a violet gate, follow the dashed connection and the gold arrow to see which way the snake will face on exit.
+The game launches in Classic mode with self-collisions enabled. Select Body overlap to cross your own trail. When approaching a violet gate, follow the dashed connection and the gold arrow to see which way the snake will face on exit.
 
 ## Before submission
 
-- Select **Classic** when demonstrating the course's self-collision rule.
+- Confirm **Classic** is selected when demonstrating the course's self-collision rule.
 - Record and upload both videos using the scripts. Verify the links in a private browser session or with an account that has the same permissions as the TAs.
 - Replace all three pending link entries in the README and complete its **Use of Generative AI** section. Use the development record and your own review when preparing the disclosure.
 - Confirm the TAs can access the private GitHub repository using the course's announced procedure. Submit the GitHub URL on Moodle by January 7, 2027 at 11:59 p.m.

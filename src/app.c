@@ -221,6 +221,7 @@ bool AppInit(App *app)
     ApplyLanguage(app);
     strcpy(app->dimensions[0], "16");
     strcpy(app->dimensions[1], "12");
+    app->body_rule = RULE_CLASSIC;
     app->best = ReadBest();
     return true;
 }
