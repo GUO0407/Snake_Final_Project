@@ -210,7 +210,10 @@ bool AppInit(App *app)
     SetWindowMinSize(720, 460);
     SetTargetFPS(60);
 #endif
-    srand((unsigned)time(NULL));
+    struct timespec now;
+    unsigned seed = (unsigned)time(NULL);
+    if (timespec_get(&now, TIME_UTC) == TIME_UTC) seed = (unsigned)now.tv_sec ^ (unsigned)now.tv_nsec;
+    srand(seed);
     app->sans = LoadTypeface("assets/SpaceGrotesk.ttf", 66);
     app->mono = LoadTypeface("assets/SpaceMono.ttf", 36);
     app->chinese_font = LoadChineseTypeface();

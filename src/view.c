@@ -284,7 +284,7 @@ static const char *StageName(const App *app)
 {
     const Copy names[] = {
         {"Departure", "起運站"}, {"Switchyard", "調度場"}, {"Warp Docks", "躍遷碼頭"},
-        {"Redline Run", "紅線航道"}, {"Iron Viper", "鐵牙蝰蛇"}
+        {"Redline Run", "紅線航道"}, {"Twin Vipers", "雙蛇追擊"}
     };
     Copy name = names[app->game.stage - 1];
     return Local(app, name.english, name.chinese);
@@ -359,11 +359,16 @@ static void DrawSnake(const App *app, BoardView board)
     ArtPilotHead(game->pilot, game->direction, next, radius, tip);
 }
 
-static void DrawBoss(const App *app, BoardView board)
+static Color BossAccent(int index)
 {
-    const Boss *boss = &app->game.boss;
-    const Color armor = {96, 43, 61, 255};
-    const Color trim = {242, 116, 109, 255};
+    return index == 0 ? (Color){242, 116, 109, 255} : (Color){89, 202, 255, 255};
+}
+
+static void DrawBoss(const App *app, BoardView board, int index)
+{
+    const Boss *boss = &app->game.bosses[index];
+    const Color trim = BossAccent(index);
+    const Color armor = ColorLerp(DEEP, trim, 0.36f);
     bool moving = boss->moved && app->game.smooth_step && app->screen != RESULT;
     float size = board.cell;
     Vector2 parts[BOSS_LENGTH];
@@ -379,7 +384,7 @@ static void DrawBoss(const App *app, BoardView board)
         DrawPoly(parts[i], 6, size * 0.27f, 30, armor);
         DrawPolyLinesEx(parts[i], 6, size * 0.27f, 30, fmaxf(1, size * 0.029f), trim);
     }
-    ArtBossHead(boss->direction, parts[0], size * 0.29f);
+    ArtBossHead(boss->direction, parts[0], size * 0.33f, trim);
 }
 
 static Color FlashColor(Flash flash)
@@ -392,6 +397,11 @@ static Color FlashColor(Flash flash)
         case FLASH_CARGO: case FLASH_NONE: return MINT;
     }
     return MINT;
+}
+
+static bool ShowingCountdown(const App *app)
+{
+    return app->screen == READY || (app->screen == PAUSED && app->before_pause == READY);
 }
 
 static void DrawBoard(const App *app)
@@ -408,12 +418,19 @@ static void DrawBoard(const App *app)
         for (int x = 0; x < game->width; ++x) DrawTile(app, board, x, y, game->map[y][x]);
     }
     if (game->stage == CAMPAIGN_STAGES) {
-        if (!game->ended && game->boss.next.x >= 0) {
-            ArtBossWarning(CenterCell(board, game->boss.next), board.cell, app->clock);
+        for (int i = 0; i < BOSS_COUNT; ++i) {
+            Cell next = game->bosses[i].next;
+            if (!game->ended && next.x >= 0) {
+                ArtBossWarning(CenterCell(board, next), board.cell, app->clock, BossAccent(i));
+            }
         }
-        DrawBoss(app, board);
+        for (int i = 0; i < BOSS_COUNT; ++i) DrawBoss(app, board, i);
     }
     DrawSnake(app, board);
+    if (ShowingCountdown(app)) {
+        Direction heading = app->turn_count > 0 ? app->turns[0] : game->direction;
+        ArtGateArrow(CenterCell(board, GameSegment(game, 0)), board.cell, heading, false);
+    }
     for (int i = 0; i < PARTICLE_COUNT; ++i) {
         const Particle *particle = &app->particles[i];
         if (particle->remaining <= 0) continue;
@@ -434,16 +451,6 @@ static void DrawBoard(const App *app)
                             FlashColor(app->flash), app->flash_left / 0.42f);
     ArtBoundary(board.rect, frame);
     EndScissorMode();
-    if (app->screen == READY || (app->screen == PAUSED && app->before_pause == READY)) {
-        Box((Rectangle){256, 329, 308, 124}, 0.18f, Fade(DEEP, 0.97f), EDGE);
-        const char *intro = game->stage == CAMPAIGN_STAGES ? Local(app, "BOSS CHASE", "魔王追擊") :
-                            TextFormat(Local(app, "STAGE %d STARTING", "第 %d 關即將開始"), game->stage);
-        Mono(app, app->recovery ? Local(app, "SHIELD USED", "已消耗護盾") : intro,
-             281, 352, 17, StageColor(game->stage));
-        Text(app, app->recovery ? Local(app, "Back in position", "回到起始位置") :
-             game->stage == CAMPAIGN_STAGES ? Local(app, "Reach the exit", "逃往終點") : StageName(app), 281, 380, 29, INK);
-        Mono(app, TextFormat("%d", (int)ceilf(app->ready_time)), 494, 355, 47, MINT);
-    }
 }
 
 static void DrawMeter(float x, float y, float width, float fill, Color color)
@@ -455,11 +462,18 @@ static void DrawMeter(float x, float y, float width, float fill, Color color)
 static void DrawBossSidebar(const App *app)
 {
     const Game *game = &app->game;
-    ArtBossHead(WEST, (Vector2){932, 301}, 53);
-    const char *status = game->boss.next.x < 0 ? Local(app, "HOLDING", "暫停追擊") :
-                         game->boss.intercepting ? Local(app, "CUTTING AHEAD", "提前攔截") :
-                         Local(app, "PURSUING", "追蹤中");
-    Mono(app, status, 813, 382, 17, game->boss.next.x < 0 ? ICE : CORAL);
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        const Boss *boss = &game->bosses[i];
+        float y = 275 + i * 85;
+        Color accent = BossAccent(i);
+        ArtBossHead(WEST, (Vector2){858, y + 9}, 32, accent);
+        Text(app, i == 0 ? Local(app, "Iron Viper", "鐵牙蝰蛇") : Local(app, "Frost Viper", "霜牙蝰蛇"),
+             912, y - 14, 22, INK);
+        const char *status = boss->next.x < 0 ? Local(app, "HOLDING", "暫停追擊") :
+                             boss->intercepting ? Local(app, "CUTTING AHEAD", "提前攔截") :
+                             Local(app, "PURSUING", "追蹤中");
+        Mono(app, status, 912, y + 16, 15, boss->next.x < 0 ? MUTED : accent);
+    }
     Line(813, 415, 1053, 415, 1, EDGE);
     Mono(app, TextFormat(Local(app, "SHIELDS %02d", "護盾 %02d"), game->lives), 813, 442, 16, MINT);
     Mono(app, TextFormat(Local(app, "BRAKE %d", "煞車 %d"), game->pulse_charges), 955, 442, 16, ICE);
@@ -468,8 +482,8 @@ static void DrawBossSidebar(const App *app)
     Box((Rectangle){810, 493, 246, 142}, 0.15f, DEEP, EDGE);
     ArtExitDoor((Vector2){835, 524}, 27, app->clock);
     Text(app, Local(app, "Reach the gold door", "穿過金色終點門"), 855, 510, 21, AMBER);
-    Text(app, Local(app, "Red marks its next move.", "紅格標示魔王下一步。"), 823, 551, 18, INK);
-    Text(app, Local(app, "Space delays its pursuit.", "空白鍵可拖慢追擊。"), 823, 578, 18, INK);
+    Text(app, Local(app, "Marks show their next moves.", "驚嘆號標示雙蛇下一步。"), 823, 551, 17, INK);
+    Text(app, Local(app, "Space delays both snakes.", "空白鍵可拖慢雙蛇。"), 823, 578, 18, INK);
     Text(app, Local(app, "Use pink strips to pull away.", "利用粉紅加速區拉開距離。"), 823, 603, 17, MUTED);
 }
 
@@ -547,9 +561,16 @@ static void DrawSidebar(const App *app)
     }
 }
 
-static void DrawRun(const App *app)
+static void DrawRunBanner(const App *app)
 {
     const Game *game = &app->game;
+    if (ShowingCountdown(app)) {
+        const char *title = app->recovery ? Local(app, "Shield used", "已消耗護盾") : StageName(app);
+        int seconds = (int)ceilf(app->ready_time);
+        Mono(app, TextFormat(Local(app, "%s / Starts in %d", "%s / %d 秒後開始"), title, seconds),
+             49, 98, 16, StageColor(game->stage));
+        return;
+    }
     if (game->stage >= 2) {
         DrawCircle(58, 106, 4, ArtZoneColor(SLOW_ZONE));
         Text(app, Local(app, "Slow zone", "緩速區"), 70, 97, 16, ArtZoneColor(SLOW_ZONE));
@@ -562,6 +583,12 @@ static void DrawRun(const App *app)
         Text(app, Local(app, "Gate arrow shows the exit heading.", "箭頭顯示傳送出口方向。"),
              333, 97, 16, LILAC);
     }
+}
+
+static void DrawRun(const App *app)
+{
+    const Game *game = &app->game;
+    DrawRunBanner(app);
     DrawBoard(app);
     DrawSidebar(app);
     if (app->screen == PAUSED) {
@@ -576,7 +603,7 @@ static void DrawRun(const App *app)
     Mono(app, Local(app, "WASD / ARROWS  STEER", "WASD / 方向鍵移動"), 222, 686, 16, MUTED);
     Mono(app, Local(app, "P  PAUSE", "P 暫停"), 486, 686, 16, MUTED);
     if (game->stage == CAMPAIGN_STAGES) {
-        Mono(app, Local(app, "SPACE  DELAY VIPER", "空白鍵 拖慢魔王"), 650, 686, 16, ICE);
+        Mono(app, Local(app, "SPACE  DELAY VIPERS", "空白鍵 拖慢雙蛇"), 650, 686, 16, ICE);
     } else if (game->exit.x >= 0) {
         Mono(app, Local(app, "EXIT OPEN", "出口已開啟"), 650, 686, 16, AMBER);
     }
@@ -588,7 +615,7 @@ static void DrawResult(const App *app)
 {
     DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(NIGHT, 0.82f));
     Box((Rectangle){312, 205, 496, 329}, 0.11f, PANEL, EDGE);
-    Center(app, app->won ? Local(app, "Outran Iron Viper", "成功甩開鐵牙蝰蛇") :
+    Center(app, app->won ? Local(app, "Outran both Vipers", "成功甩開雙蛇") :
            Local(app, "Signal lost", "訊號中斷"), 244, 49, app->won ? MINT : CORAL);
     Center(app, app->won ? Local(app, "All five stages cleared", "五關全數通過") :
            TextFormat(Local(app, "Stage %d / %d", "第 %d / %d 關"), app->game.stage, CAMPAIGN_STAGES), 318, 23, INK);

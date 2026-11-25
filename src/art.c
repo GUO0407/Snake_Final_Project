@@ -103,12 +103,11 @@ static Vector2 BossPoint(Vector2 center, Vector2 forward, float radius, float x,
     return FacePoint(center, forward, radius * x, radius * y);
 }
 
-void ArtBossHead(Direction direction, Vector2 center, float radius)
+void ArtBossHead(Direction direction, Vector2 center, float radius, Color edge)
 {
     const Vector2 forward = Forward(direction);
     const Color shadow = {27, 14, 26, 255};
-    const Color steel = {83, 40, 59, 255};
-    const Color edge = {231, 98, 109, 255};
+    const Color steel = ColorLerp(shadow, edge, 0.30f);
     const Color ember = {255, 176, 83, 255};
     float stroke = fmaxf(1, radius * 0.10f);
     float angle = (float)direction * 90 - 90;
@@ -136,16 +135,15 @@ void ArtBossHead(Direction direction, Vector2 center, float radius)
     DrawPoly(BossPoint(center, forward, radius, -0.42f, 0), 4, radius * 0.14f, angle, ember);
 }
 
-void ArtBossWarning(Vector2 center, float size, float clock)
+void ArtBossWarning(Vector2 center, float size, float clock, Color accent)
 {
-    const Color red = {255, 83, 100, 255};
     float pulse = 0.76f + 0.20f * sinf(clock * 9);
     Rectangle tile = {center.x - size * 0.43f, center.y - size * 0.43f, size * 0.86f, size * 0.86f};
-    DrawRectangleRounded(tile, 0.22f, 4, Fade(red, 0.25f));
-    DrawRectangleRoundedLinesEx(tile, 0.22f, 4, fmaxf(1, size * 0.055f), Fade(red, pulse));
+    DrawRectangleRounded(tile, 0.22f, 4, Fade(accent, 0.25f));
+    DrawRectangleRoundedLinesEx(tile, 0.22f, 4, fmaxf(1, size * 0.055f), Fade(accent, pulse));
     DrawLineEx(Offset(center, 0, -size * 0.20f), Offset(center, 0, size * 0.04f),
-               fmaxf(1, size * 0.09f), red);
-    DrawCircleV(Offset(center, 0, size * 0.17f), fmaxf(1, size * 0.05f), red);
+               fmaxf(1, size * 0.09f), accent);
+    DrawCircleV(Offset(center, 0, size * 0.17f), fmaxf(1, size * 0.05f), accent);
 }
 
 void ArtRock(Vector2 center, float size, float clock)
