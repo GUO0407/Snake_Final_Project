@@ -16,7 +16,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 0:00–0:40 · What the player does
 
-“This is Wiggle Express. I collect cargo and drive through the gold exit in each of the first four stages. To win the final stage, I have to reach the gold door while Iron Viper is chasing me. Coil can recharge by warping, Kite keeps cargo chains alive for longer, and Shell rebuilds shields from deliveries. I will choose Coil and Classic on an eleven by seven field. WASD steers, amber cargo awards a random booster, and Space activates a brake pulse.”
+“This is Wiggle Express. I collect cargo and drive through the gold exit in each of the first four stages. In the final stage, I have to reach the gold door while two Vipers chase me. Coil can recharge by warping, Kite keeps cargo chains alive for longer, and Shell rebuilds shields from deliveries. I will choose Coil and Classic on an eleven by seven field. WASD steers, amber cargo awards a random booster, and Space activates a brake pulse.”
 
 ## 0:40–1:35 · Entry point and structure
 
@@ -28,7 +28,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 “The setup reads two separate numbers. Each must be at least five and the maximum is thirty-six. The game repeats the validation before allocating. The `map` member is a pointer to an array of row pointers. `tiles` points to a single allocation holding all cells. Row zero points to the start, row one points one width later, and so on. That gives me `map[y][x]` while keeping the cell data contiguous. For eleven by seven, there are seven row pointers and seventy-seven tiles.
 
-“The snake body and both search buffers also use `malloc`. The `Game` struct owns the five allocations. `StartGame` reserves enough rows and cells for both the chosen cargo board and the sixteen-by-eleven chase board. It builds a temporary state and destroys that partial state on failure. On success it frees the previous state and takes ownership of the new one.
+“The snake body and both search buffers also use `malloc`. The `Game` struct owns the five allocations. `StartGame` reserves enough rows and cells for both the chosen cargo board and the twenty-four-by-sixteen chase board. It builds a temporary state and destroys that partial state on failure. On success it frees the previous state and takes ownership of the new one.
 
 “Food sits on one free tile. I mark occupied cells, scan the grid, and when I find the nth eligible tile, I select it with probability one in n. This produces one random eligible tile without saving a second list or repeatedly guessing random positions. `RandomBelow` uses the C library's `rand()` and rejects the uneven tail of its range. The obstacle generator also uses it to sample x and y. It protects the launch bay, avoids the snake and cargo, and applies an extra reachability check.”
 
@@ -46,11 +46,11 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 5:55–7:15 · Advanced play and feedback
 
-“The first stage has a clear map. Later stages shorten the step interval and add debris. For each candidate, I temporarily mark the cell as rock and flood-fill from the launch bay. I undo a rock if it disconnects the board or leaves a floor tile with fewer than two exits. After the last pickup, `OpenStageExit` searches from the head and picks a nearby cell. Stepping on it calls `EnterStage`, which reuses the five buffers. The chase rebuilds the row pointers for the fixed arena.
+“Every stage samples a starting position and heading with two free tiles ahead. The first stage has a clear map, and later stages shorten the step interval and add debris. I undo a rock if it disconnects the board or leaves a floor tile with fewer than two exits. After the last pickup, `OpenStageExit` finds a nearby exit. Entering it reuses the five buffers. The chase rebuilds the row pointers for the larger arena and places its finish across from the launch side.
 
 “The violet gates in Stages 3 and 4 are paired shortcuts. `GameGateAhead` uses the next queued turn to preview the paired exit and heading. Coil can gain one brake charge from a warp each stage. Kite extends the chain window from twelve moves to sixteen, and Shell can restore an empty shield on every fifth delivery.
 
-“In Stage 5, `PlanChaseMove` picks the player’s current cell or projects ahead using their heading. It scores legal turns by distance and space to turn, samples among close scores, and stores the choice for the next tick. The red tile renders that choice before it runs. Pink strips and a brake delay the Viper, and the player can take the violet gate shortcut. Stepping into the open gold door wins.”
+“In Stage 5, both pursuers score turns by distance and space to turn. Frost Viper is more likely to project ahead of the player. Each stores its choice for the next tick and avoids the other’s occupied and reserved cells. The red and blue tiles show those choices. Pink strips and a brake delay both snakes. The violet pair offers a shortcut, and stepping into the open gold door wins.”
 
 ## 7:15–7:50 · Tests and packaging
 

@@ -18,6 +18,7 @@ I designed and wrote the initial C11 scaffold and completed the development work
 | Input method compatibility | Kept Windows text composition out of the game window and passed browser physical key codes to the existing game controls. | `src/desktop_input.c`, `web/shell.html`, `src/app.c`, and the keyboard checks. |
 | Five-stage campaign | Added progressive cargo stages, walk-in exits, stage retry, and an original boss duel with armor, pursuit, and a tail weak point. Updated the English and Traditional Chinese interface, audio, font subset, and recording scripts. | `src/game.c`, `src/view.c`, `src/art.c`, `src/audio.c`, and the campaign and duel checks. |
 | Iron Viper chase | Changed the finale to an escape through a gold door. Added a fixed 16 × 11 arena with barriers, speed strips, and a warp shortcut. Updated the pursuer to vary between following and interception, show its next tile, and respond to braking. | `src/game.c`, `src/art.c`, `src/view.c`, and the campaign and chase checks. |
+| Twin Vipers and randomized starts | Expanded the arena to 24 × 16, added Frost Viper and two-color movement cues, and randomized player starts and terrain while reserving launch lanes. Updated the exit and gate placement to keep an ordinary walking route. | `src/game.c`, `src/view.c`, and the randomized campaign and twin-pursuer tests. |
 
 ## AI 使用 (Use of AI)
 
