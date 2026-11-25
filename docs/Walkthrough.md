@@ -9,14 +9,14 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 | 1:35–3:15 | `Game`, `StartGame`, `GameDestroy`, `AddRocks` and `PlaceFood` |
 | 3:15–4:35 | `GameSegment`, `GameStep`, turn input and collision checks |
 | 4:35–5:55 | `ApplyBooster`, `GameInterval`, `Crash` and triggered feedback |
-| 5:55–7:15 | Exit placement, `EnterStage`, `DuelStep` and the boss HUD |
+| 5:55–7:15 | Exit placement, `EnterStage`, `PlanChaseMove` and the boss HUD |
 | 7:15–7:50 | Core test output, repository commit history and Web build |
 | 7:50–9:35 | Live edit, recompile, run and show the timing difference |
 | 9:35–10:00 | State the win condition and show the submission links |
 
 ## 0:00–0:40 · What the player does
 
-“This is Wiggle Express. I collect cargo and drive through the gold exit in each of the first four stages. The final stage is a duel with Iron Viper. Coil can recharge by warping, Kite keeps cargo chains alive for longer, and Shell rebuilds shields from deliveries. I will choose Coil and Classic on an eleven by seven field. WASD steers, amber cargo awards a random booster, and Space activates a brake pulse.”
+“This is Wiggle Express. I collect cargo and drive through the gold exit in each of the first four stages. To win the final stage, I have to reach the gold door while Iron Viper is chasing me. Coil can recharge by warping, Kite keeps cargo chains alive for longer, and Shell rebuilds shields from deliveries. I will choose Coil and Classic on an eleven by seven field. WASD steers, amber cargo awards a random booster, and Space activates a brake pulse.”
 
 ## 0:40–1:35 · Entry point and structure
 
@@ -28,7 +28,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 “The setup reads two separate numbers. Each must be at least five and the maximum is thirty-six. The game repeats the validation before allocating. The `map` member is a pointer to an array of row pointers. `tiles` points to a single allocation holding all cells. Row zero points to the start, row one points one width later, and so on. That gives me `map[y][x]` while keeping the cell data contiguous. For eleven by seven, there are seven row pointers and seventy-seven tiles.
 
-“The snake body and both search buffers also use `malloc`. The `Game` struct owns the five allocations. Start builds a temporary, independent state. On failure the partially built state is destroyed, so an existing run stays valid. On success, it frees the old state and takes ownership of the new state.
+“The snake body and both search buffers also use `malloc`. The `Game` struct owns the five allocations. `StartGame` reserves enough rows and cells for both the chosen cargo board and the sixteen-by-eleven chase board. It builds a temporary state and destroys that partial state on failure. On success it frees the previous state and takes ownership of the new one.
 
 “Food sits on one free tile. I mark occupied cells, scan the grid, and when I find the nth eligible tile, I select it with probability one in n. This produces one random eligible tile without saving a second list or repeatedly guessing random positions. `RandomBelow` uses the C library's `rand()` and rejects the uneven tail of its range. The obstacle generator also uses it to sample x and y. It protects the launch bay, avoids the snake and cargo, and applies an extra reachability check.”
 
@@ -46,15 +46,15 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 5:55–7:15 · Advanced play and feedback
 
-“The first stage has a clear map. Later stages shorten the step interval and add debris. For each candidate, I temporarily mark the cell as rock and flood-fill from the launch bay. I undo a rock if it disconnects the board or leaves a floor tile with fewer than two exits. After the last pickup, `OpenStageExit` searches from the head and picks a nearby cell. Stepping on the gold exit calls `EnterStage`, which reuses the five buffers and builds the next map with the same dimensions.
+“The first stage has a clear map. Later stages shorten the step interval and add debris. For each candidate, I temporarily mark the cell as rock and flood-fill from the launch bay. I undo a rock if it disconnects the board or leaves a floor tile with fewer than two exits. After the last pickup, `OpenStageExit` searches from the head and picks a nearby cell. Stepping on it calls `EnterStage`, which reuses the five buffers. The chase rebuilds the row pointers for the fixed arena.
 
 “The violet gates in Stages 3 and 4 are paired shortcuts. `GameGateAhead` uses the next queued turn to preview the paired exit and heading. Coil can gain one brake charge from a warp each stage. Kite extends the chain window from twelve moves to sixteen, and Shell can restore an empty shield on every fifth delivery.
 
-“In Stage 5, `DuelStep` scores the rival’s legal turns by distance to the player and room to escape. It chooses before the player move is applied. Both snakes share the same movement tick. The head and plated body are dangerous, and hitting the glowing tail or trapping the rival removes one armor plate. A short reset follows each hit until the last plate breaks. The renderer marks the weak cell on the grid and shows the remaining plates in the HUD.”
+“In Stage 5, `PlanChaseMove` picks the player’s current cell or projects ahead using their heading. It scores legal turns by distance and space to turn, samples among close scores, and stores the choice for the next tick. The red tile renders that choice before it runs. Pink strips and a brake delay the Viper, and the player can take the violet gate shortcut. Stepping into the open gold door wins.”
 
 ## 7:15–7:50 · Tests and packaging
 
-“The tests compile the model alone. They try 320 seeded layouts, exercise all three boosters, and cover gate travel, eighty campaign layouts, boss damage and stage retry. The repository history separates the rules, interface and documentation. The Web target uses Emscripten to package the same sources with an `index.html` entry point for itch.io.”
+“The tests compile the model alone. They try 320 seeded layouts, exercise all three boosters, and cover gate travel, eighty campaign layouts, pursuit variation and chase retry. The repository history separates the rules, interface and documentation. The Web target uses Emscripten to package the same sources with an `index.html` entry point for itch.io.”
 
 ## 7:50–9:35 · Live edit, rebuild and confirm
 
@@ -65,7 +65,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
    const float starting_interval = game->stage > 0 ? 0.48f : 0.30f;
    ```
 
-   Say, “I am increasing the time between grid steps in the cargo stages. The stage offsets and booster multipliers still apply. The boss duel sets its own base interval.”
+   Say, “I am increasing the time between grid steps in the cargo stages. The stage offsets and booster multipliers still apply. The chase sets its own base interval.”
 3. In a PowerShell window at the repository root, run these commands on camera:
 
    ```powershell
@@ -78,4 +78,4 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 9:35–10:00 · Close
 
-“On the result screen, I can pick a new size, retry the current stage after a loss, or end the session. Clearing the four cargo stages leads to the duel, and breaking Iron Viper’s last armor plate wins. The repository README has the build commands, controls, playable game and showcase link.”
+“On the result screen, I can pick a new size, retry the current stage after a loss, or end the session. Clearing the four cargo stages leads to the chase. I win by steering through the gold door. The repository README has the build commands, controls, playable game and showcase link.”

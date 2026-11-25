@@ -16,7 +16,7 @@ Weave a cargo snake through speed zones, take a warp shortcut, and deliver the f
 
 ## About the Game
 
-Wiggle Express is a five-stage Snake campaign. Pick a pilot and collect 2, 3, 4, and 5 cargo in the first four stages. Each target lights up a gold exit door. Steer through it to advance. Debris, speed strips, and violet warp gates appear as the difficulty rises. The final stage pits you against Iron Viper. Strike its glowing tail or cut off its route to remove three armor plates and win.
+Wiggle Express is a five-stage Snake campaign. Pick a pilot and collect 2, 3, 4, and 5 cargo in the first four stages. Each target lights up a gold exit door. Steer through it to advance. The fifth stage is a chase on a fixed 16 × 11 arena. Escape Iron Viper by reaching the gold door at the upper right.
 
 ## How to Build and Run
 
@@ -59,7 +59,7 @@ The build also discovers an activated SDK in `.tools/emsdk`. Open `http://127.0.
 
 | Action | Input |
 | --- | --- |
-| Change grid width and length | Type digits, use Backspace or Delete, and switch fields with Tab or a click |
+| Change Stage 1–4 grid dimensions | Type digits, use Backspace or Delete, and switch fields with Tab or a click |
 | Choose a pilot | Click a character card or press Left / Right on the setup screen |
 | Choose the body rule | Click **Body overlap** or **Classic**, or press B on the setup screen |
 | Launch | Enter or **Launch run** |
@@ -89,14 +89,14 @@ English is the first-launch default. Choose Traditional Chinese in the header to
 
 ### Extra Part
 
-- **Four cargo stages and a final duel.** The board starts clear. Later cargo stages add debris and shorten the movement interval. A breadth-first search verifies that each debris placement preserves floor connectivity and two exits per floor tile. A second search places the gold exit after the last pickup. The game rebuilds the map in the same allocation on entry. An unshielded loss allows a retry from the current stage.
-- **Iron Viper.** Both snakes move on the same tick. The rival weighs legal moves by distance to the player and room to turn. Its armored head and body cost a shield, and its glowing tail is vulnerable. Removing an armor plate resets both positions. The boss starts chasing more aggressively on its last plate. A player collision spends a shield and resets both positions while preserving damage dealt.
-- **Speed zones.** Blue floor strips lengthen the step interval by 32%. Pink strips shorten it by 24%. The effect applies while the head is on a strip and composes with brake pulses and speed boosters. Each strip has an entry cue and a shorter cue on every following step within the strip.
+- **Four cargo stages and a final chase.** The board starts clear. Later cargo stages add debris and shorten the movement interval. A breadth-first search verifies that each debris placement preserves floor connectivity and two exits per floor tile. A second search places the gold exit after the last pickup. The map buffers reserve space for both the chosen cargo dimensions and the fixed chase. An unshielded loss allows a retry from the current stage.
+- **Iron Viper.** The pursuer may follow your current position or aim ahead along your heading. It scores legal turns by distance and room to turn, then samples among similar scores. A red tile marks the move it has committed to. Colliding with any part of the Viper or with its next cell costs a shield. The bottom and right edges offer a longer route around the six barriers, while the paired violet gates give the player a shortcut. The finish door is open from the start.
+- **Speed zones.** Blue floor strips lengthen the step interval by 32%. Pink strips shorten it by 24% and make the Viper hold while the player's head is on pink. The pace effects compose with brake pulses and speed boosters. Each strip has an entry cue and a shorter cue on every following step within the strip.
 - **Body overlap.** The default rule lets the head cross its own body, including at a gate exit. Walls and debris count as collisions in both modes. Choose Classic to play with the assignment's self-collision rule.
 - **Brake pulse.** Slow movement for 2.5 active seconds. Begin with one charge and restore one every four deliveries, up to three. Brake and speed modifiers can overlap and pause together.
 - **Cargo chains.** Collect three cargo with at most 12 moves between consecutive pickups to earn an additional brake charge. The HUD counts down the moves until the chain expires. A shield rescue resets the chain.
-- **Relay gates.** Stages 3 and 4 can place two linked violet gates. Before entry, a gold arrow on the paired gate shows the projected exit heading. The arrow stays briefly after the snake emerges. In Classic, a red cross marks a body-blocked path. Gates are placed away from the launch bay, snake, and cargo.
-- **Three pilot passives.** Coil can recover one brake charge from a successful warp per stage. Kite starts faster with two brakes and has 16 moves between pickups to preserve a chain. Shell starts with an extra shield and can restore one on every fifth delivery when its shield count is empty. The duel starts with at least two shields, and Space slows both snakes.
+- **Relay gates.** Stages 3 and 4 can place two linked violet gates. The chase has a fixed pair that the player can use while the Viper has to go around. Before entry, a gold arrow on the paired gate shows the projected exit heading. The arrow stays briefly after the snake emerges. In Classic, a red cross marks a body-blocked path.
+- **Three pilot passives.** Coil can recover one brake charge from a successful warp per stage. Kite starts faster with two brakes and has 16 moves between pickups to preserve a chain. Shell starts with an extra shield and can restore one on every fifth delivery when its shield count is empty. Every pilot begins the chase with at least two shields and one brake. Space delays the Viper for two steps.
 - **Animated board art.** Procedurally drawn barricades have alternating warning stripes and blinking lights. Stripes along the rim mark the boundary, and the relay gates animate as rotating vortices.
 - **Scalable display.** Windows supports resizable and borderless full-screen play. The Web player supports full screen and increases its drawing resolution on larger and high-DPI displays. The layout keeps the board and larger HUD text in proportion.
 - **Continuous movement and audio.** The snake moves throughout each grid interval, with timing accounting for changes in terrain and timed effects. Digits, accepted turns, selection, editing, pause, and resume have distinct synthesized cues. Collisions, gates, zones, and deliveries have their own event sounds.
