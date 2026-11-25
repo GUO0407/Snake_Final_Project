@@ -8,7 +8,7 @@ enum {
     MAX_CHARGES = 3, CHAIN_TARGET = 3, CHAIN_WINDOW = 12,
     KITE_CHAIN_WINDOW = 16, SHELL_ARMOR_CARGO = 5,
     CAMPAIGN_STAGES = 5, CAMPAIGN_CARGO = (CAMPAIGN_STAGES - 1) * (CAMPAIGN_STAGES + 2) / 2,
-    BOSS_LENGTH = 3, BOSS_HEALTH = 3
+    BOSS_LENGTH = 3, CHASE_WIDTH = 16, CHASE_HEIGHT = 11
 };
 
 typedef struct { int x, y; } Cell;
@@ -20,14 +20,15 @@ typedef enum { BOOST_NONE, BOOST_SPEED, BOOST_SHRINK, BOOST_LIFE } Booster;
 typedef enum { IMPACT_NONE, IMPACT_WALL, IMPACT_ROCK, IMPACT_BODY, IMPACT_BOSS } Impact;
 typedef enum {
     STEP_MOVED, STEP_ATE, STEP_WARPED, STEP_GATE_BLOCKED, STEP_RESCUED, STEP_LOST, STEP_WON,
-    STEP_EXIT_OPEN, STEP_STAGE, STEP_BOSS_HIT
+    STEP_EXIT_OPEN, STEP_STAGE
 } Step;
 
 typedef struct { Cell exit; Direction direction; bool blocked; } GateArrow;
 typedef struct {
-    Cell body[BOSS_LENGTH], old_tail, impact;
-    Direction direction;
-    int health;
+    Cell body[BOSS_LENGTH], old_tail, next;
+    Direction direction, next_direction;
+    int cadence, delay;
+    bool moved, intercepting;
 } Boss;
 
 /* A Game owns its five allocations and must start zero-initialized. */

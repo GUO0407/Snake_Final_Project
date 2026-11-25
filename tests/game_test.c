@@ -470,14 +470,16 @@ static void CrossExit(Game *game)
     assert(GameStep(game, route[0]) == STEP_STAGE);
 }
 
-static void PlayToDuel(Game *game)
+static void PlayToChase(Game *game)
 {
     Tile **map = game->map;
+    int width = game->width, height = game->height;
     int cargo = 0;
     float pace = 1.0f;
     for (int stage = 1; stage < CAMPAIGN_STAGES; ++stage) {
         assert(game->stage == stage && game->cleared_cargo == cargo);
-        assert(game->exit.x == -1 && game->goal == stage + 1 && game->boss.health == 0);
+        assert(game->width == width && game->height == height);
+        assert(game->exit.x == -1 && game->goal == stage + 1);
         assert(GameInterval(game) < pace);
         pace = GameInterval(game);
         if (stage == 1) assert(game->rocks == 0 && !game->gates_open);
@@ -494,8 +496,21 @@ static void PlayToDuel(Game *game)
         CrossExit(game);
         assert(game->map == map && game->stage == stage + 1 && game->lives > 0);
     }
-    assert(game->stage == CAMPAIGN_STAGES && game->cleared_cargo == 14);
-    assert(game->boss.health == BOSS_HEALTH && game->food.x == -1 && game->exit.x == -1);
+    assert(game->stage == CAMPAIGN_STAGES && game->cleared_cargo == CAMPAIGN_CARGO);
+    assert(game->width == CHASE_WIDTH && game->height == CHASE_HEIGHT);
+    assert(game->food.x == -1 && GameSameCell(game->exit, (Cell){CHASE_WIDTH - 1, 0}));
+    assert(game->map[0][CHASE_WIDTH - 1] == EXIT_DOOR && game->gates_open);
+    int fast = 0, slow = 0;
+    for (int y = 0; y < CHASE_HEIGHT; ++y) {
+        assert(game->map[y] == game->tiles + y * CHASE_WIDTH);
+        for (int x = 0; x < CHASE_WIDTH; ++x) {
+            Tile tile = game->map[y][x];
+            if (x == CHASE_WIDTH - 1 || y == CHASE_HEIGHT - 1) assert(tile != ROCK && tile != GATE);
+            fast += tile == FAST_ZONE;
+            slow += tile == SLOW_ZONE;
+        }
+    }
+    assert(game->rocks == 6 && fast == 3 && slow == 3 && game->pulse_charges > 0);
 }
 
 static void TestCampaign(void)
@@ -507,8 +522,7 @@ static void TestCampaign(void)
         for (size_t i = 0; i < sizeof shapes / sizeof shapes[0]; ++i) {
             BodyRule rule = seed % 2 == 0 ? RULE_CLASSIC : RULE_OVERLAP;
             assert(GameStartCampaign(&game, shapes[i][0], shapes[i][1], PILOT_COIL, rule));
-            PlayToDuel(&game);
-            assert(game.width == shapes[i][0] && game.height == shapes[i][1]);
+            PlayToChase(&game);
         }
     }
     assert(GameStartCampaign(&game, 5, 5, PILOT_COIL, RULE_CLASSIC));
@@ -528,62 +542,80 @@ static void TestCampaign(void)
     puts("PASS: 80 five-stage campaigns, safe exit walking, map reuse and progressive pace");
 }
 
-static void TestDuel(void)
+static void PutChasePlayer(Game *game, int x, int y, Direction direction)
+{
+    game->first = 0;
+    game->direction = direction;
+    for (int i = 0; i < START_LENGTH; ++i) game->body[i] = (Cell){x - i, y};
+}
+
+static void TestChase(void)
 {
     Game game = {0};
-    assert(GameStartCampaign(&game, 12, 10, PILOT_KITE, RULE_CLASSIC));
-    PlayToDuel(&game);
+    assert(GameStartCampaign(&game, 5, 5, PILOT_SHELL, RULE_CLASSIC));
+    PlayToChase(&game);
     Cell original = game.boss.body[0];
     assert(GameStep(&game, EAST) == STEP_MOVED);
-    assert(GameDistance(original, game.boss.body[0]) == 1);
+    assert(GameSameCell(game.boss.body[0], original));
+    Cell warning = game.boss.next;
+    assert(GameDistance(original, warning) == 1);
+    assert(GameStep(&game, EAST) == STEP_MOVED && GameSameCell(game.boss.body[0], warning));
+    assert(GamePulse(&game) && game.boss.delay == 2 && game.boss.next.x < 0);
+    assert(GameStep(&game, SOUTH) == STEP_MOVED && game.boss.delay == 1);
+    assert(GameStep(&game, EAST) == STEP_MOVED && game.boss.delay == 0);
+    assert(GameSameCell(game.boss.body[0], warning));
 
-    game.boss.body[0] = (Cell){4, 3};
-    game.boss.body[1] = (Cell){5, 3};
-    game.boss.body[2] = (Cell){6, 3};
-    game.boss.direction = WEST;
-    game.body[game.first] = (Cell){3, 3};
+    PutChasePlayer(&game, 5, 7, EAST);
+    game.boss.next = (Cell){-1, -1};
+    assert(GameStep(&game, EAST) == STEP_WARPED);
+    assert(GameSameCell(GameSegment(&game, 0), game.gates[1]));
+    game.map[3][12] = FAST_ZONE;
+    game.map[3][13] = SLOW_ZONE;
+    game.pulse_left = 0;
+    game.boss.cadence = 0;
+    game.boss.next = (Cell){-1, -1};
+    assert(GameStep(&game, EAST) == STEP_MOVED && game.boss.next.x == -1);
+    assert(GamePaceTile(&game) == FAST_ZONE && GameInterval(&game) < 0.32f);
+    assert(GameStep(&game, EAST) == STEP_MOVED);
+    assert(GamePaceTile(&game) == SLOW_ZONE && GameInterval(&game) > 0.32f);
+
+    PutChasePlayer(&game, 2, CHASE_HEIGHT - 2, EAST);
+    game.boss.next = (Cell){3, CHASE_HEIGHT - 2};
     int shields = game.lives;
     assert(GameStep(&game, EAST) == STEP_RESCUED && game.last_impact == IMPACT_BOSS);
-    assert(game.lives == shields - 1 && game.boss.health == BOSS_HEALTH);
+    assert(game.lives == shields - 1 && game.boss.next.x < 0);
 
-    for (int hits = 1; hits <= BOSS_HEALTH; ++hits) {
-        game.boss.body[0] = (Cell){6, 3};
-        game.boss.body[1] = (Cell){6, 4};
-        game.boss.body[2] = (Cell){6, 5};
-        game.boss.direction = NORTH;
-        game.first = 0;
-        for (int i = 0; i < 3; ++i) game.body[i] = (Cell){5 - i, 5};
-        assert(GameStep(&game, EAST) == (hits == BOSS_HEALTH ? STEP_WON : STEP_BOSS_HIT));
-        assert(game.boss.health == BOSS_HEALTH - hits);
-        assert(game.ended == (hits == BOSS_HEALTH));
-    }
-    assert(GameStep(&game, EAST) == STEP_WON);
-    GameDestroy(&game);
-
-    assert(GameStartCampaign(&game, 5, 5, PILOT_COIL, RULE_OVERLAP));
-    PlayToDuel(&game);
-    game.boss.body[0] = (Cell){0, 0};
-    game.boss.body[1] = (Cell){0, 1};
-    game.boss.body[2] = (Cell){0, 2};
-    game.boss.direction = NORTH;
-    game.body[0] = (Cell){1, 0};
-    game.body[1] = (Cell){1, 1};
-    game.body[2] = (Cell){1, 2};
-    game.direction = NORTH;
-    assert(GameStep(&game, EAST) == STEP_BOSS_HIT);
-    assert(game.boss.health == BOSS_HEALTH - 1);
-
-    int lost = 0;
+    Step lost;
     do {
-        game.body[game.first] = (Cell){4, 3};
+        PutChasePlayer(&game, CHASE_WIDTH - 1, CHASE_HEIGHT - 2, EAST);
         lost = GameStep(&game, EAST);
     } while (lost == STEP_RESCUED);
     assert(lost == STEP_LOST && game.ended && GameStep(&game, EAST) == STEP_LOST);
     GameRetryStage(&game);
-    assert(!game.ended && game.stage == CAMPAIGN_STAGES && game.cleared_cargo == 14);
-    assert(game.lives == 2 && game.boss.health == BOSS_HEALTH);
+    assert(!game.ended && game.stage == CAMPAIGN_STAGES && game.cleared_cargo == CAMPAIGN_CARGO);
+    assert(game.lives == 3 && game.pulse_charges == 1);
+
+    unsigned turns = 0;
+    bool direct = false, intercept = false;
+    for (int i = 0; i < CHASE_WIDTH * CHASE_HEIGHT; ++i) game.tiles[i] = FLOOR;
+    for (unsigned seed = 0; seed < 48; ++seed) {
+        srand(seed);
+        PutChasePlayer(&game, 6, 6, EAST);
+        game.boss = (Boss){.body = {{4, 4}, {4, 3}, {4, 2}}, .direction = SOUTH, .next = {-1, -1}};
+        assert(GameStep(&game, EAST) == STEP_MOVED && game.boss.next.x >= 0);
+        turns |= 1u << game.boss.next_direction;
+        direct |= !game.boss.intercepting;
+        intercept |= game.boss.intercepting;
+    }
+    assert((turns & (turns - 1)) != 0 && direct && intercept);
+
+    PutChasePlayer(&game, CHASE_WIDTH - 2, 0, EAST);
+    game.boss.next = (Cell){-1, -1};
+    game.map[0][CHASE_WIDTH - 1] = EXIT_DOOR;
+    assert(GameStep(&game, EAST) == STEP_WON && game.ended);
+    assert(GameSameCell(GameSegment(&game, 0), game.exit) && GameStep(&game, EAST) == STEP_WON);
     GameDestroy(&game);
-    puts("PASS: boss pursuit, armored collision, cutoff, three tail hits, victory and checkpoint retry");
+    puts("PASS: varied pursuit, accurate warnings, brake, warp, speed zones, escape and chase retry");
 }
 
 int main(void)
@@ -600,6 +632,6 @@ int main(void)
     TestBodyOverlap();
     TestPilotPassives();
     TestCampaign();
-    TestDuel();
+    TestChase();
     return 0;
 }
