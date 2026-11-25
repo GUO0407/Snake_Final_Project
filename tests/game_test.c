@@ -227,6 +227,7 @@ static void TestGateTraversal(void)
     assert(!GameGateAhead(&game, NORTH, &arrow));
     assert(GameGateAhead(&game, EAST, &arrow));
     assert(!arrow.blocked && arrow.direction == EAST && GameSameCell(arrow.exit, game.gates[1]));
+    assert(GameSameCell(arrow.entry, game.gates[0]));
     assert(GameGateAhead(&game, WEST, &arrow) && arrow.direction == EAST);
     assert(GameStep(&game, EAST) == STEP_WARPED);
     assert(game.smooth_step);
@@ -236,6 +237,17 @@ static void TestGateTraversal(void)
     assert(game.direction == EAST && game.length == START_LENGTH && game.delivered == 0);
     assert(GameStep(&game, EAST) == STEP_MOVED);
     assert(GameSameCell(GameSegment(&game, 0), (Cell){7, 4}));
+
+    ArrangeGateStep(&game, RULE_CLASSIC);
+    game.map[4][3] = FLOOR;
+    game.gates[0] = (Cell){3, 3};
+    game.map[3][3] = GATE;
+    assert(!GameGateAhead(&game, EAST, &arrow));
+    assert(GameGatePreview(&game, EAST, NORTH, &arrow));
+    assert(GameSameCell(arrow.entry, game.gates[0]) && arrow.direction == NORTH && !arrow.blocked);
+    assert(!GameGatePreview(&game, EAST, EAST, &arrow));
+    assert(GameStep(&game, EAST) == STEP_MOVED && GameStep(&game, NORTH) == STEP_WARPED);
+    assert(game.direction == NORTH && GameSameCell(GameSegment(&game, 0), game.gates[1]));
 
     ArrangeGateStep(&game, RULE_CLASSIC);
     game.body[0] = (Cell){7, 4};
@@ -306,24 +318,26 @@ static void TestPilots(void)
     float normal_interval = GameInterval(&game);
     assert(game.pilot == PILOT_COIL && game.pulse_charges == 1 && game.lives == 0);
 
-    assert(GameStart(&game, 9, 8, PILOT_KITE, RULE_CLASSIC));
-    assert(game.pilot == PILOT_KITE && game.pulse_charges == 2 && game.lives == 0);
-    assert(GameInterval(&game) < normal_interval);
+    assert(GameStart(&game, 9, 8, PILOT_EMBER, RULE_CLASSIC));
+    assert(game.pilot == PILOT_EMBER && game.pulse_charges == 2 && game.lives == 0);
+    assert(GameInterval(&game) == normal_interval);
     assert(GamePulse(&game) && game.pulse_charges == 1);
+    assert(GameInterval(&game) < normal_interval && !GamePulse(&game));
 
-    assert(GameStart(&game, 9, 8, PILOT_SHELL, RULE_CLASSIC));
-    assert(game.pilot == PILOT_SHELL && game.pulse_charges == 0 && game.lives == 1);
-    assert(GameInterval(&game) == normal_interval && !GamePulse(&game));
+    assert(GameStart(&game, 9, 8, PILOT_AEGIS, RULE_CLASSIC));
+    assert(game.pilot == PILOT_AEGIS && game.pulse_charges == 1 && game.lives == 1);
+    assert(GamePulse(&game) && GameInterval(&game) == normal_interval);
     game.map[3][2] = ROCK;
+    assert(GameStep(&game, NORTH) == STEP_GUARDED && game.lives == 1 && game.pulse_left == 0);
     assert(GameStep(&game, NORTH) == STEP_RESCUED);
-    assert(game.pilot == PILOT_SHELL && game.lives == 0);
+    assert(game.pilot == PILOT_AEGIS && game.lives == 0 && game.pulse_charges == 1);
     assert(GameStep(&game, NORTH) == STEP_LOST);
-    assert(!GameStart(&game, 9, 8, PILOT_COUNT, RULE_CLASSIC) && game.pilot == PILOT_SHELL);
+    assert(!GameStart(&game, 9, 8, PILOT_COUNT, RULE_CLASSIC) && game.pilot == PILOT_AEGIS);
 
     assert(GameStart(&game, 9, 8, PILOT_COIL, RULE_CLASSIC));
     assert(!game.ended && game.pulse_charges == 1 && game.lives == 0);
     GameDestroy(&game);
-    puts("PASS: pilot loadouts, speed trade-off, shield use and clean restart");
+    puts("PASS: pilot loadouts, dash speed, temporary guard, ordinary shields and clean restart");
 }
 
 static void TestPaceZones(void)
@@ -396,7 +410,7 @@ static void TestPilotPassives(void)
     game.map[3][5] = FLOOR;
     game.map[4][5] = FLOOR;
     assert(GameStep(&game, EAST) == STEP_WARPED);
-    assert(game.passive_triggered && game.warp_charge_sector == 2 && game.pulse_charges == 2);
+    assert(game.passive_triggered && game.pilot_charge_sector == 2 && game.pulse_charges == 2);
     assert(GameStep(&game, NORTH) == STEP_MOVED);
     assert(GameStep(&game, WEST) == STEP_MOVED);
     assert(GameStep(&game, SOUTH) == STEP_MOVED);
@@ -410,25 +424,30 @@ static void TestPilotPassives(void)
     assert(GameStep(&game, NORTH) == STEP_MOVED);
     assert(GameStep(&game, WEST) == STEP_MOVED);
     assert(GameStep(&game, SOUTH) == STEP_WARPED);
-    assert(game.passive_triggered && game.warp_charge_sector == 3 && game.pulse_charges == MAX_CHARGES);
+    assert(game.passive_triggered && game.pilot_charge_sector == 3 && game.pulse_charges == MAX_CHARGES);
 
-    assert(GameStart(&game, 9, 8, PILOT_KITE, RULE_CLASSIC));
-    PutCargo(&game, 3, 4, CARGO);
-    assert(GameStep(&game, EAST) == STEP_ATE);
-    assert(GameChainWindow(&game) == KITE_CHAIN_WINDOW && game.chain_left == KITE_CHAIN_WINDOW);
-    assert(!game.passive_triggered);
+    assert(GameStart(&game, 9, 8, PILOT_EMBER, RULE_CLASSIC));
+    game.map[4][3] = ROCK;
+    game.map[4][4] = ROCK;
+    game.map[4][5] = ROCK;
+    assert(GamePulse(&game));
+    assert(GameStep(&game, EAST) == STEP_MOVED && game.passive_triggered && game.pulse_charges == 2);
+    assert(game.map[4][3] == ROCK);
+    assert(GameStep(&game, EAST) == STEP_MOVED && !game.passive_triggered && game.pulse_charges == 2);
+    GameAdvanceTimers(&game, GameAbilityDuration(PILOT_EMBER));
+    assert(GameStep(&game, EAST) == STEP_LOST && game.last_impact == IMPACT_ROCK);
 
-    assert(GameStart(&game, 9, 8, PILOT_SHELL, RULE_CLASSIC));
-    assert(GameChainWindow(&game) == CHAIN_WINDOW);
-    game.lives = 0;
-    game.delivered = SHELL_ARMOR_CARGO - 1;
-    PutCargo(&game, 3, 4, CARGO);
-    assert(GameStep(&game, EAST) == STEP_ATE && game.passive_triggered && game.lives == 1);
-    game.delivered = 2 * SHELL_ARMOR_CARGO - 1;
-    PutCargo(&game, 4, 4, CARGO);
-    assert(GameStep(&game, EAST) == STEP_ATE && !game.passive_triggered && game.lives == 1);
+    assert(GameStart(&game, 9, 8, PILOT_AEGIS, RULE_CLASSIC));
+    game.lives = 2;
+    game.pulse_charges = 0;
+    game.map[3][2] = ROCK;
+    assert(GameStep(&game, NORTH) == STEP_RESCUED && game.passive_triggered && game.pulse_charges == 1);
+    assert(GameStep(&game, NORTH) == STEP_RESCUED && !game.passive_triggered && game.pulse_charges == 1);
+    assert(GamePulse(&game));
+    GameAdvanceTimers(&game, GameAbilityDuration(PILOT_AEGIS));
+    assert(GameStep(&game, NORTH) == STEP_LOST && game.lives == 0);
     GameDestroy(&game);
-    puts("PASS: Coil recharges once per sector, Kite extends chains and Shell restores empty shields");
+    puts("PASS: pilot-specific recharge limits, debris phasing and ability expiration");
 }
 
 static void CrossExit(Game *game)
@@ -612,7 +631,7 @@ static Boss ChaseFixture(Spawn spawn)
 static void TestChase(void)
 {
     Game game = {0};
-    assert(GameStartCampaign(&game, 5, 5, PILOT_SHELL, RULE_CLASSIC));
+    assert(GameStartCampaign(&game, 5, 5, PILOT_COIL, RULE_CLASSIC));
     PlayToChase(&game, NULL);
     assert(GameStep(&game, game.spawn.direction) == STEP_MOVED);
     Cell warnings[BOSS_COUNT];
@@ -667,7 +686,7 @@ static void TestChase(void)
     assert(lost == STEP_LOST && game.ended && GameStep(&game, EAST) == STEP_LOST);
     GameRetryStage(&game);
     assert(!game.ended && game.stage == CAMPAIGN_STAGES && game.cleared_cargo == CAMPAIGN_CARGO);
-    assert(game.lives == 3 && game.pulse_charges == 1);
+    assert(game.lives == 2 && game.pulse_charges == 1);
 
     unsigned turns = 0;
     bool direct = false, intercept = false;

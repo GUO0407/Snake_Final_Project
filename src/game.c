@@ -69,15 +69,35 @@ static Cell PairedGate(const Game *game, Cell entry)
     return game->gates[GameSameCell(entry, game->gates[0]) ? 1 : 0];
 }
 
+static bool GateAt(const Game *game, Cell entry, Direction direction, int body_count, GateArrow *arrow)
+{
+    if (!InMap(game, entry) || game->map[entry.y][entry.x] != GATE) return false;
+    Cell exit = PairedGate(game, entry);
+    bool blocked = game->body_rule == RULE_CLASSIC &&
+                   (Covers(game, entry, body_count) || Covers(game, exit, body_count));
+    *arrow = (GateArrow){entry, exit, direction, blocked};
+    return true;
+}
+
 bool GameGateAhead(const Game *game, Direction direction, GateArrow *arrow)
 {
     if (!game->gates_open || game->ended) return false;
     if (!GameCanTurn(game->direction, direction)) direction = game->direction;
     Cell entry = NextCell(GameSegment(game, 0), direction);
-    if (!InMap(game, entry) || game->map[entry.y][entry.x] != GATE) return false;
-    Cell exit = PairedGate(game, entry);
-    *arrow = (GateArrow){exit, direction, HitsBody(game, entry, false) || HitsBody(game, exit, false)};
-    return true;
+    return GateAt(game, entry, direction, game->length - 1, arrow);
+}
+
+bool GameGatePreview(const Game *game, Direction first, Direction second, GateArrow *arrow)
+{
+    if (!game->gates_open || game->ended) return false;
+    if (GameGateAhead(game, first, arrow)) return true;
+    if (!GameCanTurn(game->direction, first)) first = game->direction;
+    Cell via = NextCell(GameSegment(game, 0), first);
+    if (!InMap(game, via) || HitsBody(game, via, false)) return false;
+    Tile tile = game->map[via.y][via.x];
+    if (tile != FLOOR && tile != SLOW_ZONE && tile != FAST_ZONE) return false;
+    if (!GameCanTurn(first, second)) second = first;
+    return GateAt(game, NextCell(via, second), second, game->length - 2, arrow);
 }
 
 static Cell SpawnCell(Spawn spawn, int offset)
@@ -411,12 +431,12 @@ static void SpawnMap(Game *game)
 static int StartingShields(const Game *game)
 {
     int minimum = game->stage == CAMPAIGN_STAGES ? 2 : game->stage > 0;
-    return minimum + (game->pilot == PILOT_SHELL);
+    return minimum + (game->pilot == PILOT_AEGIS);
 }
 
-static int StartingBrakes(Pilot pilot)
+static int StartingCharges(Pilot pilot)
 {
-    return pilot == PILOT_KITE ? 2 : pilot == PILOT_COIL ? 1 : 0;
+    return pilot == PILOT_EMBER ? 2 : 1;
 }
 
 static bool StartGame(Game *game, int width, int height, Pilot pilot, BodyRule body_rule, int stage)
@@ -428,7 +448,7 @@ static bool StartGame(Game *game, int width, int height, Pilot pilot, BodyRule b
     Game next = {
         .width = width, .height = height, .sector = 1, .pilot = pilot, .stage = stage,
         .body_rule = body_rule,
-        .pulse_charges = StartingBrakes(pilot)
+        .pulse_charges = StartingCharges(pilot)
     };
     size_t area = (size_t)Capacity(&next);
     size_t rows = (size_t)height;
@@ -473,7 +493,7 @@ static void EnterStage(Game *game, int stage, int cleared_cargo, bool keep_inven
         .search = game->search, .seen = game->seen,
         .pilot = game->pilot, .body_rule = game->body_rule,
         .stage = stage, .sector = stage, .cleared_cargo = cleared_cargo,
-        .pulse_charges = StartingBrakes(game->pilot)
+        .pulse_charges = StartingCharges(game->pilot)
     };
     next.lives = StartingShields(&next);
     if (keep_inventory) {
@@ -481,7 +501,6 @@ static void EnterStage(Game *game, int stage, int cleared_cargo, bool keep_inven
         if (carried > next.lives) next.lives = carried;
         if (game->pulse_charges > next.pulse_charges) next.pulse_charges = game->pulse_charges;
     }
-    if (stage == CAMPAIGN_STAGES && next.pulse_charges == 0) next.pulse_charges = 1;
     SpawnMap(&next);
     *game = next;
 }
@@ -514,16 +533,28 @@ static void ApplyBooster(Game *game)
     }
 }
 
+static void RechargePilot(Game *game)
+{
+    if (game->pilot_charge_sector == game->sector || game->pulse_charges >= MAX_CHARGES) return;
+    ++game->pulse_charges;
+    game->pilot_charge_sector = game->sector;
+    game->passive_triggered = true;
+}
+
 static Step Crash(Game *game, Cell attempted, Impact impact)
 {
     game->impact = attempted;
     game->last_impact = impact;
     game->smooth_step = false;
-    if (game->lives == 0) {
+    bool guarded = game->pilot == PILOT_AEGIS && game->pulse_left > 0;
+    if (!guarded && game->lives == 0) {
         game->ended = true;
         return STEP_LOST;
     }
-    --game->lives;
+    if (!guarded) {
+        --game->lives;
+        if (game->pilot == PILOT_AEGIS) RechargePilot(game);
+    }
     game->speed_left = 0;
     game->pulse_left = 0;
     game->chain_count = 0;
@@ -531,12 +562,7 @@ static Step Crash(Game *game, Cell attempted, Impact impact)
     /* The protected lane guarantees a playable restart on any map. */
     if (game->stage == CAMPAIGN_STAGES) ResetChase(game);
     else PlaceSnake(game);
-    return STEP_RESCUED;
-}
-
-int GameChainWindow(const Game *game)
-{
-    return game->pilot == PILOT_KITE ? KITE_CHAIN_WINDOW : CHAIN_WINDOW;
+    return guarded ? STEP_GUARDED : STEP_RESCUED;
 }
 
 static void RegisterDelivery(Game *game)
@@ -553,7 +579,7 @@ static void RegisterDelivery(Game *game)
             game->chain_reward = true;
         }
     } else {
-        game->chain_left = GameChainWindow(game);
+        game->chain_left = CHAIN_WINDOW;
     }
 }
 
@@ -740,10 +766,12 @@ Step GameStep(Game *game, Direction direction)
     Tile *tile = &game->map[head.y][head.x];
     bool grow = *tile == CARGO || *tile == CHARGED;
     /* The tail vacates on a non-growth step, so it is legal to enter it. */
-    if (*tile == ROCK) return Crash(game, head, IMPACT_ROCK);
+    bool phasing = *tile == ROCK && game->pilot == PILOT_EMBER && game->pulse_left > 0;
+    if (*tile == ROCK && !phasing) return Crash(game, head, IMPACT_ROCK);
     if (HitsBody(game, head, grow)) {
         return Crash(game, head, IMPACT_BODY);
     }
+    if (phasing) RechargePilot(game);
     if (*tile == EXIT_DOOR && game->stage != CAMPAIGN_STAGES) {
         EnterStage(game, game->stage + 1, game->cleared_cargo + game->delivered, true);
         return STEP_STAGE;
@@ -758,12 +786,7 @@ Step GameStep(Game *game, Direction direction)
             game->warp_entry = head;
             head = exit;
             move = STEP_WARPED;
-            if (game->pilot == PILOT_COIL && game->warp_charge_sector != game->sector &&
-                game->pulse_charges < MAX_CHARGES) {
-                ++game->pulse_charges;
-                game->warp_charge_sector = game->sector;
-                game->passive_triggered = true;
-            }
+            if (game->pilot == PILOT_COIL) RechargePilot(game);
         }
     }
 
@@ -777,11 +800,6 @@ Step GameStep(Game *game, Direction direction)
     ++game->length;
     RegisterDelivery(game);
     if (*tile == CHARGED) ApplyBooster(game);
-    if (game->pilot == PILOT_SHELL && (game->cleared_cargo + game->delivered) % SHELL_ARMOR_CARGO == 0 &&
-        game->lives == 0) {
-        ++game->lives;
-        game->passive_triggered = true;
-    }
     /* The kept tail slides from its own old cell even when the booster removes segments. */
     if (game->last_booster == BOOST_SHRINK) game->old_tail = GameSegment(game, game->length);
     *tile = FLOOR;
@@ -823,12 +841,17 @@ float GameInterval(const Game *game)
     float interval = starting_interval - 0.045f * (float)(game->sector - 1);
     if (game->stage > 0) interval = starting_interval - 0.025f * (float)(game->stage - 1);
     if (game->stage == CAMPAIGN_STAGES) interval = 0.32f;
-    if (game->pilot == PILOT_KITE) interval *= 0.88f;
     Tile pace = GamePaceTile(game);
     if (pace == SLOW_ZONE) interval *= 1.32f;
     if (pace == FAST_ZONE) interval *= 0.76f;
     if (game->speed_left > 0) interval *= game->stage > 0 ? 0.80f : 0.66f;
-    if (game->pulse_left > 0) interval *= 1.7f;
+    if (game->pulse_left > 0) {
+        if (game->pilot == PILOT_COIL) interval *= 1.7f;
+        if (game->pilot == PILOT_EMBER && interval > 0.16f) {
+            interval *= 0.74f;
+            if (interval < 0.16f) interval = 0.16f;
+        }
+    }
     return interval;
 }
 
@@ -838,12 +861,23 @@ void GameAdvanceTimers(Game *game, float seconds)
     game->pulse_left = game->pulse_left > seconds ? game->pulse_left - seconds : 0;
 }
 
+float GameAbilityDuration(Pilot pilot)
+{
+    switch (pilot) {
+        case PILOT_COIL: return 2.5f;
+        case PILOT_EMBER: return 1.8f;
+        case PILOT_AEGIS: return 4.0f;
+        case PILOT_COUNT: return 0;
+    }
+    return 0;
+}
+
 bool GamePulse(Game *game)
 {
     if (game->pulse_charges == 0 || game->pulse_left > 0 || game->ended) return false;
     --game->pulse_charges;
-    game->pulse_left = 2.5f;
-    if (game->stage == CAMPAIGN_STAGES) {
+    game->pulse_left = GameAbilityDuration(game->pilot);
+    if (game->stage == CAMPAIGN_STAGES && game->pilot == PILOT_COIL) {
         game->chase_delay = 2;
         PlanChaseMoves(game);
     }

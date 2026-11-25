@@ -6,7 +6,6 @@
 enum {
     MIN_EDGE = 5, MAX_EDGE = 36, START_LENGTH = 3,
     MAX_CHARGES = 3, CHAIN_TARGET = 3, CHAIN_WINDOW = 12,
-    KITE_CHAIN_WINDOW = 16, SHELL_ARMOR_CARGO = 5,
     CAMPAIGN_STAGES = 5, CAMPAIGN_CARGO = (CAMPAIGN_STAGES - 1) * (CAMPAIGN_STAGES + 2) / 2,
     BOSS_COUNT = 2, BOSS_LENGTH = 3, CHASE_WIDTH = 24, CHASE_HEIGHT = 16
 };
@@ -14,17 +13,17 @@ enum {
 typedef struct { int x, y; } Cell;
 typedef enum { NORTH, EAST, SOUTH, WEST } Direction;
 typedef struct { Cell head; Direction direction; } Spawn;
-typedef enum { PILOT_COIL, PILOT_KITE, PILOT_SHELL, PILOT_COUNT } Pilot;
+typedef enum { PILOT_COIL, PILOT_EMBER, PILOT_AEGIS, PILOT_COUNT } Pilot;
 typedef enum { RULE_OVERLAP, RULE_CLASSIC } BodyRule;
 typedef enum { FLOOR, ROCK, CARGO, CHARGED, GATE, SLOW_ZONE, FAST_ZONE, EXIT_DOOR } Tile;
 typedef enum { BOOST_NONE, BOOST_SPEED, BOOST_SHRINK, BOOST_LIFE } Booster;
 typedef enum { IMPACT_NONE, IMPACT_WALL, IMPACT_ROCK, IMPACT_BODY, IMPACT_BOSS } Impact;
 typedef enum {
     STEP_MOVED, STEP_ATE, STEP_WARPED, STEP_GATE_BLOCKED, STEP_RESCUED, STEP_LOST, STEP_WON,
-    STEP_EXIT_OPEN, STEP_STAGE
+    STEP_EXIT_OPEN, STEP_STAGE, STEP_GUARDED
 } Step;
 
-typedef struct { Cell exit; Direction direction; bool blocked; } GateArrow;
+typedef struct { Cell entry, exit; Direction direction; bool blocked; } GateArrow;
 typedef struct {
     Spawn spawn;
     Cell body[BOSS_LENGTH], old_tail, next;
@@ -53,7 +52,7 @@ typedef struct {
     int delivered, goal, lives, sector, rocks, pulse_charges;
     int stage, cleared_cargo, chase_delay;
     int chain_count, chain_left;
-    int warp_charge_sector;
+    int pilot_charge_sector;
     float speed_left, pulse_left;
     Booster last_booster;
     Impact last_impact;
@@ -70,10 +69,11 @@ bool GameSameCell(Cell a, Cell b);
 int GameDistance(Cell a, Cell b);
 bool GameCanTurn(Direction current, Direction next);
 bool GameGateAhead(const Game *game, Direction direction, GateArrow *arrow);
+bool GameGatePreview(const Game *game, Direction first, Direction second, GateArrow *arrow);
 Step GameStep(Game *game, Direction direction);
 Tile GamePaceTile(const Game *game);
-int GameChainWindow(const Game *game);
 float GameInterval(const Game *game);
+float GameAbilityDuration(Pilot pilot);
 void GameAdvanceTimers(Game *game, float seconds);
 bool GamePulse(Game *game);
 
