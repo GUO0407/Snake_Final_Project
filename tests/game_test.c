@@ -330,7 +330,7 @@ static void TestPilots(void)
     game.map[3][2] = ROCK;
     assert(GameStep(&game, NORTH) == STEP_GUARDED && game.lives == 1 && game.pulse_left == 0);
     assert(GameStep(&game, NORTH) == STEP_RESCUED);
-    assert(game.pilot == PILOT_AEGIS && game.lives == 0 && game.pulse_charges == 1);
+    assert(game.pilot == PILOT_AEGIS && game.lives == 0 && game.pulse_charges == 0);
     assert(GameStep(&game, NORTH) == STEP_LOST);
     assert(!GameStart(&game, 9, 8, PILOT_COUNT, RULE_CLASSIC) && game.pilot == PILOT_AEGIS);
 
@@ -437,17 +437,20 @@ static void TestPilotPassives(void)
     GameAdvanceTimers(&game, GameAbilityDuration(PILOT_EMBER));
     assert(GameStep(&game, EAST) == STEP_LOST && game.last_impact == IMPACT_ROCK);
 
-    assert(GameStart(&game, 9, 8, PILOT_AEGIS, RULE_CLASSIC));
-    game.lives = 2;
+    assert(GameStart(&game, 10, 8, PILOT_AEGIS, RULE_CLASSIC));
     game.pulse_charges = 0;
-    game.map[3][2] = ROCK;
-    assert(GameStep(&game, NORTH) == STEP_RESCUED && game.passive_triggered && game.pulse_charges == 1);
-    assert(GameStep(&game, NORTH) == STEP_RESCUED && !game.passive_triggered && game.pulse_charges == 1);
-    assert(GamePulse(&game));
-    GameAdvanceTimers(&game, GameAbilityDuration(PILOT_AEGIS));
-    assert(GameStep(&game, NORTH) == STEP_LOST && game.lives == 0);
+    for (int x = 3; x <= 6; ++x) game.map[4][x] = SLOW_ZONE;
+    for (int x = 7; x <= 9; ++x) game.map[4][x] = FAST_ZONE;
+    assert(GameStep(&game, EAST) == STEP_MOVED && game.terrain_steps == 1 && game.pulse_charges == 0);
+    assert(GameStep(&game, EAST) == STEP_MOVED && game.terrain_steps == 2 && game.pulse_charges == 0);
+    assert(GameStep(&game, EAST) == STEP_MOVED && game.passive_triggered && game.pulse_charges == 1);
+    assert(GameStep(&game, EAST) == STEP_MOVED && !game.passive_triggered && game.pulse_charges == 1);
+    assert(GameStep(&game, EAST) == STEP_MOVED && game.terrain_steps == 1);
+    assert(GameStep(&game, EAST) == STEP_MOVED && game.terrain_steps == 2);
+    assert(GameStep(&game, EAST) == STEP_MOVED && game.passive_triggered && game.pulse_charges == 2);
+    assert(game.terrain_rewards == 3);
     GameDestroy(&game);
-    puts("PASS: pilot-specific recharge limits, debris phasing and ability expiration");
+    puts("PASS: warp recharge, dash expiration and Aegis speed-strip energy in both colors");
 }
 
 static void CrossExit(Game *game)
@@ -657,7 +660,11 @@ static Boss ChaseFixture(Spawn spawn)
 
 static void HoldAttacks(Game *game)
 {
-    for (int i = 0; i < BOSS_COUNT; ++i) game->attacks[i] = (BossAttack){.cooldown = 100};
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        game->attacks[i] = (BossAttack){.cooldown = 100};
+        game->ultimates[i] = (Ultimate){.cooldown = 100};
+    }
+    game->meteor_count = 0;
 }
 
 static void TestChase(void)
@@ -803,7 +810,7 @@ static void TestBossAttacks(void)
     assert(ice->windup == ATTACK_WINDUP && ice->life == 0 && ice->count == 3);
     assert(GameSameCell(ice->cells[0], (Cell){13, 9}) && GameSameCell(ice->cells[2], (Cell){13, 11}));
     assert(GameStep(&game, EAST) == STEP_MOVED && ice->windup == 1);
-    assert(GameStep(&game, EAST) == STEP_MOVED && ice->windup == 0 && ice->life == 5);
+    assert(GameStep(&game, EAST) == STEP_MOVED && ice->windup == 0 && ice->life == ICE_WALL_STEPS);
     assert(GameStep(&game, EAST) == STEP_RESCUED && game.last_impact == IMPACT_ICE);
 
     PrepareAttackFixture(&game, (Spawn){{24, 5}, WEST}, (Spawn){{24, 15}, WEST});
@@ -812,6 +819,42 @@ static void TestBossAttacks(void)
     assert(GameStep(&game, EAST) == STEP_MOVED && ice->life == 0 && game.map[10][13] == FLOOR);
     GameDestroy(&game);
     puts("PASS: two-step fire and ice warnings, brake delay, distinct impacts and ice expiration");
+}
+
+static void TestUltimates(void)
+{
+    Game game = {0};
+    assert(GameStartCampaign(&game, 8, 7, PILOT_AEGIS, RULE_OVERLAP));
+    PlayToChase(&game, NULL);
+    PrepareAttackFixture(&game, (Spawn){{22, 3}, WEST}, (Spawn){{24, 15}, WEST});
+    game.exit = (Cell){CHASE_WIDTH - 1, 11};
+    game.map[11][CHASE_WIDTH - 1] = EXIT_DOOR;
+    game.map[10][25] = GATE;
+    PutPlayer(&game, (Spawn){{7, 10}, EAST});
+    Ultimate *ice = &game.ultimates[BOSS_FROST];
+    Ultimate *magma = &game.ultimates[BOSS_IRON];
+    ice->cooldown = magma->cooldown = 0;
+    float base = GameInterval(&game);
+    assert(GameStep(&game, EAST) == STEP_MOVED);
+    assert(ice->windup == 3 && magma->windup == 4 && game.meteor_count == METEOR_COUNT);
+    assert(!GameMeteorTile(&game, game.exit) && !GameMeteorTile(&game, (Cell){25, 10}));
+    for (int i = 0; i < game.meteor_count; ++i) {
+        assert(GameMeteorTile(&game, game.meteors[i]));
+        for (int j = 0; j < i; ++j) assert(GameDistance(game.meteors[i], game.meteors[j]) >= 6);
+    }
+    for (int i = 0; i < 3; ++i) assert(GameStep(&game, EAST) == STEP_MOVED);
+    assert(ice->life == ICE_AGE_STEPS && fabsf(GameInterval(&game) - base * 1.50f) < 0.0001f);
+    assert(magma->windup == 1 && magma->life == 0);
+    Cell target = game.meteors[0];
+    Spawn approach = target.y >= 3 ? (Spawn){{target.x, target.y - 1}, SOUTH} :
+                                    (Spawn){{target.x, target.y + 1}, NORTH};
+    PutPlayer(&game, approach);
+    int shields = game.lives;
+    assert(GamePulse(&game));
+    assert(GameStep(&game, approach.direction) == STEP_GUARDED && game.last_impact == IMPACT_FIRE && game.lives == shields);
+    assert(game.meteor_count == 0 && game.ultimates[BOSS_FROST].life == 0);
+    GameDestroy(&game);
+    puts("PASS: Ice Age slows the arena, meteor zones are separated, and Aegis can guard the impact");
 }
 
 int main(void)
@@ -830,5 +873,6 @@ int main(void)
     TestCampaign();
     TestChase();
     TestBossAttacks();
+    TestUltimates();
     return 0;
 }

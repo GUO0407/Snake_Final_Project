@@ -9,7 +9,8 @@ enum {
     CAMPAIGN_STAGES = 5, CAMPAIGN_CARGO = (CAMPAIGN_STAGES - 1) * (CAMPAIGN_STAGES + 2) / 2,
     BOSS_IRON = 0, BOSS_FROST = 1, BOSS_COUNT = 2, BOSS_LENGTH = 3,
     CHASE_WIDTH = 30, CHASE_HEIGHT = 20, CHASE_MIN_ROUTE = 22,
-    ATTACK_CELLS = 5, ATTACK_WINDUP = 2
+    ATTACK_CELLS = 5, ATTACK_WINDUP = 2, METEOR_COUNT = 3,
+    ICE_WALL_STEPS = 8, ICE_AGE_STEPS = 11, MAGMA_STEPS = 6, TERRAIN_CHARGE_STEPS = 3
 };
 
 typedef struct { int x, y; } Cell;
@@ -40,6 +41,8 @@ typedef struct {
     Direction direction;
 } BossAttack;
 
+typedef struct { int windup, life, cooldown; } Ultimate;
+
 /* A Game owns its five allocations and must start zero-initialized. */
 typedef struct {
     int width, height;
@@ -67,6 +70,12 @@ typedef struct {
     bool ended, smooth_step;
     bool gates_open, chain_reward, passive_triggered;
     BossAttack attacks[BOSS_COUNT];
+    Ultimate ultimates[BOSS_COUNT];
+    Cell meteors[METEOR_COUNT];
+    int meteor_count;
+    Tile terrain_last;
+    int terrain_steps;
+    unsigned terrain_rewards;
 } Game;
 
 bool GameStart(Game *game, int width, int height, Pilot pilot, BodyRule body_rule);
@@ -86,5 +95,6 @@ float GameInterval(const Game *game);
 float GameAbilityDuration(Pilot pilot);
 void GameAdvanceTimers(Game *game, float seconds);
 bool GamePulse(Game *game);
+bool GameMeteorTile(const Game *game, Cell cell);
 
 #endif

@@ -176,6 +176,9 @@ static void ResetChase(Game *game)
         for (int j = 0; j < BOSS_LENGTH; ++j) boss->body[j] = SpawnCell(spawn, -j);
         game->attacks[i] = (BossAttack){.cooldown = 5 + i * 2};
     }
+    game->ultimates[BOSS_IRON] = (Ultimate){.cooldown = 14};
+    game->ultimates[BOSS_FROST] = (Ultimate){.cooldown = 10};
+    game->meteor_count = 0;
     game->smooth_step = false;
 }
 
@@ -594,14 +597,13 @@ static Step Crash(Game *game, Cell attempted, Impact impact)
         game->ended = true;
         return STEP_LOST;
     }
-    if (!guarded) {
-        --game->lives;
-        if (game->pilot == PILOT_AEGIS) RechargePilot(game);
-    }
+    if (!guarded) --game->lives;
     game->speed_left = 0;
     game->pulse_left = 0;
     game->chain_count = 0;
     game->chain_left = 0;
+    game->terrain_steps = 0;
+    game->terrain_last = FLOOR;
     /* The protected lane guarantees a playable restart on any map. */
     if (game->stage == CAMPAIGN_STAGES) ResetChase(game);
     else PlaceSnake(game);
@@ -684,6 +686,23 @@ static Step OpenStageExit(Game *game)
     return STEP_EXIT_OPEN;
 }
 
+static void TrackTerrainCharge(Game *game)
+{
+    if (game->pilot != PILOT_AEGIS) return;
+    Tile pace = GamePaceTile(game);
+    if (pace != game->terrain_last || pace == FLOOR) game->terrain_steps = 0;
+    game->terrain_last = pace;
+    if (pace == FLOOR) return;
+    if (game->terrain_steps < TERRAIN_CHARGE_STEPS) ++game->terrain_steps;
+    unsigned reward = pace == SLOW_ZONE ? 1u : 2u;
+    if (game->terrain_steps == TERRAIN_CHARGE_STEPS && !(game->terrain_rewards & reward) &&
+        game->pulse_charges < MAX_CHARGES) {
+        ++game->pulse_charges;
+        game->terrain_rewards |= reward;
+        game->passive_triggered = true;
+    }
+}
+
 static void MoveHead(Game *game, Cell head, Direction direction)
 {
     game->old_tail = GameSegment(game, game->length - 1);
@@ -691,6 +710,7 @@ static void MoveHead(Game *game, Cell head, Direction direction)
     game->body[game->first] = head;
     game->direction = direction;
     game->smooth_step = true;
+    TrackTerrainCharge(game);
 }
 
 static bool AttackCovers(const BossAttack *attack, Cell cell)
@@ -779,8 +799,72 @@ static void AdvanceBossAttacks(Game *game)
         if (attack->cooldown > 0) --attack->cooldown;
         if (attack->life > 0) --attack->life;
         if (game->chase_delay == 0 && attack->windup > 0 && --attack->windup == 0) {
-            attack->life = i == BOSS_IRON ? 2 : 5;
+            attack->life = i == BOSS_IRON ? 3 : ICE_WALL_STEPS;
         }
+        Ultimate *ultimate = &game->ultimates[i];
+        if (ultimate->cooldown > 0) --ultimate->cooldown;
+        if (ultimate->life > 0) --ultimate->life;
+        if (game->chase_delay == 0 && ultimate->windup > 0 && --ultimate->windup == 0) {
+            ultimate->life = i == BOSS_IRON ? MAGMA_STEPS : ICE_AGE_STEPS;
+        }
+    }
+}
+
+static bool MeteorGround(const Game *game, Cell cell)
+{
+    if (!InMap(game, cell) || InLaunchBay(game, cell)) return false;
+    Tile tile = game->map[cell.y][cell.x];
+    return tile == FLOOR || tile == SLOW_ZONE || tile == FAST_ZONE;
+}
+
+bool GameMeteorTile(const Game *game, Cell cell)
+{
+    if (game->stage != CAMPAIGN_STAGES || !MeteorGround(game, cell)) return false;
+    for (int i = 0; i < game->meteor_count; ++i) {
+        if (GameDistance(cell, game->meteors[i]) <= 1) return true;
+    }
+    return false;
+}
+
+static void ScatterMeteors(Game *game, Cell player)
+{
+    game->meteor_count = 0;
+    for (int i = 0; i < METEOR_COUNT; ++i) {
+        Cell chosen = {-1, -1};
+        int eligible = 0;
+        for (int y = 1; y < game->height - 1; ++y) {
+            for (int x = 1; x < game->width - 1; ++x) {
+                Cell cell = {x, y};
+                int distance = GameDistance(cell, player);
+                if (!MeteorGround(game, cell) || distance < 3 || (i == 0 && distance > 9) ||
+                    GameDistance(cell, game->exit) < 3) continue;
+                bool separated = true;
+                for (int j = 0; j < i; ++j) {
+                    if (GameDistance(cell, game->meteors[j]) < 6) separated = false;
+                }
+                if (!separated) continue;
+                int floor = 1;
+                for (Direction d = NORTH; d <= WEST; ++d) floor += MeteorGround(game, NextCell(cell, d));
+                if (floor >= 3 && RandomBelow(++eligible) == 0) chosen = cell;
+            }
+        }
+        if (chosen.x < 0) break;
+        game->meteors[game->meteor_count++] = chosen;
+    }
+}
+
+static void PlanUltimates(Game *game)
+{
+    if (game->chase_delay > 0) return;
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        Ultimate *ultimate = &game->ultimates[i];
+        if (ultimate->cooldown > 0 || ultimate->windup > 0 || ultimate->life > 0) continue;
+        if (i == BOSS_IRON) {
+            ScatterMeteors(game, GameSegment(game, 0));
+            if (game->meteor_count == 0) continue;
+        }
+        ultimate->windup = i == BOSS_IRON ? 4 : 3;
+        ultimate->cooldown = i == BOSS_IRON ? 32 : 29;
     }
 }
 
@@ -856,6 +940,9 @@ static void PlanChaseMoves(Game *game)
 static Step ChaseStep(Game *game, Cell head, Direction direction, Step move)
 {
     AdvanceBossAttacks(game);
+    if (game->ultimates[BOSS_IRON].life > 0 && GameMeteorTile(game, head)) {
+        return Crash(game, head, IMPACT_FIRE);
+    }
     for (int i = 0; i < BOSS_COUNT; ++i) {
         const BossAttack *attack = &game->attacks[i];
         if (attack->life > 0 && AttackCovers(attack, head)) {
@@ -889,6 +976,7 @@ static Step ChaseStep(Game *game, Cell head, Direction direction, Step move)
     }
     if (game->chase_delay > 0) --game->chase_delay;
     PlanBossAttacks(game);
+    PlanUltimates(game);
     PlanChaseMoves(game);
     return move;
 }
@@ -986,6 +1074,7 @@ float GameInterval(const Game *game)
     float interval = starting_interval - 0.045f * (float)(game->sector - 1);
     if (game->stage > 0) interval = starting_interval - 0.025f * (float)(game->stage - 1);
     if (game->stage == CAMPAIGN_STAGES) interval = 0.32f;
+    if (game->stage == CAMPAIGN_STAGES && game->ultimates[BOSS_FROST].life > 0) interval *= 1.50f;
     Tile pace = GamePaceTile(game);
     if (pace == SLOW_ZONE) interval *= 1.32f;
     if (pace == FAST_ZONE) interval *= 0.76f;
