@@ -6,21 +6,29 @@
 enum {
     MIN_EDGE = 5, MAX_EDGE = 36, START_LENGTH = 3,
     MAX_CHARGES = 3, CHAIN_TARGET = 3, CHAIN_WINDOW = 12,
-    KITE_CHAIN_WINDOW = 16, SHELL_ARMOR_CARGO = 5
+    KITE_CHAIN_WINDOW = 16, SHELL_ARMOR_CARGO = 5,
+    CAMPAIGN_STAGES = 5, CAMPAIGN_CARGO = (CAMPAIGN_STAGES - 1) * (CAMPAIGN_STAGES + 2) / 2,
+    BOSS_LENGTH = 3, BOSS_HEALTH = 3
 };
 
 typedef struct { int x, y; } Cell;
 typedef enum { NORTH, EAST, SOUTH, WEST } Direction;
 typedef enum { PILOT_COIL, PILOT_KITE, PILOT_SHELL, PILOT_COUNT } Pilot;
 typedef enum { RULE_OVERLAP, RULE_CLASSIC } BodyRule;
-typedef enum { FLOOR, ROCK, CARGO, CHARGED, GATE, SLOW_ZONE, FAST_ZONE } Tile;
+typedef enum { FLOOR, ROCK, CARGO, CHARGED, GATE, SLOW_ZONE, FAST_ZONE, EXIT_DOOR } Tile;
 typedef enum { BOOST_NONE, BOOST_SPEED, BOOST_SHRINK, BOOST_LIFE } Booster;
-typedef enum { IMPACT_NONE, IMPACT_WALL, IMPACT_ROCK, IMPACT_BODY } Impact;
+typedef enum { IMPACT_NONE, IMPACT_WALL, IMPACT_ROCK, IMPACT_BODY, IMPACT_BOSS } Impact;
 typedef enum {
-    STEP_MOVED, STEP_ATE, STEP_WARPED, STEP_GATE_BLOCKED, STEP_RESCUED, STEP_LOST, STEP_WON
+    STEP_MOVED, STEP_ATE, STEP_WARPED, STEP_GATE_BLOCKED, STEP_RESCUED, STEP_LOST, STEP_WON,
+    STEP_EXIT_OPEN, STEP_STAGE, STEP_BOSS_HIT
 } Step;
 
 typedef struct { Cell exit; Direction direction; bool blocked; } GateArrow;
+typedef struct {
+    Cell body[BOSS_LENGTH], old_tail, impact;
+    Direction direction;
+    int health;
+} Boss;
 
 /* A Game owns its five allocations and must start zero-initialized. */
 typedef struct {
@@ -36,7 +44,10 @@ typedef struct {
     BodyRule body_rule;
     Cell food, old_tail, impact;
     Cell gates[2], warp_entry;
+    Cell exit;
+    Boss boss;
     int delivered, goal, lives, sector, rocks, pulse_charges;
+    int stage, cleared_cargo;
     int chain_count, chain_left;
     int warp_charge_sector;
     float speed_left, pulse_left;
@@ -47,6 +58,8 @@ typedef struct {
 } Game;
 
 bool GameStart(Game *game, int width, int height, Pilot pilot, BodyRule body_rule);
+bool GameStartCampaign(Game *game, int width, int height, Pilot pilot, BodyRule body_rule);
+void GameRetryStage(Game *game);
 void GameDestroy(Game *game);
 Cell GameSegment(const Game *game, int index);
 bool GameSameCell(Cell a, Cell b);

@@ -431,6 +431,148 @@ static void TestPilotPassives(void)
     puts("PASS: Coil recharges once per sector, Kite extends chains and Shell restores empty shields");
 }
 
+static void CrossExit(Game *game)
+{
+    const Cell delta[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    int width = game->width;
+    int root = GameSegment(game, 0).y * width + GameSegment(game, 0).x;
+    int goal = game->exit.y * width + game->exit.x;
+    int queue[MAX_EDGE * MAX_EDGE], parent[MAX_EDGE * MAX_EDGE];
+    Direction turns[MAX_EDGE * MAX_EDGE], route[MAX_EDGE * MAX_EDGE];
+    bool occupied[MAX_EDGE * MAX_EDGE] = {0};
+    for (int i = 0; i < width * game->height; ++i) parent[i] = -1;
+    for (int i = 1; i < game->length - 1; ++i) {
+        Cell part = GameSegment(game, i);
+        occupied[part.y * width + part.x] = game->body_rule == RULE_CLASSIC;
+    }
+    parent[root] = root;
+    queue[0] = root;
+    int end = 1;
+    for (int read = 0; read < end && parent[goal] < 0; ++read) {
+        int current = queue[read];
+        for (Direction turn = NORTH; turn <= WEST; ++turn) {
+            int x = current % width + delta[turn].x;
+            int y = current / width + delta[turn].y;
+            if (current == root && !GameCanTurn(game->direction, turn)) continue;
+            if (x < 0 || x >= width || y < 0 || y >= game->height) continue;
+            int slot = y * width + x;
+            if (parent[slot] >= 0 || occupied[slot]) continue;
+            if (game->map[y][x] == ROCK || game->map[y][x] == GATE) continue;
+            parent[slot] = current;
+            turns[slot] = turn;
+            queue[end++] = slot;
+        }
+    }
+    assert(parent[goal] >= 0 && goal != root);
+    int count = 0;
+    for (int cell = goal; cell != root; cell = parent[cell]) route[count++] = turns[cell];
+    while (count > 1) assert(GameStep(game, route[--count]) == STEP_MOVED);
+    assert(GameStep(game, route[0]) == STEP_STAGE);
+}
+
+static void PlayToDuel(Game *game)
+{
+    Tile **map = game->map;
+    int cargo = 0;
+    float pace = 1.0f;
+    for (int stage = 1; stage < CAMPAIGN_STAGES; ++stage) {
+        assert(game->stage == stage && game->cleared_cargo == cargo);
+        assert(game->exit.x == -1 && game->goal == stage + 1 && game->boss.health == 0);
+        assert(GameInterval(game) < pace);
+        pace = GameInterval(game);
+        if (stage == 1) assert(game->rocks == 0 && !game->gates_open);
+        int row = game->height / 2;
+        PutCargo(game, START_LENGTH, row, CARGO);
+        assert(GameStep(game, EAST) == STEP_ATE && game->exit.x == -1);
+        PutCargo(game, START_LENGTH + 1, row, CARGO);
+        game->delivered = game->goal - 1;
+        game->lives = 0;
+        assert(GameStep(game, EAST) == STEP_EXIT_OPEN);
+        assert(game->stage == stage && !game->ended && game->food.x == -1);
+        assert(game->map[game->exit.y][game->exit.x] == EXIT_DOOR);
+        cargo += game->goal;
+        CrossExit(game);
+        assert(game->map == map && game->stage == stage + 1 && game->lives > 0);
+    }
+    assert(game->stage == CAMPAIGN_STAGES && game->cleared_cargo == 14);
+    assert(game->boss.health == BOSS_HEALTH && game->food.x == -1 && game->exit.x == -1);
+}
+
+static void TestCampaign(void)
+{
+    Game game = {0};
+    const int shapes[][2] = {{5, 5}, {5, 36}, {36, 5}, {16, 12}, {36, 36}};
+    for (unsigned seed = 0; seed < 16; ++seed) {
+        srand(seed);
+        for (size_t i = 0; i < sizeof shapes / sizeof shapes[0]; ++i) {
+            BodyRule rule = seed % 2 == 0 ? RULE_CLASSIC : RULE_OVERLAP;
+            assert(GameStartCampaign(&game, shapes[i][0], shapes[i][1], PILOT_COIL, rule));
+            PlayToDuel(&game);
+            assert(game.width == shapes[i][0] && game.height == shapes[i][1]);
+        }
+    }
+    GameDestroy(&game);
+    puts("PASS: 80 five-stage campaigns, safe exit walking, map reuse and progressive pace");
+}
+
+static void TestDuel(void)
+{
+    Game game = {0};
+    assert(GameStartCampaign(&game, 12, 10, PILOT_KITE, RULE_CLASSIC));
+    PlayToDuel(&game);
+    Cell original = game.boss.body[0];
+    assert(GameStep(&game, EAST) == STEP_MOVED);
+    assert(GameDistance(original, game.boss.body[0]) == 1);
+
+    game.boss.body[0] = (Cell){4, 3};
+    game.boss.body[1] = (Cell){5, 3};
+    game.boss.body[2] = (Cell){6, 3};
+    game.boss.direction = WEST;
+    game.body[game.first] = (Cell){3, 3};
+    int shields = game.lives;
+    assert(GameStep(&game, EAST) == STEP_RESCUED && game.last_impact == IMPACT_BOSS);
+    assert(game.lives == shields - 1 && game.boss.health == BOSS_HEALTH);
+
+    for (int hits = 1; hits <= BOSS_HEALTH; ++hits) {
+        game.boss.body[0] = (Cell){6, 3};
+        game.boss.body[1] = (Cell){6, 4};
+        game.boss.body[2] = (Cell){6, 5};
+        game.boss.direction = NORTH;
+        game.first = 0;
+        for (int i = 0; i < 3; ++i) game.body[i] = (Cell){5 - i, 5};
+        assert(GameStep(&game, EAST) == (hits == BOSS_HEALTH ? STEP_WON : STEP_BOSS_HIT));
+        assert(game.boss.health == BOSS_HEALTH - hits);
+        assert(game.ended == (hits == BOSS_HEALTH));
+    }
+    assert(GameStep(&game, EAST) == STEP_WON);
+    GameDestroy(&game);
+
+    assert(GameStartCampaign(&game, 5, 5, PILOT_COIL, RULE_OVERLAP));
+    PlayToDuel(&game);
+    game.boss.body[0] = (Cell){0, 0};
+    game.boss.body[1] = (Cell){0, 1};
+    game.boss.body[2] = (Cell){0, 2};
+    game.boss.direction = NORTH;
+    game.body[0] = (Cell){1, 0};
+    game.body[1] = (Cell){1, 1};
+    game.body[2] = (Cell){1, 2};
+    game.direction = NORTH;
+    assert(GameStep(&game, EAST) == STEP_BOSS_HIT);
+    assert(game.boss.health == BOSS_HEALTH - 1);
+
+    int lost = 0;
+    do {
+        game.body[game.first] = (Cell){4, 3};
+        lost = GameStep(&game, EAST);
+    } while (lost == STEP_RESCUED);
+    assert(lost == STEP_LOST && game.ended && GameStep(&game, EAST) == STEP_LOST);
+    GameRetryStage(&game);
+    assert(!game.ended && game.stage == CAMPAIGN_STAGES && game.cleared_cargo == 14);
+    assert(game.lives == 2 && game.boss.health == BOSS_HEALTH);
+    GameDestroy(&game);
+    puts("PASS: boss pursuit, armored collision, cutoff, three tail hits, victory and checkpoint retry");
+}
+
 int main(void)
 {
     TestLayouts();
@@ -444,5 +586,7 @@ int main(void)
     TestPaceZones();
     TestBodyOverlap();
     TestPilotPassives();
+    TestCampaign();
+    TestDuel();
     return 0;
 }

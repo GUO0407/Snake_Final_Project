@@ -90,9 +90,21 @@ static void PlaceSnake(Game *game)
     game->first = 0;
     game->length = START_LENGTH;
     game->direction = EAST;
+    int row = game->stage == CAMPAIGN_STAGES ? game->height - 2 : game->height / 2;
     for (int i = 0; i < START_LENGTH; ++i) {
-        game->body[i] = (Cell){START_LENGTH - 1 - i, game->height / 2};
+        game->body[i] = (Cell){START_LENGTH - 1 - i, row};
     }
+}
+
+static void ResetDuel(Game *game)
+{
+    PlaceSnake(game);
+    int row = game->boss.health == 2 ? game->height / 2 : 1;
+    for (int i = 0; i < BOSS_LENGTH; ++i) {
+        game->boss.body[i] = (Cell){game->width - BOSS_LENGTH + i, row};
+    }
+    game->boss.direction = WEST;
+    game->smooth_step = false;
 }
 
 /* Keep the floor connected and avoid one-way dead ends for the snake. */
@@ -237,17 +249,65 @@ static bool PlaceFood(Game *game)
     return true;
 }
 
-bool GameStart(Game *game, int width, int height, Pilot pilot, BodyRule body_rule)
+static void SpawnMap(Game *game)
+{
+    int area = Capacity(game);
+    for (int i = 0; i < area; ++i) game->tiles[i] = FLOOR;
+    game->food = (Cell){-1, -1};
+    game->exit = (Cell){-1, -1};
+    if (game->stage == CAMPAIGN_STAGES) {
+        game->boss.health = BOSS_HEALTH;
+        ResetDuel(game);
+        return;
+    }
+
+    PlaceSnake(game);
+    const int length = area < 80 ? 2 : area < 200 ? 3 : 4;
+    if (game->stage > 0) {
+        game->goal = game->stage + 1;
+        if (game->stage == 2) AddRocks(game, area / 85 + 1);
+        if (game->stage == 3) AddRocks(game, area / 58 + 2);
+        if (game->stage == 4) AddRocks(game, area / 40 + 3);
+        if (game->stage >= 2) AddStrip(game, SLOW_ZONE, length);
+        if (game->stage >= 3) {
+            AddStrip(game, FAST_ZONE, length);
+            OpenGates(game);
+        }
+    } else {
+        game->goal = area / 5;
+        if (game->goal < 6) game->goal = 6;
+        if (game->goal > 24) game->goal = 24;
+        AddRocks(game, area / 26 + 1);
+        int count = area >= 240 ? 2 : 1;
+        for (int i = 0; i < count; ++i) {
+            AddStrip(game, SLOW_ZONE, length);
+            AddStrip(game, FAST_ZONE, length);
+        }
+    }
+    PlaceFood(game);
+}
+
+static int StartingShields(const Game *game)
+{
+    int minimum = game->stage == CAMPAIGN_STAGES ? 2 : game->stage > 0;
+    return minimum + (game->pilot == PILOT_SHELL);
+}
+
+static int StartingBrakes(Pilot pilot)
+{
+    return pilot == PILOT_KITE ? 2 : pilot == PILOT_COIL ? 1 : 0;
+}
+
+static bool StartGame(Game *game, int width, int height, Pilot pilot, BodyRule body_rule, int stage)
 {
     if (width < MIN_EDGE || height < MIN_EDGE || width > MAX_EDGE || height > MAX_EDGE ||
         (unsigned)pilot >= PILOT_COUNT || (unsigned)body_rule > RULE_CLASSIC) {
         return false;
     }
     Game next = {
-        .width = width, .height = height, .sector = 1, .pilot = pilot,
+        .width = width, .height = height, .sector = 1, .pilot = pilot, .stage = stage,
         .body_rule = body_rule,
-        .pulse_charges = pilot == PILOT_KITE ? 2 : pilot == PILOT_COIL ? 1 : 0,
-        .lives = pilot == PILOT_SHELL ? 1 : 0
+        .pulse_charges = StartingBrakes(pilot)
     };
     size_t area = (size_t)Capacity(&next);
     next.map = malloc((size_t)height * sizeof *next.map);
@@ -260,22 +320,47 @@ bool GameStart(Game *game, int width, int height, Pilot pilot, BodyRule body_rul
         return false;
     }
     for (int y = 0; y < height; ++y) next.map[y] = next.tiles + y * width;
-    for (size_t i = 0; i < area; ++i) next.tiles[i] = FLOOR;
-    next.goal = Capacity(&next) / 5;
-    if (next.goal < 6) next.goal = 6;
-    if (next.goal > 24) next.goal = 24;
-    PlaceSnake(&next);
-    AddRocks(&next, Capacity(&next) / 26 + 1);
-    int strip_length = area < 80 ? 2 : area < 200 ? 3 : 4;
-    int strip_count = area >= 240 ? 2 : 1;
-    for (int i = 0; i < strip_count; ++i) {
-        AddStrip(&next, SLOW_ZONE, strip_length);
-        AddStrip(&next, FAST_ZONE, strip_length);
-    }
-    PlaceFood(&next);
+    next.lives = StartingShields(&next);
+    SpawnMap(&next);
     GameDestroy(game);
     *game = next;
     return true;
+}
+
+bool GameStart(Game *game, int width, int height, Pilot pilot, BodyRule body_rule)
+{
+    return StartGame(game, width, height, pilot, body_rule, 0);
+}
+
+bool GameStartCampaign(Game *game, int width, int height, Pilot pilot, BodyRule body_rule)
+{
+    return StartGame(game, width, height, pilot, body_rule, 1);
+}
+
+/* Every stage uses the chosen dimensions and reuses the already allocated board. */
+static void EnterStage(Game *game, int stage, int cleared_cargo, bool keep_inventory)
+{
+    Game next = {
+        .width = game->width, .height = game->height,
+        .map = game->map, .tiles = game->tiles, .body = game->body,
+        .search = game->search, .seen = game->seen,
+        .pilot = game->pilot, .body_rule = game->body_rule,
+        .stage = stage, .sector = stage, .cleared_cargo = cleared_cargo,
+        .pulse_charges = StartingBrakes(game->pilot)
+    };
+    next.lives = StartingShields(&next);
+    if (keep_inventory) {
+        int carried = game->lives < 3 ? game->lives : 3;
+        if (carried > next.lives) next.lives = carried;
+        if (game->pulse_charges > next.pulse_charges) next.pulse_charges = game->pulse_charges;
+    }
+    SpawnMap(&next);
+    *game = next;
+}
+
+void GameRetryStage(Game *game)
+{
+    if (game->stage > 0 && game->ended) EnterStage(game, game->stage, game->cleared_cargo, false);
 }
 
 void GameDestroy(Game *game)
@@ -316,7 +401,8 @@ static Step Crash(Game *game, Cell attempted, Impact impact)
     game->chain_count = 0;
     game->chain_left = 0;
     /* The protected lane guarantees a playable restart on any map. */
-    PlaceSnake(game);
+    if (game->stage == CAMPAIGN_STAGES) ResetDuel(game);
+    else PlaceSnake(game);
     return STEP_RESCUED;
 }
 
@@ -327,7 +413,8 @@ int GameChainWindow(const Game *game)
 
 static void RegisterDelivery(Game *game)
 {
-    if (++game->delivered % 4 == 0 && game->pulse_charges < MAX_CHARGES) {
+    ++game->delivered;
+    if ((game->cleared_cargo + game->delivered) % 4 == 0 && game->pulse_charges < MAX_CHARGES) {
         ++game->pulse_charges;
     }
     if (++game->chain_count == CHAIN_TARGET) {
@@ -342,9 +429,125 @@ static void RegisterDelivery(Game *game)
     }
 }
 
+static Step OpenStageExit(Game *game)
+{
+    Cell head = GameSegment(game, 0);
+    Cell door = {START_LENGTH, game->height / 2};
+    int best = -1;
+    int end = 1;
+    /* Search routes from the last pickup without relying on a warp or reversing. */
+    memset(game->seen, 0, (size_t)Capacity(game) * sizeof *game->seen);
+    if (game->body_rule == RULE_CLASSIC) {
+        for (int i = 1; i < game->length - 1; ++i) {
+            Cell part = GameSegment(game, i);
+            game->seen[part.y * game->width + part.x] = true;
+        }
+    }
+    game->seen[head.y * game->width + head.x] = true;
+    game->search[0] = head;
+    for (int read = 0; read < end; ++read) {
+        for (Direction direction = NORTH; direction <= WEST; ++direction) {
+            if (read == 0 && !GameCanTurn(game->direction, direction)) continue;
+            Cell cell = NextCell(game->search[read], direction);
+            if (!InMap(game, cell)) continue;
+            int slot = cell.y * game->width + cell.x;
+            Tile tile = game->map[cell.y][cell.x];
+            if (game->seen[slot] || tile == ROCK || tile == GATE) continue;
+            game->seen[slot] = true;
+            game->search[end++] = cell;
+
+            if (Covers(game, cell, game->length)) continue;
+            int distance = GameDistance(head, cell);
+            int score = (tile == FLOOR ? 16 : 0) + (InLaunchBay(game, cell) ? 0 : 8) +
+                        (distance <= 5 ? distance : 5 - (distance - 5));
+            if (score > best) {
+                best = score;
+                door = cell;
+            }
+        }
+    }
+    game->exit = door;
+    game->food = (Cell){-1, -1};
+    game->map[door.y][door.x] = EXIT_DOOR;
+    return STEP_EXIT_OPEN;
+}
+
+static void MoveHead(Game *game, Cell head, Direction direction)
+{
+    game->old_tail = GameSegment(game, game->length - 1);
+    game->first = (game->first + Capacity(game) - 1) % Capacity(game);
+    game->body[game->first] = head;
+    game->direction = direction;
+    game->smooth_step = true;
+}
+
+static bool BossCanEnter(const Game *game, Cell cell)
+{
+    if (!InMap(game, cell) || Covers(game, cell, game->length - 1)) return false;
+    for (int i = 0; i < BOSS_LENGTH - 1; ++i) {
+        if (GameSameCell(game->boss.body[i], cell)) return false;
+    }
+    return true;
+}
+
+static Step DuelStep(Game *game, Cell head, Direction direction)
+{
+    Boss *boss = &game->boss;
+    Cell player = GameSegment(game, 0);
+    Direction heading = boss->direction;
+    Cell target = boss->body[0];
+    int pursuit = boss->health == 1 ? 3 : 2;
+    int best = -1000;
+    bool found = false;
+    /* Choose from the visible board before applying either snake's turn. */
+    for (Direction turn = NORTH; turn <= WEST; ++turn) {
+        if (!GameCanTurn(boss->direction, turn)) continue;
+        Cell cell = NextCell(boss->body[0], turn);
+        if (!BossCanEnter(game, cell)) continue;
+        int score = -pursuit * GameDistance(cell, player) + (turn == boss->direction);
+        for (Direction escape = NORTH; escape <= WEST; ++escape) {
+            if (GameCanTurn(turn, escape) && BossCanEnter(game, NextCell(cell, escape))) score += 2;
+        }
+        if (!found || score > best) {
+            found = true;
+            best = score;
+            heading = turn;
+            target = cell;
+        }
+    }
+
+    if (found && GameSameCell(head, target)) return Crash(game, head, IMPACT_BOSS);
+    for (int i = 0; i < BOSS_LENGTH - 1; ++i) {
+        if (GameSameCell(head, boss->body[i])) return Crash(game, head, IMPACT_BOSS);
+    }
+    /* The glowing tail is a weak point even on the tick it would move away. */
+    bool tail_hit = GameSameCell(head, boss->body[BOSS_LENGTH - 1]);
+    if (!found || tail_hit) {
+        boss->impact = tail_hit ? head : boss->body[0];
+        if (--boss->health == 0) {
+            game->ended = true;
+            game->smooth_step = false;
+            return STEP_WON;
+        }
+        ResetDuel(game);
+        return STEP_BOSS_HIT;
+    }
+
+    MoveHead(game, head, direction);
+    boss->old_tail = boss->body[BOSS_LENGTH - 1];
+    for (int i = BOSS_LENGTH - 1; i > 0; --i) boss->body[i] = boss->body[i - 1];
+    boss->body[0] = target;
+    boss->direction = heading;
+    return STEP_MOVED;
+}
+
 Step GameStep(Game *game, Direction direction)
 {
-    if (game->ended) return game->delivered >= game->goal ? STEP_WON : STEP_LOST;
+    if (game->ended) {
+        bool won = game->stage == CAMPAIGN_STAGES ? game->boss.health == 0 :
+                   game->stage == 0 && game->delivered >= game->goal;
+        return won ? STEP_WON : STEP_LOST;
+    }
     if (!GameCanTurn(game->direction, direction)) direction = game->direction;
     Cell head = NextCell(GameSegment(game, 0), direction);
     game->last_booster = BOOST_NONE;
@@ -359,6 +562,11 @@ Step GameStep(Game *game, Direction direction)
     if (*tile == ROCK) return Crash(game, head, IMPACT_ROCK);
     if (HitsBody(game, head, grow)) {
         return Crash(game, head, IMPACT_BODY);
+    }
+    if (game->stage == CAMPAIGN_STAGES) return DuelStep(game, head, direction);
+    if (*tile == EXIT_DOOR) {
+        EnterStage(game, game->stage + 1, game->cleared_cargo + game->delivered, true);
+        return STEP_STAGE;
     }
 
     Step move = STEP_MOVED;
@@ -379,11 +587,7 @@ Step GameStep(Game *game, Direction direction)
         }
     }
 
-    game->old_tail = GameSegment(game, game->length - 1);
-    game->first = (game->first + Capacity(game) - 1) % Capacity(game);
-    game->body[game->first] = head;
-    game->direction = direction;
-    game->smooth_step = true;
+    MoveHead(game, head, direction);
     if (!grow) {
         if (game->chain_left > 0 && --game->chain_left == 0) game->chain_count = 0;
         return move;
@@ -392,13 +596,18 @@ Step GameStep(Game *game, Direction direction)
     ++game->length;
     RegisterDelivery(game);
     if (*tile == CHARGED) ApplyBooster(game);
-    if (game->pilot == PILOT_SHELL && game->delivered % SHELL_ARMOR_CARGO == 0 && game->lives == 0) {
+    if (game->pilot == PILOT_SHELL && (game->cleared_cargo + game->delivered) % SHELL_ARMOR_CARGO == 0 &&
+        game->lives == 0) {
         ++game->lives;
         game->passive_triggered = true;
     }
     /* The kept tail slides from its own old cell even when the booster removes segments. */
     if (game->last_booster == BOOST_SHRINK) game->old_tail = GameSegment(game, game->length);
     *tile = FLOOR;
+    if (game->stage > 0) {
+        if (game->delivered >= game->goal || !PlaceFood(game)) return OpenStageExit(game);
+        return STEP_ATE;
+    }
     if (game->delivered >= game->goal) {
         game->food = (Cell){-1, -1};
         game->ended = true;
@@ -429,13 +638,15 @@ Tile GamePaceTile(const Game *game)
 
 float GameInterval(const Game *game)
 {
-    const float starting_interval = 0.30f;
+    const float starting_interval = game->stage > 0 ? 0.36f : 0.30f;
     float interval = starting_interval - 0.045f * (float)(game->sector - 1);
+    if (game->stage > 0) interval = starting_interval - 0.025f * (float)(game->stage - 1);
+    if (game->stage == CAMPAIGN_STAGES) interval = 0.32f;
     if (game->pilot == PILOT_KITE) interval *= 0.88f;
     Tile pace = GamePaceTile(game);
     if (pace == SLOW_ZONE) interval *= 1.32f;
     if (pace == FAST_ZONE) interval *= 0.76f;
-    if (game->speed_left > 0) interval *= 0.66f;
+    if (game->speed_left > 0) interval *= game->stage > 0 ? 0.80f : 0.66f;
     if (game->pulse_left > 0) interval *= 1.7f;
     return interval;
 }
