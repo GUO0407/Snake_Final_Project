@@ -22,8 +22,8 @@ Color ArtPilotColor(Pilot pilot)
 {
     switch (pilot) {
         case PILOT_COIL: return (Color){134, 255, 201, 255};
-        case PILOT_KITE: return (Color){255, 173, 122, 255};
-        case PILOT_SHELL: return (Color){130, 203, 255, 255};
+        case PILOT_EMBER: return (Color){255, 113, 77, 255};
+        case PILOT_AEGIS: return (Color){186, 171, 255, 255};
         case PILOT_COUNT: break;
     }
     return WHITE;
@@ -35,29 +35,40 @@ void ArtPilotHead(Pilot pilot, Direction direction, Vector2 center, float radius
     const Color dark = {12, 23, 32, 255};
     const Color light = ColorLerp(color, RAYWHITE, 0.58f);
     const Color shade = ColorLerp(color, dark, 0.36f);
-    if (pilot == PILOT_KITE) {
+    if (pilot == PILOT_EMBER) {
+        const Color gold = {255, 223, 129, 255};
         for (int side = -1; side <= 1; side += 2) {
-            float wing = side * radius * 0.49f;
-            DrawLineEx(FacePoint(center, forward, -radius * 1.27f, wing),
-                       FacePoint(center, forward, -radius * 0.63f, wing),
-                       fmaxf(1, radius * 0.12f), Fade(light, 0.76f));
+            for (int plume = 0; plume < 3; ++plume) {
+                float wing = side * radius * (0.46f + 0.30f * plume);
+                Vector2 root = FacePoint(center, forward, radius * (0.46f - 0.27f * plume), wing * 0.59f);
+                Vector2 point = FacePoint(center, forward, radius * (-1.54f + 0.12f * plume), wing);
+                DrawLineEx(root, point, fmaxf(2, radius * 0.30f), shade);
+                DrawLineEx(root, point, fmaxf(1, radius * 0.16f), ColorLerp(gold, color, plume * 0.42f));
+            }
         }
-        Vector2 beak = FacePoint(center, forward, radius * 1.22f, 0);
-        Vector2 wing_a = FacePoint(center, forward, -radius * 0.78f, -radius);
-        Vector2 wing_b = FacePoint(center, forward, -radius * 0.78f, radius);
-        DrawTriangle(beak, wing_a, wing_b, color);
-        DrawTriangle(beak, wing_a, FacePoint(center, forward, -radius * 0.45f, 0), light);
-    } else if (pilot == PILOT_SHELL) {
+        float angle = direction * 90.0f - 90;
+        DrawPoly(center, 5, radius * 0.91f, angle, color);
+        DrawTriangle(FacePoint(center, forward, radius * 1.34f, 0),
+                     FacePoint(center, forward, radius * 0.50f, -radius * 0.30f),
+                     FacePoint(center, forward, radius * 0.50f, radius * 0.30f), gold);
+        DrawPoly(FacePoint(center, forward, -radius * 0.25f, 0), 4, radius * 0.26f, angle, gold);
+    } else if (pilot == PILOT_AEGIS) {
         float angle = (float)direction * 90 - 90;
-        DrawPoly(center, 6, radius * 1.1f, angle, shade);
-        DrawPoly(center, 6, radius * 0.88f, angle, color);
-        DrawPolyLinesEx(center, 6, radius * 0.88f, angle, fmaxf(1, radius * 0.08f), light);
+        const Color brass = {252, 213, 134, 255};
+        DrawPoly(center, 8, radius * 1.24f, angle + 22.5f, dark);
+        DrawPoly(center, 8, radius * 1.09f, angle + 22.5f, shade);
+        DrawPolyLinesEx(center, 8, radius * 1.09f, angle + 22.5f, fmaxf(1, radius * 0.075f), brass);
         for (int side = -1; side <= 1; side += 2) {
-            DrawLineEx(FacePoint(center, forward, -radius * 0.63f, side * radius * 0.38f),
-                       FacePoint(center, forward, -radius * 0.23f, side * radius * 0.17f),
-                       fmaxf(1, radius * 0.09f), shade);
+            Vector2 rear = FacePoint(center, forward, -radius * 0.76f, side * radius * 0.78f);
+            Vector2 front = FacePoint(center, forward, radius * 0.76f, side * radius * 0.75f);
+            DrawLineEx(rear, front, fmaxf(2, radius * 0.24f), color);
+            DrawCircleV(rear, fmaxf(1, radius * 0.12f), brass);
+            DrawCircleV(front, fmaxf(1, radius * 0.12f), brass);
         }
-        DrawPoly(FacePoint(center, forward, -radius * 0.44f, 0), 6, radius * 0.23f, angle, light);
+        DrawLineEx(FacePoint(center, forward, radius * 0.45f, -radius * 0.54f),
+                   FacePoint(center, forward, radius * 0.45f, radius * 0.54f),
+                   fmaxf(2, radius * 0.22f), dark);
+        DrawPoly(FacePoint(center, forward, -radius * 0.44f, 0), 4, radius * 0.24f, angle, brass);
     } else {
         DrawCircleV(center, radius * 1.04f, shade);
         DrawCircleV(FacePoint(center, forward, radius * 0.1f, 0), radius * 0.93f, color);
@@ -68,7 +79,7 @@ void ArtPilotHead(Pilot pilot, Direction direction, Vector2 center, float radius
                     radius * 0.13f, light);
     }
     for (int side = -1; side <= 1; side += 2) {
-        Vector2 eye = FacePoint(center, forward, radius * 0.38f, side * radius * 0.32f);
+        Vector2 eye = FacePoint(center, forward, radius * 0.43f, side * radius * 0.30f);
         DrawCircleV(eye, fmaxf(1, radius * 0.18f), dark);
         DrawCircleV(Offset(eye, -radius * 0.045f, -radius * 0.050f), radius * 0.065f, light);
     }
@@ -198,24 +209,24 @@ void ArtGateArrow(Vector2 center, float size, Direction direction, bool blocked)
     const Color ink = blocked ? (Color){255, 131, 124, 255} : (Color){253, 242, 146, 255};
     if (blocked) {
         for (int side = -1; side <= 1; side += 2) {
-            Vector2 a = FacePoint(center, forward, size * 0.19f, side * size * 0.13f);
-            Vector2 b = FacePoint(center, forward, size * 0.45f, -side * size * 0.13f);
+            Vector2 a = FacePoint(center, forward, -size * 0.22f, side * size * 0.22f);
+            Vector2 b = FacePoint(center, forward, size * 0.22f, -side * size * 0.22f);
             DrawLineEx(a, b, fmaxf(3, size * 0.096f), shadow);
             DrawLineEx(a, b, fmaxf(1.5f, size * 0.061f), ink);
         }
         return;
     }
-    Vector2 stem = FacePoint(center, forward, size * 0.18f, 0);
-    Vector2 neck = FacePoint(center, forward, size * 0.45f, 0);
-    float weight = fmaxf(1.7f, size * 0.07f);
-    DrawLineEx(stem, neck, weight + 2, shadow);
-    DrawTriangle(FacePoint(center, forward, size * 0.64f, 0),
-                 FacePoint(center, forward, size * 0.38f, -size * 0.17f),
-                 FacePoint(center, forward, size * 0.38f, size * 0.17f), shadow);
+    Vector2 stem = FacePoint(center, forward, -size * 0.27f, 0);
+    Vector2 neck = FacePoint(center, forward, size * 0.17f, 0);
+    float weight = fmaxf(2.5f, size * 0.13f);
+    DrawLineEx(stem, neck, weight + 3, shadow);
+    DrawTriangle(FacePoint(center, forward, size * 0.49f, 0),
+                 FacePoint(center, forward, size * 0.06f, -size * 0.29f),
+                 FacePoint(center, forward, size * 0.06f, size * 0.29f), shadow);
     DrawLineEx(stem, neck, weight, ink);
-    DrawTriangle(FacePoint(center, forward, size * 0.61f, 0),
-                 FacePoint(center, forward, size * 0.41f, -size * 0.12f),
-                 FacePoint(center, forward, size * 0.41f, size * 0.12f), ink);
+    DrawTriangle(FacePoint(center, forward, size * 0.41f, 0),
+                 FacePoint(center, forward, size * 0.10f, -size * 0.22f),
+                 FacePoint(center, forward, size * 0.10f, size * 0.22f), ink);
 }
 
 Color ArtZoneColor(Tile tile)

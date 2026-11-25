@@ -2,6 +2,7 @@
 #include "art.h"
 
 #include <math.h>
+#include <stddef.h>
 
 #define NIGHT   ((Color){10, 18, 23, 255})
 #define PANEL   ((Color){17, 29, 36, 255})
@@ -50,8 +51,8 @@ Rectangle ViewControl(Control control)
 #endif
         case FULL_SCREEN:   return (Rectangle){892, 34, 178, 42};
         case CHOOSE_COIL:
-        case CHOOSE_KITE:
-        case CHOOSE_SHELL:   return (Rectangle){526, 190 + (control - CHOOSE_COIL) * 145, 522, 128};
+        case CHOOSE_EMBER:
+        case CHOOSE_AEGIS:   return (Rectangle){526, 190 + (control - CHOOSE_COIL) * 145, 522, 128};
         case RESUME:        return (Rectangle){706, 675, 170, 36};
         case BACK_TO_SETUP: return (Rectangle){892, 675, 180, 36};
         case NEW_RUN:       return (Rectangle){353, 421, 203, 50};
@@ -187,15 +188,21 @@ static void DimensionField(const App *app, int index, const char *label)
     }
 }
 
+static const char *AbilityName(const App *app, Pilot pilot)
+{
+    const Copy names[] = {{"Brake pulse", "煞車脈衝"}, {"Flare dash", "流焰衝刺"}, {"Aegis guard", "玄甲護體"}};
+    return Local(app, names[pilot].english, names[pilot].chinese);
+}
+
 static void DrawPilotPicker(const App *app)
 {
     const struct { Copy name, style, perk; } pilots[] = {
-        {{"Coil", "線圈"}, {"Standard pace and 1 brake", "標準速度，起始 1 次煞車"},
-         {"Warp restores 1 brake per sector.", "每區可透過傳送補回 1 次煞車。"}},
-        {{"Kite", "紙鳶"}, {"Faster pace and 2 brakes", "移動較快，起始 2 次煞車"},
-         {"Chain window extends to 16 moves.", "取貨連鎖的步數上限延長至 16 步。"}},
-        {{"Shell", "甲殼"}, {"1 shield and no starting brake", "起始 1 面護盾，無煞車"},
-         {"Every 5 deliveries can rebuild an empty shield.", "每送達 5 件貨物，若無盾則補 1 面。"}}
+        {{"Coil", "線圈"}, {"Space: slow down and delay pursuit", "空白鍵：減速並拖慢雙蛇"},
+         {"First warp each stage can restore a charge.", "每關首次傳送可補回 1 格能量。"}},
+        {{"Ember", "焰羽"}, {"Space: speed up and cross debris", "空白鍵：加速並穿過障礙"},
+         {"First debris crossed each stage refills a charge.", "每關首次穿過障礙可補回 1 格能量。"}},
+        {{"Aegis", "玄甲"}, {"Space: absorb the next collision", "空白鍵：擋下下一次撞擊"},
+         {"First shield spent each stage can refill a charge.", "每關首次消耗護盾可補回 1 格能量。"}}
     };
     Box((Rectangle){504, 120, 566, 523}, 0.055f, DEEP, EDGE);
     Text(app, Local(app, "Choose a pilot", "選擇角色"), 526, 141, 29, INK);
@@ -249,7 +256,7 @@ static void DrawSetup(const App *app)
          Local(app, "B switches rule. Self-collision is a hit.", "按 B 切換。撞到蛇身也算碰撞。"),
          64, 648, 15, MUTED);
     DrawPilotPicker(app);
-    Mono(app, Local(app, "SPACE  BRAKE PULSE", "空白鍵 煞車"), 50, 686, 16, MUTED);
+    Mono(app, Local(app, "SPACE  PILOT ABILITY", "空白鍵 角色技能"), 50, 686, 16, MUTED);
     Mono(app, Local(app, "P  PAUSE", "P 暫停"), 279, 686, 16, MUTED);
     Mono(app, Local(app, "M  SOUND", "M 音效"), 410, 686, 16, MUTED);
     Mono(app, Local(app, "ENTER  LAUNCH", "Enter 開始"), 568, 686, 16, MINT);
@@ -337,7 +344,8 @@ static void DrawSnake(const App *app, BoardView board)
 {
     const Game *game = &app->game;
     Color tip = ArtPilotColor(game->pilot);
-    Color effect = game->pulse_left > 0 ? ICE : AMBER;
+    bool active = game->pulse_left > 0;
+    Color effect = active ? (game->pilot == PILOT_COIL ? ICE : tip) : AMBER;
     bool boosted = game->pulse_left > 0 || game->speed_left > 0;
     if (boosted) tip = ColorLerp(tip, effect, 0.34f);
     float radius = board.cell * 0.30f;
@@ -352,10 +360,22 @@ static void DrawSnake(const App *app, BoardView board)
         if (dx * dx + dy * dy <= board.cell * board.cell * 2.25f) {
             DrawLineEx(part, next, part_radius * 1.65f, shade);
         }
-        if (i > 0) DrawCircleV(part, part_radius, shade);
+        if (i > 0) {
+            if (game->pilot == PILOT_AEGIS) DrawPoly(part, 6, part_radius * 1.15f, 30, shade);
+            else if (game->pilot == PILOT_EMBER) DrawPoly(part, 4, part_radius * 1.16f, 0, shade);
+            else DrawCircleV(part, part_radius, shade);
+        }
         next = part;
     }
-    if (boosted) DrawRing(next, radius * 1.21f, radius * 1.31f, 0, 360, 24, Fade(effect, 0.68f));
+    if (active && game->pilot == PILOT_AEGIS) {
+        DrawPoly(next, 6, radius * 1.66f, 30, Fade(effect, 0.17f));
+        DrawPolyLinesEx(next, 6, radius * 1.66f, 30, fmaxf(1.2f, radius * 0.12f), effect);
+    } else if (active && game->pilot == PILOT_EMBER) {
+        float angle = app->clock * 260;
+        DrawRing(next, radius * 1.23f, radius * 1.54f, angle, angle + 194, 18, Fade(AMBER, 0.77f));
+    } else if (boosted) {
+        DrawRing(next, radius * 1.21f, radius * 1.31f, 0, 360, 24, Fade(effect, 0.68f));
+    }
     ArtPilotHead(game->pilot, game->direction, next, radius, tip);
 }
 
@@ -392,6 +412,8 @@ static Color FlashColor(Flash flash)
     switch (flash) {
         case FLASH_IMPACT: return CORAL;
         case FLASH_PULSE: return ICE;
+        case FLASH_DASH: return (Color){255, 121, 72, 255};
+        case FLASH_GUARD: return LILAC;
         case FLASH_SECTOR: return AMBER;
         case FLASH_GATE: return LILAC;
         case FLASH_CARGO: case FLASH_NONE: return MINT;
@@ -404,7 +426,38 @@ static bool ShowingCountdown(const App *app)
     return app->screen == READY || (app->screen == PAUSED && app->before_pause == READY);
 }
 
-static void DrawBoard(const App *app)
+static bool VisibleGateRoute(const App *app, GateArrow *arrow)
+{
+    if (app->screen == RESULT) return false;
+    Direction first = app->turn_count > 0 ? app->turns[0] : app->game.direction;
+    Direction second = app->turn_count > 1 ? app->turns[1] : first;
+    if (GameGatePreview(&app->game, first, second, arrow)) return true;
+    if (app->gate_feedback_left <= 0) return false;
+    *arrow = app->gate_feedback;
+    return true;
+}
+
+static void DrawGateRoute(BoardView board, const GateArrow *arrow)
+{
+    Vector2 entry = CenterCell(board, arrow->entry);
+    Vector2 exit = CenterCell(board, arrow->exit);
+    Vector2 gap = {exit.x - entry.x, exit.y - entry.y};
+    float size = board.cell;
+    Color signal = arrow->blocked ? CORAL : AMBER;
+    int dashes = (int)fmaxf(3, hypotf(gap.x, gap.y) / 14);
+    for (int i = 0; i < dashes; ++i) {
+        float start = (float)i / dashes;
+        float end = ((float)i + 0.48f) / dashes;
+        DrawLineEx((Vector2){entry.x + gap.x * start, entry.y + gap.y * start},
+                   (Vector2){entry.x + gap.x * end, entry.y + gap.y * end}, 2, Fade(LILAC, 0.62f));
+    }
+    DrawRing(entry, size * 0.42f, size * 0.50f, 0, 360, 28, LILAC);
+    DrawCircleV(exit, size * 0.48f, Fade(DEEP, 0.93f));
+    DrawRing(exit, size * 0.45f, size * 0.52f, 0, 360, 28, signal);
+    ArtGateArrow(exit, size, arrow->direction, arrow->blocked);
+}
+
+static void DrawBoard(const App *app, const GateArrow *route)
 {
     const Game *game = &app->game;
     BoardView board = MakeBoard(game);
@@ -429,7 +482,11 @@ static void DrawBoard(const App *app)
     DrawSnake(app, board);
     if (ShowingCountdown(app)) {
         Direction heading = app->turn_count > 0 ? app->turns[0] : game->direction;
-        ArtGateArrow(CenterCell(board, GameSegment(game, 0)), board.cell, heading, false);
+        const Vector2 forward[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        Vector2 center = CenterCell(board, GameSegment(game, 0));
+        center.x += forward[heading].x * board.cell * 0.55f;
+        center.y += forward[heading].y * board.cell * 0.55f;
+        ArtGateArrow(center, board.cell * 0.74f, heading, false);
     }
     for (int i = 0; i < PARTICLE_COUNT; ++i) {
         const Particle *particle = &app->particles[i];
@@ -438,15 +495,7 @@ static void DrawBoard(const App *app)
         Diamond(ToScreen(board, particle->position), 1 + alpha * 3.8f,
                 Fade(FlashColor(particle->style), alpha));
     }
-    if (app->screen != RESULT) {
-        GateArrow arrow;
-        Direction next = app->turn_count > 0 ? app->turns[0] : game->direction;
-        bool preview = GameGateAhead(game, next, &arrow);
-        if (preview || app->gate_feedback_left > 0) {
-            if (!preview) arrow = app->gate_feedback;
-            ArtGateArrow(CenterCell(board, arrow.exit), board.cell, arrow.direction, arrow.blocked);
-        }
-    }
+    if (route) DrawGateRoute(board, route);
     Color frame = ColorLerp(Fade(StageColor(game->stage), 0.66f),
                             FlashColor(app->flash), app->flash_left / 0.42f);
     ArtBoundary(board.rect, frame);
@@ -476,14 +525,15 @@ static void DrawBossSidebar(const App *app)
     }
     Line(813, 415, 1053, 415, 1, EDGE);
     Mono(app, TextFormat(Local(app, "SHIELDS %02d", "護盾 %02d"), game->lives), 813, 442, 16, MINT);
-    Mono(app, TextFormat(Local(app, "BRAKE %d", "煞車 %d"), game->pulse_charges), 955, 442, 16, ICE);
-    if (game->pulse_left > 0) DrawMeter(813, 473, 240, game->pulse_left / 2.5f, ICE);
+    Color energy = ArtPilotColor(game->pilot);
+    Mono(app, TextFormat(Local(app, "ENERGY %d", "能量 %d"), game->pulse_charges), 955, 442, 16, energy);
+    if (game->pulse_left > 0) DrawMeter(813, 473, 240, game->pulse_left / GameAbilityDuration(game->pilot), energy);
 
     Box((Rectangle){810, 493, 246, 142}, 0.15f, DEEP, EDGE);
     ArtExitDoor((Vector2){835, 524}, 27, app->clock);
     Text(app, Local(app, "Reach the gold door", "穿過金色終點門"), 855, 510, 21, AMBER);
     Text(app, Local(app, "Marks show their next moves.", "驚嘆號標示雙蛇下一步。"), 823, 551, 17, INK);
-    Text(app, Local(app, "Space delays both snakes.", "空白鍵可拖慢雙蛇。"), 823, 578, 18, INK);
+    Text(app, TextFormat(Local(app, "Space: %s", "空白鍵：%s"), AbilityName(app, game->pilot)), 823, 578, 18, energy);
     Text(app, Local(app, "Use pink strips to pull away.", "利用粉紅加速區拉開距離。"), 823, 603, 17, MUTED);
 }
 
@@ -511,27 +561,28 @@ static void DrawSidebar(const App *app)
     Mono(app, TextFormat(Local(app, "SHIELDS %02d", "護盾 %02d"), game->lives),
          942, 330, 16, game->lives ? MINT : MUTED);
     Line(813, 360, 1053, 360, 1, EDGE);
-    Text(app, Local(app, "Brake pulse", "煞車脈衝"), 812, 372, 25, INK);
-    Mono(app, Local(app, "SPACE", "空白鍵"), 991, 380, 16, ICE);
+    Color energy = ArtPilotColor(game->pilot);
+    Text(app, AbilityName(app, game->pilot), 812, 372, 25, INK);
+    Mono(app, Local(app, "SPACE", "空白鍵"), 991, 380, 16, energy);
     for (int i = 0; i < MAX_CHARGES; ++i) {
         Rectangle charge = {813 + (float)i * 82, 411, 75, 12};
-        Box(charge, 0.7f, i < game->pulse_charges ? ICE : DEEP,
-            i < game->pulse_charges ? ICE : EDGE);
+        Box(charge, 0.7f, i < game->pulse_charges ? energy : DEEP,
+            i < game->pulse_charges ? energy : EDGE);
     }
     if (game->pulse_left > 0) {
-        DrawMeter(813, 443, 240, game->pulse_left / 2.5f, ICE);
+        DrawMeter(813, 443, 240, game->pulse_left / GameAbilityDuration(game->pilot), energy);
     } else {
         Text(app, Local(app, "Refills at 4 cargo or a chain", "每 4 個貨物或完成連鎖可補充"), 813, 432, 17, MUTED);
     }
     Line(813, 462, 1053, 462, 1, EDGE);
     if (app->chain_notice_left > 0) {
         Mono(app, Local(app, "CHAIN COMPLETE", "連鎖完成"), 813, 473, 17, MINT);
-        Text(app, Local(app, "Brake charge restored.", "補充 1 次煞車。"), 813, 500, 17, MINT);
+        Text(app, Local(app, "Ability charge restored.", "補回 1 格技能能量。"), 813, 500, 17, MINT);
     } else {
         Mono(app, TextFormat(Local(app, "CARGO CHAIN %d/%d", "取貨連鎖 %d/%d"), game->chain_count, CHAIN_TARGET),
              813, 473, 17, game->chain_count ? MINT : MUTED);
         Text(app, game->chain_count ? TextFormat(Local(app, "Next pickup in %d moves", "剩 %d 步可完成下次取貨"), game->chain_left) :
-             TextFormat(Local(app, "Up to %d moves between pickups", "兩次取貨最多相隔 %d 步"), GameChainWindow(game)),
+             TextFormat(Local(app, "Up to %d moves between pickups", "兩次取貨最多相隔 %d 步"), CHAIN_WINDOW),
              813, 500, 16, MUTED);
     }
 
@@ -561,7 +612,7 @@ static void DrawSidebar(const App *app)
     }
 }
 
-static void DrawRunBanner(const App *app)
+static void DrawRunBanner(const App *app, const GateArrow *route)
 {
     const Game *game = &app->game;
     if (ShowingCountdown(app)) {
@@ -579,17 +630,25 @@ static void DrawRunBanner(const App *app)
         DrawCircle(192, 106, 4, ArtZoneColor(FAST_ZONE));
         Text(app, Local(app, "Fast zone", "加速區"), 204, 97, 16, ArtZoneColor(FAST_ZONE));
     }
-    if (app->game.gates_open) {
-        Text(app, Local(app, "Gate arrow shows the exit heading.", "箭頭顯示傳送出口方向。"),
-             333, 97, 16, LILAC);
+    if (route) {
+        const Copy headings[] = {{"UP / W", "向上 / W"}, {"RIGHT / D", "向右 / D"},
+                                 {"DOWN / S", "向下 / S"}, {"LEFT / A", "向左 / A"}};
+        Copy heading = headings[route->direction];
+        const char *label = route->blocked ? Local(app, "WARP EXIT BLOCKED", "傳送出口受阻") :
+                            TextFormat(Local(app, "WARP EXIT  %s", "傳送出口  %s"), Local(app, heading.english, heading.chinese));
+        Mono(app, label, 333, 97, 19, route->blocked ? CORAL : AMBER);
+    } else if (app->game.gates_open) {
+        Text(app, Local(app, "Approach a vortex to preview its exit.", "靠近漩渦即可預覽出口方向。"), 333, 97, 16, LILAC);
     }
 }
 
 static void DrawRun(const App *app)
 {
     const Game *game = &app->game;
-    DrawRunBanner(app);
-    DrawBoard(app);
+    GateArrow arrow;
+    const GateArrow *route = VisibleGateRoute(app, &arrow) ? &arrow : NULL;
+    DrawRunBanner(app, route);
+    DrawBoard(app, route);
     DrawSidebar(app);
     if (app->screen == PAUSED) {
         Mono(app, Local(app, "PAUSED", "遊戲暫停"), 50, 682, 21, AMBER);
@@ -602,10 +661,11 @@ static void DrawRun(const App *app)
          50, 686, 16, MUTED);
     Mono(app, Local(app, "WASD / ARROWS  STEER", "WASD / 方向鍵移動"), 222, 686, 16, MUTED);
     Mono(app, Local(app, "P  PAUSE", "P 暫停"), 486, 686, 16, MUTED);
-    if (game->stage == CAMPAIGN_STAGES) {
-        Mono(app, Local(app, "SPACE  DELAY VIPERS", "空白鍵 拖慢雙蛇"), 650, 686, 16, ICE);
-    } else if (game->exit.x >= 0) {
+    if (game->stage != CAMPAIGN_STAGES && game->exit.x >= 0) {
         Mono(app, Local(app, "EXIT OPEN", "出口已開啟"), 650, 686, 16, AMBER);
+    } else {
+        Mono(app, TextFormat(Local(app, "SPACE  %s", "空白鍵：%s"), AbilityName(app, game->pilot)),
+             650, 686, 16, ArtPilotColor(game->pilot));
     }
     Mono(app, app->muted ? Local(app, "M  SOUND OFF", "M 音效關閉") :
          Local(app, "M  SOUND ON", "M 音效開啟"), 938, 686, 16, MUTED);

@@ -448,7 +448,6 @@ static void AnnounceDelivery(App *app)
     }
     Burst(app, head, FLASH_CARGO, 14);
     AudioPlay(app, NOTE_CARGO);
-    if (game->passive_triggered) AudioPlay(app, NOTE_PASSIVE);
     if (game->last_booster != BOOST_NONE) AudioPlay(app, NOTE_BOOST);
     switch (game->last_booster) {
         case BOOST_SPEED:
@@ -461,10 +460,8 @@ static void AnnounceDelivery(App *app)
             Announce(app, "Extra Life", "額外生命", "One collision shield stored.", "獲得 1 面防撞護盾。", 3.4f);
             break;
         case BOOST_NONE:
-            if (game->passive_triggered) {
-                Announce(app, "Armor rebuilt", "護盾再生", "Shell restored one shield.", "甲殼補回 1 面護盾。", 3.4f);
-            } else if ((game->cleared_cargo + game->delivered) % 4 == 0 && !game->chain_reward) {
-                Announce(app, "Pulse recharge", "煞車補充", "Brake charge restored.", "補充 1 次煞車。", 2.4f);
+            if ((game->cleared_cargo + game->delivered) % 4 == 0 && !game->chain_reward) {
+                Announce(app, "Ability recharge", "技能充能", "One charge restored.", "補回 1 格能量。", 2.4f);
             }
             break;
     }
@@ -518,10 +515,16 @@ static void TakeStep(App *app)
     Tile previous_zone = GamePaceTile(game);
     Step result = GameStep(game, PopTurn(app));
     switch (result) {
-        case STEP_MOVED: PlayZoneStep(app, previous_zone); break;
+        case STEP_MOVED:
+            PlayZoneStep(app, previous_zone);
+            if (game->passive_triggered) {
+                AudioPlay(app, NOTE_PASSIVE);
+                Announce(app, "Ember recharge", "焰羽充能", "First debris crossed.", "首次穿過障礙，補回能量。", 2.3f);
+            }
+            break;
         case STEP_WARPED:
-            app->gate_feedback = (GateArrow){GameSegment(game, 0), game->direction, false};
-            app->gate_feedback_left = 1.25f;
+            app->gate_feedback = (GateArrow){game->warp_entry, GameSegment(game, 0), game->direction, false};
+            app->gate_feedback_left = 1.45f;
             Burst(app, game->warp_entry, FLASH_GATE, 18);
             Burst(app, GameSegment(game, 0), FLASH_GATE, 18);
             AudioPlay(app, NOTE_GATE);
@@ -560,7 +563,18 @@ static void TakeStep(App *app)
             app->gate_feedback_left = 0;
             Burst(app, game->impact, FLASH_IMPACT, 24);
             PlayImpact(app);
+            if (game->passive_triggered) {
+                AudioPlay(app, NOTE_PASSIVE);
+                Announce(app, "Aegis recharge", "玄甲充能", "One charge restored.", "消耗護盾後補回能量。", 2.8f);
+            }
             ReadyRound(app, 1.6f, true);
+            break;
+        case STEP_GUARDED:
+            app->gate_feedback_left = 0;
+            Burst(app, game->impact, FLASH_GUARD, 30);
+            AudioPlay(app, NOTE_GUARD_HIT);
+            Announce(app, "Impact absorbed", "已擋下撞擊", "Your shields are intact.", "保留原有護盾。", 3.0f);
+            ReadyRound(app, 1.1f, false);
             break;
         case STEP_LOST:
         case STEP_WON:
@@ -596,6 +610,29 @@ static void AdvanceMotion(App *app, float remaining)
     }
 }
 
+static void PlayAbility(App *app)
+{
+    Cell head = GameSegment(&app->game, 0);
+    switch (app->game.pilot) {
+        case PILOT_COIL:
+            Announce(app, "Brake pulse", "煞車脈衝", "Slower for 2.5 seconds.", "減速 2.5 秒。", 2.5f);
+            Burst(app, head, FLASH_PULSE, 14);
+            AudioPlay(app, NOTE_PULSE);
+            break;
+        case PILOT_EMBER:
+            Announce(app, "Flare dash", "流焰衝刺", "Dash through debris.", "衝刺時可穿過障礙。", 1.8f);
+            Burst(app, head, FLASH_DASH, 22);
+            AudioPlay(app, NOTE_DASH);
+            break;
+        case PILOT_AEGIS:
+            Announce(app, "Aegis guard", "玄甲護體", "Absorbs one hit for 4s.", "4 秒內擋下一次撞擊。", 4.0f);
+            Burst(app, head, FLASH_GUARD, 18);
+            AudioPlay(app, NOTE_GUARD);
+            break;
+        case PILOT_COUNT: break;
+    }
+}
+
 static void RunFrame(App *app, const Input *input, float elapsed)
 {
     bool pause = Pressed(input, KEY_P) || Pressed(input, KEY_ESCAPE);
@@ -606,6 +643,7 @@ static void RunFrame(App *app, const Input *input, float elapsed)
         return;
     }
     ReadTurns(app, input);
+    if (Pressed(input, KEY_SPACE) && GamePulse(&app->game)) PlayAbility(app);
     if (app->screen == READY) {
         app->ready_time -= elapsed;
         if (app->ready_time > 0) return;
@@ -614,12 +652,6 @@ static void RunFrame(App *app, const Input *input, float elapsed)
         TakeStep(app);
         if (app->screen != PLAY) return;
     }
-    if (Pressed(input, KEY_SPACE) && GamePulse(&app->game)) {
-        Announce(app, "Brake pulse", "煞車脈衝", "Slower for 2.5 seconds.", "減速 2.5 秒。", 2.5f);
-        Burst(app, GameSegment(&app->game, 0), FLASH_PULSE, 14);
-        AudioPlay(app, NOTE_PULSE);
-    }
-
     AdvanceMotion(app, elapsed);
 }
 
