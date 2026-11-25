@@ -6,7 +6,7 @@ Weave a cargo snake through speed zones, take a warp shortcut, and deliver the f
 
 | Student ID | Contribution (parts worked on) |
 | --- | --- |
-| F64134035 | Solo project scope covering map and boosters, sector and brake systems, interface and sound, testing, builds, and submission materials. |
+| F64134035 | Solo project scope covering maps and boosters, stages and pilot abilities, interface and sound, testing, builds, and submission materials. |
 
 ## Links
 
@@ -64,7 +64,7 @@ The build also discovers an activated SDK in `.tools/emsdk`. Open `http://127.0.
 | Choose the body rule | Click **Body overlap** or **Classic**, or press B on the setup screen |
 | Launch | Enter or **Launch run** |
 | Steer | W / A / S / D or arrow keys |
-| Brake pulse | Space |
+| Use the selected pilot's ability | Space |
 | Pause or resume | P or Esc. The pause strip offers **Resume** and **Setup** below the board |
 | Full screen | F or **Full screen** in either build. F11 also works on Windows |
 | Toggle sound | M |
@@ -92,11 +92,11 @@ English is the first-launch default. Choose Traditional Chinese in the header to
 - **Four cargo stages and a final chase.** Each stage start draws a new player position and heading. The first board starts clear, and later cargo stages add debris and shorten the movement interval. A breadth-first search keeps the floor connected with at least two exits per floor tile. A second search places the cargo exit after the last pickup. The map buffers reserve space for both the chosen cargo dimensions and the larger chase. R retries the current stage with a new layout after a loss. A shield returns the player to the same protected starting lane.
 - **Twin Vipers.** Red Iron Viper tends to follow the player, while blue Frost Viper is more likely to aim ahead. They start on different flanks, score legal turns, and sample among similar scores. Matching warning tiles show their committed moves. The two snakes reserve different cells. Hitting either snake or its marked next cell costs a shield. In the chase, both pursuers, the exit, barriers, speed strips and the warp pair start in new positions. The finish door is open from the start, and the floor remains connected with the warp pair excluded.
 - **Speed zones.** Blue floor strips lengthen the step interval by 32%. Pink strips shorten it by 24% and make both Vipers hold while the player's head is on pink. The pace effects compose with brake pulses and speed boosters. Each strip has an entry cue and a shorter cue on every following step within the strip.
-- **Body overlap.** The default rule lets the head cross its own body, including at a gate exit. Walls and debris count as collisions in both modes. Choose Classic to play with the assignment's self-collision rule.
-- **Brake pulse.** Slow movement for 2.5 active seconds. Begin with one charge and restore one every four deliveries, up to three. Brake and speed modifiers can overlap and pause together.
-- **Cargo chains.** Collect three cargo with at most 12 moves between consecutive pickups to earn an additional brake charge. The HUD counts down the moves until the chain expires. A shield rescue resets the chain.
-- **Relay gates.** Stages 3 and 4 can place two linked violet gates. The chase has a randomly placed pair that the player can use while the Vipers go around. Before entry, a gold arrow on the paired gate shows the projected exit heading. The arrow stays briefly after the snake emerges. In Classic, a red cross marks a body-blocked path.
-- **Three pilot passives.** Coil can recover one brake charge from a successful warp per stage. Kite starts faster with two brakes and has 16 moves between pickups to preserve a chain. Shell starts with an extra shield and can restore one on every fifth delivery when its shield count is empty. Every pilot begins the chase with at least two shields and one brake. Space delays both pursuers for two steps.
+- **Body overlap.** The default rule lets the head cross its own body, including at a gate exit. Choose Classic to include self-collisions. Walls and debris are hazards in both modes, and Ember can phase through debris while dashing.
+- **Pilot abilities.** Space uses one energy charge. Coil slows movement for 2.5 seconds and delays both Vipers for two steps. Ember speeds up and phases through debris for 1.8 seconds. Aegis can absorb one hit in a four-second window, returning to the launch lane with regular shields intact. Each ability has its own animation and sound.
+- **Cargo chains.** Collect three cargo with at most 12 moves between consecutive pickups to earn an ability charge. Every four deliveries also restore a charge, up to three. The HUD counts down the moves until the chain expires. A rescue resets the chain.
+- **Relay gates.** Stages 3 and 4 can place two linked violet gates. The chase has a randomly placed pair that the player can use while the Vipers go around. When the next one or two moves lead into a gate, a dashed line connects the highlighted entrance to the exit. A large gold arrow and a direction label show the heading. The cue stays briefly after the warp. In Classic, a coral cross marks a body-blocked route.
+- **Pilot recharge traits.** Coil can recover energy on its first warp each stage. Ember starts with two charges and can recover one the first time it dashes through debris in a stage. Aegis starts with an extra regular shield and can recover an energy charge when it first spends a regular shield in a stage.
 - **Animated board art.** Procedurally drawn barricades have alternating warning stripes and blinking lights. Stripes along the rim mark the boundary, and the relay gates animate as rotating vortices.
 - **Scalable display.** Windows supports resizable and borderless full-screen play. The Web player supports full screen and increases its drawing resolution on larger and high-DPI displays. The layout keeps the board and larger HUD text in proportion.
 - **Continuous movement and audio.** The snake moves throughout each grid interval, with timing accounting for changes in terrain and timed effects. Digits, accepted turns, selection, editing, pause, and resume have distinct synthesized cues. Collisions, gates, zones, and deliveries have their own event sounds.

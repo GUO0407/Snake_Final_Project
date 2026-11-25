@@ -16,7 +16,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 0:00–0:40 · What the player does
 
-“This is Wiggle Express. I collect cargo and drive through the gold exit in each of the first four stages. In the final stage, I have to reach the gold door while two Vipers chase me. Coil can recharge by warping, Kite keeps cargo chains alive for longer, and Shell rebuilds shields from deliveries. I will choose Coil and Classic on an eleven by seven field. WASD steers, amber cargo awards a random booster, and Space activates a brake pulse.”
+“This is Wiggle Express. I collect cargo and drive through the gold exit in each of the first four stages. In the final stage, I have to reach the gold door while two Vipers chase me. Coil has a brake, Ember dashes through debris, and Aegis can absorb one collision. I will choose Coil and Classic on an eleven by seven field. WASD steers, amber cargo awards a random booster, and Space activates the selected pilot’s ability.”
 
 ## 0:40–1:35 · Entry point and structure
 
@@ -48,7 +48,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 “Every stage samples a starting position and heading with two free tiles ahead. The first stage has a clear map, and later stages shorten the step interval and add debris. I undo a rock if it disconnects the board or leaves a floor tile with fewer than two exits. After the last pickup, `OpenStageExit` finds a nearby exit. Entering it reuses the five buffers. The chase rebuilds the row pointers for the larger arena and places its finish across from the launch side.
 
-“The violet gates in Stages 3 and 4 are paired shortcuts. `GameGateAhead` uses the next queued turn to preview the paired exit and heading. Coil can gain one brake charge from a warp each stage. Kite extends the chain window from twelve moves to sixteen, and Shell can restore an empty shield on every fifth delivery.
+“The violet gates in Stages 3 and 4 are paired shortcuts. `GameGatePreview` uses up to two queued turns to predict the entry and exit. The renderer joins the gates and displays a large direction arrow. In `GamePulse`, the chosen pilot determines the duration, and the movement and collision functions apply the corresponding effect. Coil’s warp, Ember’s first debris crossing, and Aegis’s first regular shield spent can each refill one charge per stage.
 
 “In Stage 5, both pursuers score turns by distance and space to turn. Frost Viper is more likely to project ahead of the player. Each stores its choice for the next tick and avoids the other’s occupied and reserved cells. The red and blue tiles show those choices. Pink strips and a brake delay both snakes. The violet pair offers a shortcut, and stepping into the open gold door wins.”
 

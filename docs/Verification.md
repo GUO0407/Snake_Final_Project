@@ -8,7 +8,7 @@ This check maps the course rubric to source files, local test results, and submi
 | Booster system | 20% | `ApplyBooster`, `Crash`, and `GameInterval`. Tests activate all three random outcomes, check speed expiry and size reduction, and exercise shield recovery. | Implemented and locally tested. |
 | Functions | 10% | `src/main.c` delegates initialization, frame dispatch and cleanup. The rules, app, view and audio live in separate files. | Source checked. Explain the structure in the walkthrough. |
 | Pointers | 10% | `Game` owns five explicit `malloc` allocations. Map rows alias contiguous tile storage. State passes by pointer. Project C files declare no file-scope data. | Source and core symbols checked. Show ownership in the walkthrough. |
-| Advanced Part | 15% | Five-stage campaign, randomized launch positions and terrain, path-aware exits, two distinct pursuers with color-coded warnings, checkpoint retry, full-step interpolation, three pilot passives, speed strips, bilingual UI, portals, brake pulses, cargo chains, and scalable display. | Implemented. Explain the algorithms and tools during the walkthrough. |
+| Advanced Part | 15% | Five-stage campaign, randomized launch positions and terrain, path-aware exits, two distinct pursuers, checkpoint retry, full-step interpolation, three pilot abilities and recharge traits, speed strips, bilingual UI, two-step warp previews, cargo chains, and scalable display. | Implemented. Explain the algorithms and tools during the walkthrough. |
 | Architecture and comments | 5% | Comments explain ownership, random sampling, the tail exception, fractional tick timing, and audio generation. | Source reviewed and compiled with strict warnings. |
 | GitHub repository | 5% | Private repository with staged commits, English README, solo contribution table, build commands and supporting docs. | Pushed. Hosted links and TA access remain submission steps. |
 | Gameplay through itch.io | 5% | `dist/SignalCoil-HTML5.zip` has a root `index.html` and self-contained release files. | Local browser build checked. Hosted preview and class jam entry pending. |
@@ -16,7 +16,7 @@ This check maps the course rubric to source files, local test results, and submi
 
 ## Core rules
 
-All thirteen core suites passed with GCC and with WebAssembly under Node. The original eleven cover 320 seeded layouts, both collision modes, boosters, recovery, winning, gate placement and heading, pace timing, and the three pilot passives.
+All thirteen core suites passed with GCC and with WebAssembly under Node. The model checks 320 seeded layouts, both collision modes, boosters, recovery, winning, gate placement and heading, pace timing, and the three pilot abilities and recharge traits. Targeted cases verify an exit after two queued turns, Ember's unchanged debris and expired dash, and Aegis preserving regular shields on a guarded impact.
 
 The campaign suite verifies 80 seeded layout and rule combinations. It checks all four starting headings in each stage, safe launch cells, varied exits and warp positions, and allocation reuse on the 24 × 16 chase board. A targeted case verifies that an adjacent vortex can become a cargo-stage exit when it is the only way forward. The chase suite verifies two planned moves, contested tiles, collisions with each pursuer, a shared brake delay, terrain effects, warping, victory, and retry. A separate native routing check completed the first four stages in 200 generated campaigns without replacing cargo.
 
@@ -53,6 +53,8 @@ Chrome captures confirmed that the board and HUD stay pixel-identical when pausi
 Chrome checks simulated composition key events with `key` set to `Process`, legacy key code 229, and a physical `code`. They verified language, pilot, body rule and sound changes, digit and keypad editing, launch at 5 × 7, pause, resume and return to setup. WASD, Space and R reached the C input queue. Chrome also verified full screen through F with `key` set to `Process` and checked that ordinary key presses still worked.
 
 The release was played locally in Chrome on an 8 × 7 cargo board and a 24 × 16 chase board. The run crossed all four cargo exits and verified different starts, both Traditional Chinese pursuer portraits, separate warnings, and a shared brake delay. R after a loss generated a new chase layout and retained the four completed stages. The run then escaped through the randomized gold door using physical shortcuts with simulated composition events. `dist/evidence/twin-vipers-01-arena.png` and `dist/evidence/twin-vipers-02-escape.png` show the two warnings and victory. Both release archives matched their built files, and a separate Windows copy launched and closed normally.
+
+For the pilot update, Chrome activated all three abilities with Space and checked their 2.5, 1.8, and 4.0 second durations before the countdown completed. Aegis then collided and returned to its launch lane with the same shield count. A separate playthrough reached Stage 3, showed a left-facing warp preview, and emerged at the paired exit facing left. `dist/evidence/pilot-abilities-01-roster.png` and `dist/evidence/pilot-abilities-02-portal.png` show the Traditional Chinese roster and portal preview. The rebuilt archives matched their files, and the packaged Windows executable launched and closed normally.
 
 ## Live-change rehearsal
 

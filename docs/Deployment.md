@@ -12,17 +12,17 @@
 
 **Short description**
 
-Steer a cargo snake through a debris field and use limited brake pulses to survive three rising sectors.
+Collect cargo, steer through four exits, and escape the Twin Vipers in a five-stage Snake campaign.
 
 **Description**
 
-Choose Coil, Kite, or Shell to pilot a flexible carrier through the relay field. Take the blue slow lanes for a tight turn or race through the pink speed strips. Amber cargo may speed you up, trim your tail, or grant a shield. Chain three quick deliveries to refill the brake, then route through the violet vortices when Sector 2 opens. Deliver the full manifest to bring the relay online.
+Choose Coil, Ember, or Aegis and collect cargo to unlock each stage's gold door. Amber cargo may speed you up, trim your tail, or grant a shield. Chain three quick deliveries to refill your ability. The final stage has two Vipers and a 24 × 16 arena with a randomly placed finish door.
 
-Type your grid width and length to begin. Use WASD or the arrow keys to steer, Space to brake, P to pause, M to toggle sound, and F for full screen. Press L to switch between English and Traditional Chinese. A 5 × 7 field makes for a short first run.
+Type your grid width and length for the first four stages. Use WASD or the arrow keys to steer, Space for your pilot ability, P to pause, M to toggle sound, and F for full screen. Press L to switch between English and Traditional Chinese.
 
-Coil recharges a brake through a gate once per sector. Kite has a longer cargo-chain window. Shell can rebuild a spent shield after every five deliveries.
+Coil brakes and delays the Vipers. Ember dashes through debris. Aegis can absorb one hit and return to the launch lane with regular shields intact.
 
-Body overlap lets you cross your own trail. Choose Classic to include self-collisions. When a move is aimed into a violet gate, the arrow at the paired gate shows the exit heading.
+Body overlap lets you cross your own trail. Choose Classic to include self-collisions. When approaching a violet gate, follow the dashed connection and the gold arrow to see which way the snake will face on exit.
 
 ## Before submission
 
