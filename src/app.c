@@ -96,7 +96,7 @@ static bool Pressed(const Input *input, int key)
     return false;
 }
 
-static const char *LocalPath(const char *file)
+const char *AppPath(const char *file)
 {
 #ifdef __EMSCRIPTEN__
     return TextFormat("/%s", file);
@@ -111,7 +111,7 @@ static int ReadBest(void)
 #ifdef __EMSCRIPTEN__
     score = ReadBrowserBest();
 #else
-    FILE *file = fopen(LocalPath("wiggle-express-campaign-best.txt"), "r");
+    FILE *file = fopen(AppPath("wiggle-express-campaign-best.txt"), "r");
     if (file) {
         if (fscanf(file, "%d", &score) != 1) score = 0;
         fclose(file);
@@ -128,7 +128,7 @@ static void SaveBest(App *app)
 #ifdef __EMSCRIPTEN__
     WriteBrowserBest(app->best);
 #else
-    FILE *file = fopen(LocalPath("wiggle-express-campaign-best.txt"), "w");
+    FILE *file = fopen(AppPath("wiggle-express-campaign-best.txt"), "w");
     if (file) {
         fprintf(file, "%d\n", app->best);
         fclose(file);
@@ -138,7 +138,7 @@ static void SaveBest(App *app)
 
 static Font LoadTypeface(const char *file, int size)
 {
-    const char *path = LocalPath(file);
+    const char *path = AppPath(file);
     if (!FileExists(path)) return GetFontDefault();
     Font font = LoadFontEx(path, size, NULL, 95);
     if (!IsFontValid(font)) return GetFontDefault();
@@ -148,13 +148,13 @@ static Font LoadTypeface(const char *file, int size)
 
 static Font LoadChineseTypeface(void)
 {
-    char *glyphs = LoadFileText(LocalPath("assets/chinese-glyphs.txt"));
+    char *glyphs = LoadFileText(AppPath("assets/chinese-glyphs.txt"));
     if (!glyphs) return GetFontDefault();
     int count = 0;
     int *codepoints = LoadCodepoints(glyphs, &count);
     Font font = GetFontDefault();
     if (codepoints && count > 0) {
-        font = LoadFontEx(LocalPath("assets/SignalCoilTC.ttf"), 56, codepoints, count);
+        font = LoadFontEx(AppPath("assets/SignalCoilTC.ttf"), 56, codepoints, count);
         if (IsFontValid(font)) SetTextureFilter(font.texture, TEXTURE_FILTER_BILINEAR);
     }
     if (codepoints) UnloadCodepoints(codepoints);
@@ -167,7 +167,7 @@ static bool ReadLanguage(void)
 #ifdef __EMSCRIPTEN__
     return ReadBrowserLanguage();
 #else
-    FILE *file = fopen(LocalPath("signal-coil-language.txt"), "r");
+    FILE *file = fopen(AppPath("signal-coil-language.txt"), "r");
     if (!file) return false;
     bool chinese = fgetc(file) == '1';
     fclose(file);
@@ -191,7 +191,7 @@ static void ToggleLanguage(App *app)
     ApplyLanguage(app);
     AudioUI(app, NOTE_UI_LANGUAGE);
 #ifndef __EMSCRIPTEN__
-    FILE *file = fopen(LocalPath("signal-coil-language.txt"), "w");
+    FILE *file = fopen(AppPath("signal-coil-language.txt"), "w");
     if (file) {
         fputc(app->chinese ? '1' : '0', file);
         fclose(file);
@@ -217,6 +217,8 @@ bool AppInit(App *app)
     app->sans = LoadTypeface("assets/SpaceGrotesk.ttf", 66);
     app->mono = LoadTypeface("assets/SpaceMono.ttf", 36);
     app->chinese_font = LoadChineseTypeface();
+    app->elemental_art = LoadTexture(AppPath("assets/elemental-atlas.png"));
+    if (IsTextureValid(app->elemental_art)) SetTextureFilter(app->elemental_art, TEXTURE_FILTER_BILINEAR);
     app->chinese = app->chinese_font.texture.id != GetFontDefault().texture.id && ReadLanguage();
     ApplyLanguage(app);
     strcpy(app->dimensions[0], "16");
@@ -230,6 +232,7 @@ void AppDestroy(App *app)
 {
     GameDestroy(&app->game);
     AudioStop(app);
+    if (IsTextureValid(app->elemental_art)) UnloadTexture(app->elemental_art);
     if (app->chinese_font.texture.id != GetFontDefault().texture.id) UnloadFont(app->chinese_font);
     if (app->mono.texture.id != GetFontDefault().texture.id) UnloadFont(app->mono);
     if (app->sans.texture.id != GetFontDefault().texture.id) UnloadFont(app->sans);
@@ -529,7 +532,11 @@ static void TakeStep(App *app)
     Game *game = &app->game;
     Tile previous_zone = GamePaceTile(game);
     int previous_windup[BOSS_COUNT];
-    for (int i = 0; i < BOSS_COUNT; ++i) previous_windup[i] = game->attacks[i].windup;
+    int previous_ultimate[BOSS_COUNT];
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        previous_windup[i] = game->attacks[i].windup;
+        previous_ultimate[i] = game->ultimates[i].windup;
+    }
     Step result = GameStep(game, PopTurn(app));
     if (game->stage == CAMPAIGN_STAGES) {
         for (int i = 0; i < BOSS_COUNT; ++i) {
@@ -539,6 +546,12 @@ static void TakeStep(App *app)
             } else if (previous_windup[i] > 0 && attack->windup == 0 && attack->life > 0) {
                 AudioPlay(app, i == BOSS_IRON ? NOTE_FIRE_CAST : NOTE_ICE_CAST);
             }
+            const Ultimate *ultimate = &game->ultimates[i];
+            if (previous_ultimate[i] == 0 && ultimate->windup > 0) {
+                AudioPlay(app, i == BOSS_IRON ? NOTE_METEOR_VOICE : NOTE_ICE_AGE_VOICE);
+            } else if (previous_ultimate[i] > 0 && ultimate->windup == 0 && ultimate->life > 0) {
+                AudioPlay(app, i == BOSS_IRON ? NOTE_METEOR_VOLCANO : NOTE_ICE_AGE);
+            }
         }
     }
     switch (result) {
@@ -546,7 +559,12 @@ static void TakeStep(App *app)
             PlayZoneStep(app, previous_zone);
             if (game->passive_triggered) {
                 AudioPlay(app, NOTE_PASSIVE);
-                Announce(app, "Ember recharge", "焰羽充能", "First debris crossed.", "首次穿過障礙，補回能量。", 2.3f);
+                if (game->pilot == PILOT_AEGIS) {
+                    Burst(app, GameSegment(game, 0), FLASH_GUARD, 14);
+                    Announce(app, "Terrain charge", "地形蓄能", "Three tiles restored a charge.", "沿速度帶走三步，補回能量。", 2.3f);
+                } else {
+                    Announce(app, "Ember recharge", "焰羽充能", "First debris crossed.", "首次穿過障礙，補回能量。", 2.3f);
+                }
             }
             break;
         case STEP_WARPED:
@@ -590,10 +608,6 @@ static void TakeStep(App *app)
             app->gate_feedback_left = 0;
             Burst(app, game->impact, FLASH_IMPACT, 24);
             PlayImpact(app);
-            if (game->passive_triggered) {
-                AudioPlay(app, NOTE_PASSIVE);
-                Announce(app, "Aegis recharge", "玄甲充能", "One charge restored.", "消耗護盾後補回能量。", 2.8f);
-            }
             ReadyRound(app, 1.6f, true);
             break;
         case STEP_GUARDED:

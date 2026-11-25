@@ -12,7 +12,9 @@ void ArtGateArrow(Vector2 center, float size, Direction direction, bool blocked)
 void ArtExitDoor(Vector2 center, float size, float clock);
 void ArtBossHead(Direction direction, Vector2 center, float radius, Color accent);
 void ArtBossWarning(Vector2 center, float size, float clock, Color accent);
-void ArtBossAttack(Vector2 center, float size, float clock, bool frost, bool warning);
+typedef enum { ELEMENT_CRYSTAL, ELEMENT_LAVA, ELEMENT_METEOR } ElementSprite;
+void ArtElement(Texture2D atlas, ElementSprite sprite, Vector2 center, float size, Color tint);
+void ArtBossAttack(Texture2D atlas, Vector2 center, float size, float clock, bool frost, bool warning);
 Color ArtZoneColor(Tile tile);
 void ArtZone(Vector2 center, float size, Tile tile);
 void ArtBoundary(Rectangle board, Color signal);

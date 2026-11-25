@@ -68,7 +68,10 @@ void ArtPilotHead(Pilot pilot, Direction direction, Vector2 center, float radius
         DrawLineEx(FacePoint(center, forward, radius * 0.45f, -radius * 0.54f),
                    FacePoint(center, forward, radius * 0.45f, radius * 0.54f),
                    fmaxf(2, radius * 0.22f), dark);
-        DrawPoly(FacePoint(center, forward, -radius * 0.44f, 0), 4, radius * 0.24f, angle, brass);
+        Vector2 core = FacePoint(center, forward, -radius * 0.39f, 0);
+        DrawPoly(core, 6, radius * 0.32f, angle, brass);
+        DrawPoly(core, 6, radius * 0.23f, angle, dark);
+        DrawCircleV(core, fmaxf(1.0f, radius * 0.16f), (Color){151, 246, 234, 255});
     } else {
         DrawCircleV(center, radius * 1.04f, shade);
         DrawCircleV(FacePoint(center, forward, radius * 0.1f, 0), radius * 0.93f, color);
@@ -157,7 +160,16 @@ void ArtBossWarning(Vector2 center, float size, float clock, Color accent)
     DrawCircleV(Offset(center, 0, size * 0.17f), fmaxf(1, size * 0.05f), accent);
 }
 
-void ArtBossAttack(Vector2 center, float size, float clock, bool frost, bool warning)
+void ArtElement(Texture2D atlas, ElementSprite sprite, Vector2 center, float size, Color tint)
+{
+    if (!IsTextureValid(atlas)) return;
+    float column = atlas.width / 3.0f;
+    Rectangle source = {column * sprite + 1, 0, column - 2, (float)atlas.height};
+    Rectangle target = {center.x - size * 0.5f, center.y - size * 0.5f, size, size};
+    DrawTexturePro(atlas, source, target, (Vector2){0, 0}, 0, tint);
+}
+
+void ArtBossAttack(Texture2D atlas, Vector2 center, float size, float clock, bool frost, bool warning)
 {
     Color accent = frost ? (Color){117, 238, 255, 255} : (Color){255, 172, 68, 255};
     Rectangle tile = {center.x - size * 0.44f, center.y - size * 0.44f, size * 0.88f, size * 0.88f};
@@ -170,6 +182,22 @@ void ArtBossAttack(Vector2 center, float size, float clock, bool frost, bool war
             float x = i * size * 0.13f;
             DrawLineEx(Offset(center, x - size * 0.09f, size * 0.17f),
                        Offset(center, x + size * 0.09f, -size * 0.17f), edge, Fade(accent, alpha));
+        }
+        return;
+    }
+    if (IsTextureValid(atlas)) {
+        float glow = 0.35f + 0.13f * sinf(clock * (frost ? 5 : 13));
+        DrawRectangleRounded(tile, 0.26f, 4, Fade(accent, 0.29f));
+        DrawCircleGradient((int)center.x, (int)center.y, size * 0.68f, Fade(accent, glow), Fade(accent, 0));
+        Vector2 art = Offset(center, 0, frost ? -size * 0.09f : 0);
+        float scale = frost ? 1.10f : 1.10f + 0.09f * sinf(clock * 15);
+        ArtElement(atlas, frost ? ELEMENT_CRYSTAL : ELEMENT_LAVA, art, size * scale, WHITE);
+        if (!frost) {
+            for (int i = 0; i < 4; ++i) {
+                float age = fmodf(clock * 1.9f + i * 0.27f, 1);
+                Vector2 spark = Offset(center, (i - 1.5f) * size * 0.17f, -size * age * 0.65f);
+                DrawCircleV(spark, fmaxf(1, size * 0.075f * (1 - age)), Fade(accent, 1 - age));
+            }
         }
         return;
     }

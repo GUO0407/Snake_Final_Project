@@ -1,0 +1,11 @@
+Wiggle Express elemental audio
+
+Ice and magma effects were synthesized for this project with scripts/make_element_audio.py.
+The two original Japanese callouts were synthesized with Open JTalk using the HTS voice
+NIT ATR503 M001 (v1.05), released by the HTS Working Group. The output was trimmed,
+resampled, pitch-adjusted and mixed with an echo for the game.
+
+Voice model copyright (c) 2003-2012 Nagoya Institute of Technology, Department of Computer Science,
+and (c) 2003-2008 Tokyo Institute of Technology, Interdisciplinary Graduate School of Science and Engineering.
+Model license: Creative Commons Attribution 3.0 Unported, https://creativecommons.org/licenses/by/3.0/
+Model and authors: https://sourceforge.net/projects/open-jtalk/files/HTS%20voice/hts_voice_nitech_jp_atr503_m001-1.05/

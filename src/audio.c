@@ -31,6 +31,21 @@ static Sound MakeCue(Tone tone)
     return sound;
 }
 
+static const char *ElementCue(Cue cue)
+{
+    switch (cue) {
+        case NOTE_FIRE_WARN: return "assets/audio/magma-warn.wav";
+        case NOTE_FIRE_CAST: case NOTE_FIRE_IMPACT: return "assets/audio/magma-flow.wav";
+        case NOTE_ICE_WARN: return "assets/audio/ice-warn.wav";
+        case NOTE_ICE_CAST: case NOTE_ICE_IMPACT: return "assets/audio/ice-crack.wav";
+        case NOTE_METEOR_VOICE: return "assets/audio/meteor-call.wav";
+        case NOTE_ICE_AGE_VOICE: return "assets/audio/ice-age-call.wav";
+        case NOTE_METEOR_VOLCANO: return "assets/audio/meteor-volcano.wav";
+        case NOTE_ICE_AGE: return "assets/audio/ice-age.wav";
+        default: return NULL;
+    }
+}
+
 void AudioStart(App *app)
 {
     if (app->audio_ready || app->muted) return;
@@ -84,15 +99,12 @@ void AudioStart(App *app)
         [NOTE_TURN_WEST]    = {650, 520, 0.050f, 0.09f, 0.01f, 3400},
         [NOTE_EXIT_OPEN]    = {510, 1280, 0.48f, 0.51f, 0.02f, 8400},
         [NOTE_BOSS_INTRO]   = {260, 72, 0.66f, 0.61f, 0.26f, 10000},
-        [NOTE_BOSS_IMPACT]  = {220, 58, 0.31f, 0.57f, 0.58f, 9900},
-        [NOTE_FIRE_WARN]    = {140, 390, 0.28f, 0.10f, 0.12f, 7300},
-        [NOTE_FIRE_CAST]    = {610, 152, 0.41f, 0.13f, 0.57f, 9900},
-        [NOTE_FIRE_IMPACT]  = {205, 66,  0.36f, 0.45f, 0.67f, 10000},
-        [NOTE_ICE_WARN]     = {880, 1200, 0.32f, 0.37f, 0.03f, 7300},
-        [NOTE_ICE_CAST]     = {1380, 480, 0.34f, 0.55f, 0.26f, 8800},
-        [NOTE_ICE_IMPACT]   = {1000, 215, 0.29f, 0.40f, 0.53f, 9800}
+        [NOTE_BOSS_IMPACT]  = {220, 58, 0.31f, 0.57f, 0.58f, 9900}
     };
-    for (int i = 0; i < NOTE_DIGIT_FIRST; ++i) app->sounds[i] = MakeCue(tones[i]);
+    for (int i = 0; i < NOTE_DIGIT_FIRST; ++i) {
+        const char *file = ElementCue((Cue)i);
+        app->sounds[i] = file ? LoadSound(AppPath(file)) : MakeCue(tones[i]);
+    }
     for (int i = NOTE_DIGIT_FIRST; i <= NOTE_DIGIT_LAST; ++i) {
         float pitch = 390 + (float)(i - NOTE_DIGIT_FIRST) * 52;
         app->sounds[i] = MakeCue((Tone){pitch, pitch * 1.17f, 0.087f, 0.14f, 0.0f, 5200});

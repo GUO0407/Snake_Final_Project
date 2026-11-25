@@ -24,6 +24,7 @@ typedef enum {
     NOTE_TURN_NORTH, NOTE_TURN_EAST, NOTE_TURN_SOUTH, NOTE_TURN_WEST,
     NOTE_EXIT_OPEN, NOTE_BOSS_INTRO, NOTE_BOSS_IMPACT,
     NOTE_FIRE_WARN, NOTE_FIRE_CAST, NOTE_FIRE_IMPACT, NOTE_ICE_WARN, NOTE_ICE_CAST, NOTE_ICE_IMPACT,
+    NOTE_METEOR_VOICE, NOTE_ICE_AGE_VOICE, NOTE_METEOR_VOLCANO, NOTE_ICE_AGE,
     NOTE_DIGIT_FIRST, NOTE_DIGIT_LAST = NOTE_DIGIT_FIRST + 9, NOTE_COUNT
 } Cue;
 typedef enum { FLASH_NONE, FLASH_CARGO, FLASH_SECTOR, FLASH_PULSE, FLASH_DASH, FLASH_GUARD, FLASH_IMPACT, FLASH_GATE } Flash;
@@ -40,6 +41,7 @@ typedef struct {
     Game game;
     Screen screen, before_pause;
     Font sans, mono, chinese_font;
+    Texture2D elemental_art;
     Sound sounds[NOTE_COUNT];
     bool audio_ready, muted, exit_requested, won, recovery, invalid;
     bool was_maximized, chinese;
@@ -59,6 +61,7 @@ typedef struct {
 } App;
 
 bool AppInit(App *app);
+const char *AppPath(const char *file);
 void AppFrame(void *context);
 void AppDestroy(App *app);
 void ViewDraw(const App *app);

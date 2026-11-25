@@ -203,7 +203,7 @@ static void DrawPilotPicker(const App *app)
         {{"Ember", "焰羽"}, {"Space: speed up and cross debris", "空白鍵：加速並穿過障礙"},
          {"First debris crossed each stage refills a charge.", "每關首次穿過障礙可補回 1 格能量。"}},
         {{"Aegis", "玄甲"}, {"Space: absorb the next collision", "空白鍵：擋下下一次撞擊"},
-         {"First shield spent each stage can refill a charge.", "每關首次消耗護盾可補回 1 格能量。"}}
+         {"Ride three tiles in a speed strip to recharge.", "沿同色速度帶走三格，補回能量。"}}
     };
     Box((Rectangle){504, 120, 566, 523}, 0.055f, DEEP, EDGE);
     Text(app, Local(app, "Choose a pilot", "選擇角色"), 526, 141, 29, INK);
@@ -460,6 +460,70 @@ static void DrawGateRoute(BoardView board, const GateArrow *arrow)
     ArtGateArrow(exit, size, arrow->direction, arrow->blocked);
 }
 
+static void DrawIceAge(const App *app, BoardView board, const Ultimate *ice)
+{
+    float clock = app->clock;
+    Color cold = {151, 220, 255, 255};
+    bool frozen = ice->life > 0;
+    float spread = frozen ? 1 : (3 - ice->windup + app->phase) / 3;
+    DrawRectangleRec(board.rect, Fade(cold, (frozen ? 0.18f : 0.09f) * spread));
+    Vector2 source = CenterCell(board, app->game.bosses[BOSS_FROST].body[0]);
+    if (!frozen || ice->life >= ICE_AGE_STEPS - 1) {
+        float sweep = hypotf(board.rect.width, board.rect.height) *
+                      (frozen ? fminf(1.0f, app->phase + ICE_AGE_STEPS - ice->life) : spread * 0.44f);
+        for (int i = 0; i < 3; ++i) {
+            float radius = sweep - i * board.cell * 0.75f;
+            if (radius > 0) DrawRing(source, radius, radius + 3, 0, 360, 42, Fade(cold, 0.40f - 0.10f * i));
+        }
+    }
+    for (int i = 0; i < 27; ++i) {
+        float x = fmodf((float)(i * 173) + clock * 24, board.rect.width);
+        float y = fmodf((float)(i * 59) + clock * 9, board.rect.height);
+        DrawLineEx((Vector2){board.rect.x + x, board.rect.y + y},
+                   (Vector2){board.rect.x + x + 9, board.rect.y + y + 4}, 1.3f, Fade(cold, 0.38f * spread));
+    }
+    if (!frozen) return;
+    for (int y = 0; y < app->game.height; ++y) {
+        for (int x = 0; x < app->game.width; ++x) {
+            if (app->game.map[y][x] == FLOOR && (x * 19 + y * 37) % 29 == 0) {
+                ArtElement(app->elemental_art, ELEMENT_CRYSTAL, CenterCell(board, (Cell){x, y}),
+                           board.cell * 0.83f, Fade(WHITE, 0.56f));
+            }
+        }
+    }
+}
+
+static void DrawMeteorVolcano(const App *app, BoardView board, const Ultimate *magma)
+{
+    const Game *game = &app->game;
+    const Color ember = {255, 154, 73, 255};
+    DrawRectangleRec(board.rect, Fade(ember, magma->windup > 0 ? 0.045f : 0.065f));
+    const Cell offsets[] = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (int i = 0; i < game->meteor_count; ++i) {
+        Cell center = game->meteors[i];
+        Vector2 land = CenterCell(board, center);
+        float size = board.cell;
+        for (int j = 0; j < 5; ++j) {
+            Cell cell = {center.x + offsets[j].x, center.y + offsets[j].y};
+            if (GameMeteorTile(game, cell)) {
+                ArtBossAttack(app->elemental_art, CenterCell(board, cell), size,
+                              app->clock + i * 0.3f, false, magma->windup > 0);
+            }
+        }
+        if (magma->windup > 0) {
+            float progress = fmaxf(0, (4 - magma->windup + app->phase - i * 0.18f) / (4 - i * 0.18f));
+            float fall = (1 - progress) * size;
+            Vector2 meteor = {land.x + fall * 3.8f, land.y - fall * 9.2f};
+            DrawLineEx((Vector2){meteor.x + size * 1.2f, meteor.y - size * 2.4f}, meteor,
+                       size * 0.34f, Fade(ember, 0.42f));
+            ArtElement(app->elemental_art, ELEMENT_METEOR, meteor, size * 1.72f, WHITE);
+        } else if (magma->life == MAGMA_STEPS) {
+            float radius = size * (0.6f + 2.0f * app->phase);
+            DrawRing(land, radius, radius + 3, 0, 360, 28, Fade(ember, 0.70f * (1 - app->phase)));
+        }
+    }
+}
+
 static void DrawBoard(const App *app, const GateArrow *route)
 {
     const Game *game = &app->game;
@@ -474,11 +538,15 @@ static void DrawBoard(const App *app, const GateArrow *route)
         for (int x = 0; x < game->width; ++x) DrawTile(app, board, x, y, game->map[y][x]);
     }
     if (game->stage == CAMPAIGN_STAGES) {
+        const Ultimate *ice = &game->ultimates[BOSS_FROST];
+        const Ultimate *magma = &game->ultimates[BOSS_IRON];
+        if (ice->windup > 0 || ice->life > 0) DrawIceAge(app, board, ice);
+        if (magma->windup > 0 || magma->life > 0) DrawMeteorVolcano(app, board, magma);
         for (int i = 0; i < BOSS_COUNT; ++i) {
             const BossAttack *attack = &game->attacks[i];
             if (attack->windup == 0 && attack->life == 0) continue;
             for (int j = 0; j < attack->count; ++j) {
-                ArtBossAttack(CenterCell(board, attack->cells[j]), board.cell, app->clock,
+                ArtBossAttack(app->elemental_art, CenterCell(board, attack->cells[j]), board.cell, app->clock,
                               i == BOSS_FROST, attack->windup > 0);
             }
         }
@@ -535,11 +603,18 @@ static void DrawBossSidebar(const App *app)
                              Local(app, "PURSUING", "追蹤中");
         Color signal = boss->next.x < 0 ? MUTED : accent;
         if (attack->windup > 0) {
-            status = TextFormat(i == BOSS_IRON ? Local(app, "FIRE IN %d", "噴火倒數 %d") :
+            status = TextFormat(i == BOSS_IRON ? Local(app, "MAGMA IN %d", "岩漿倒數 %d") :
                                 Local(app, "ICE WALL IN %d", "冰牆倒數 %d"), attack->windup);
             signal = i == BOSS_IRON ? AMBER : ICE;
         } else if (attack->life > 0) {
-            status = i == BOSS_IRON ? Local(app, "FIRE ACTIVE", "正在噴火") : Local(app, "ICE WALL UP", "冰牆已升起");
+            status = i == BOSS_IRON ? Local(app, "MAGMA FLOW", "岩漿流動中") : Local(app, "ICE WALL UP", "冰牆已升起");
+            signal = i == BOSS_IRON ? AMBER : ICE;
+        }
+        const Ultimate *ultimate = &game->ultimates[i];
+        if (ultimate->windup > 0 || ultimate->life > 0) {
+            status = TextFormat(i == BOSS_IRON ? Local(app, "METEOR VOLCANO %d", "流星火山 %d") :
+                                Local(app, "ICE AGE %d", "冰河時代 %d"),
+                                ultimate->windup > 0 ? ultimate->windup : ultimate->life);
             signal = i == BOSS_IRON ? AMBER : ICE;
         }
         Mono(app, status, 912, y + 16, 15, signal);
@@ -555,7 +630,7 @@ static void DrawBossSidebar(const App *app)
     Text(app, Local(app, "Reach the gold door", "穿過金色終點門"), 855, 510, 21, AMBER);
     Text(app, Local(app, "Marks show their next moves.", "驚嘆號標示雙蛇下一步。"), 823, 551, 17, INK);
     Text(app, TextFormat(Local(app, "Space: %s", "空白鍵：%s"), AbilityName(app, game->pilot)), 823, 578, 18, energy);
-    Text(app, Local(app, "Stripes warn of fire or ice.", "斜線格預告火焰或冰牆。"), 823, 603, 17, MUTED);
+    Text(app, Local(app, "Stripes warn of magma or ice.", "斜線格預告岩漿或冰牆。"), 823, 603, 16, MUTED);
 }
 
 static void DrawSidebar(const App *app)
@@ -592,6 +667,9 @@ static void DrawSidebar(const App *app)
     }
     if (game->pulse_left > 0) {
         DrawMeter(813, 443, 240, game->pulse_left / GameAbilityDuration(game->pilot), energy);
+    } else if (game->pilot == PILOT_AEGIS && game->terrain_steps > 0) {
+        Text(app, TextFormat(Local(app, "Terrain charge  %d / %d", "地形蓄能  %d / %d"),
+                             game->terrain_steps, TERRAIN_CHARGE_STEPS), 813, 432, 17, energy);
     } else {
         Text(app, Local(app, "Refills at 4 cargo or a chain", "每 4 個貨物或完成連鎖可補充"), 813, 432, 17, MUTED);
     }
