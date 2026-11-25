@@ -470,7 +470,32 @@ static void CrossExit(Game *game)
     assert(GameStep(game, route[0]) == STEP_STAGE);
 }
 
-static void PlayToChase(Game *game)
+static Cell Along(Spawn spawn, int steps)
+{
+    const Cell offsets[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    Cell delta = offsets[spawn.direction];
+    return (Cell){spawn.head.x + steps * delta.x, spawn.head.y + steps * delta.y};
+}
+
+static void PutPlayer(Game *game, Spawn spawn)
+{
+    game->first = 0;
+    game->direction = spawn.direction;
+    for (int i = 0; i < START_LENGTH; ++i) game->body[i] = Along(spawn, -i);
+}
+
+static void CheckPlayerSpawn(const Game *game)
+{
+    for (int i = 1 - START_LENGTH; i <= 2; ++i) {
+        Cell cell = Along(game->spawn, i);
+        assert(cell.x >= 0 && cell.x < game->width && cell.y >= 0 && cell.y < game->height);
+        Tile tile = game->map[cell.y][cell.x];
+        assert(tile == FLOOR || (i > 0 && (tile == CARGO || tile == CHARGED)));
+        if (i <= 0) assert(GameSameCell(GameSegment(game, -i), cell));
+    }
+}
+
+static void PlayToChase(Game *game, unsigned headings[CAMPAIGN_STAGES])
 {
     Tile **map = game->map;
     int width = game->width, height = game->height;
@@ -480,16 +505,19 @@ static void PlayToChase(Game *game)
         assert(game->stage == stage && game->cleared_cargo == cargo);
         assert(game->width == width && game->height == height);
         assert(game->exit.x == -1 && game->goal == stage + 1);
+        if (headings) headings[stage - 1] |= 1u << game->direction;
+        CheckPlayerSpawn(game);
         assert(GameInterval(game) < pace);
         pace = GameInterval(game);
         if (stage == 1) assert(game->rocks == 0 && !game->gates_open);
-        int row = game->height / 2;
-        PutCargo(game, START_LENGTH, row, CARGO);
-        assert(GameStep(game, EAST) == STEP_ATE && game->exit.x == -1);
-        PutCargo(game, START_LENGTH + 1, row, CARGO);
+        Cell pickup = Along(game->spawn, 1);
+        PutCargo(game, pickup.x, pickup.y, CARGO);
+        assert(GameStep(game, game->spawn.direction) == STEP_ATE && game->exit.x == -1);
+        pickup = Along(game->spawn, 2);
+        PutCargo(game, pickup.x, pickup.y, CARGO);
         game->delivered = game->goal - 1;
         game->lives = 0;
-        assert(GameStep(game, EAST) == STEP_EXIT_OPEN);
+        assert(GameStep(game, game->spawn.direction) == STEP_EXIT_OPEN);
         assert(game->stage == stage && !game->ended && game->food.x == -1);
         assert(game->map[game->exit.y][game->exit.x] == EXIT_DOOR);
         cargo += game->goal;
@@ -498,34 +526,66 @@ static void PlayToChase(Game *game)
     }
     assert(game->stage == CAMPAIGN_STAGES && game->cleared_cargo == CAMPAIGN_CARGO);
     assert(game->width == CHASE_WIDTH && game->height == CHASE_HEIGHT);
-    assert(game->food.x == -1 && GameSameCell(game->exit, (Cell){CHASE_WIDTH - 1, 0}));
-    assert(game->map[0][CHASE_WIDTH - 1] == EXIT_DOOR && game->gates_open);
+    if (headings) headings[CAMPAIGN_STAGES - 1] |= 1u << game->direction;
+    assert(game->food.x == -1 && game->gates_open && GameDistance(game->spawn.head, game->exit) >= 10);
+    assert(GameDistance(game->gates[0], game->gates[1]) >= 9);
+    assert(game->map[game->exit.y][game->exit.x] == EXIT_DOOR);
+    CheckPlayerSpawn(game);
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        const Boss *boss = &game->bosses[i];
+        assert(GameDistance(game->spawn.head, boss->spawn.head) >= 10);
+        assert(GameDistance(game->exit, boss->spawn.head) >= 7);
+        for (int j = 1 - BOSS_LENGTH; j <= 1; ++j) {
+            Cell cell = Along(boss->spawn, j);
+            assert(game->map[cell.y][cell.x] == FLOOR);
+            if (j <= 0) assert(GameSameCell(boss->body[-j], cell));
+        }
+    }
+    assert(GameDistance(game->bosses[0].spawn.head, game->bosses[1].spawn.head) >= 8);
     int fast = 0, slow = 0;
     for (int y = 0; y < CHASE_HEIGHT; ++y) {
         assert(game->map[y] == game->tiles + y * CHASE_WIDTH);
         for (int x = 0; x < CHASE_WIDTH; ++x) {
             Tile tile = game->map[y][x];
-            if (x == CHASE_WIDTH - 1 || y == CHASE_HEIGHT - 1) assert(tile != ROCK && tile != GATE);
             fast += tile == FAST_ZONE;
             slow += tile == SLOW_ZONE;
         }
     }
-    assert(game->rocks == 6 && fast == 3 && slow == 3 && game->pulse_charges > 0);
+    assert(game->rocks == 18 && fast == 6 && slow == 6 && game->pulse_charges > 0);
 }
 
 static void TestCampaign(void)
 {
     Game game = {0};
+    unsigned headings[CAMPAIGN_STAGES] = {0};
+    Cell first_exit = {-1, -1}, first_gate = {-1, -1};
+    Spawn first_bosses[BOSS_COUNT] = {0};
+    bool exit_changed = false, gate_changed = false, bosses_changed[BOSS_COUNT] = {0};
     const int shapes[][2] = {{5, 5}, {5, 36}, {36, 5}, {16, 12}, {36, 36}};
     for (unsigned seed = 0; seed < 16; ++seed) {
         srand(seed);
         for (size_t i = 0; i < sizeof shapes / sizeof shapes[0]; ++i) {
             BodyRule rule = seed % 2 == 0 ? RULE_CLASSIC : RULE_OVERLAP;
             assert(GameStartCampaign(&game, shapes[i][0], shapes[i][1], PILOT_COIL, rule));
-            PlayToChase(&game);
+            PlayToChase(&game, headings);
+            if (first_exit.x < 0) {
+                first_exit = game.exit;
+                first_gate = game.gates[0];
+                for (int boss = 0; boss < BOSS_COUNT; ++boss) first_bosses[boss] = game.bosses[boss].spawn;
+            } else {
+                exit_changed |= !GameSameCell(first_exit, game.exit);
+                gate_changed |= !GameSameCell(first_gate, game.gates[0]);
+                for (int boss = 0; boss < BOSS_COUNT; ++boss) {
+                    bosses_changed[boss] |= !GameSameCell(first_bosses[boss].head, game.bosses[boss].spawn.head);
+                }
+            }
         }
     }
+    for (int i = 0; i < CAMPAIGN_STAGES; ++i) assert(headings[i] == 15);
+    assert(exit_changed && gate_changed && bosses_changed[0] && bosses_changed[1]);
     assert(GameStartCampaign(&game, 5, 5, PILOT_COIL, RULE_CLASSIC));
+    game.spawn = (Spawn){{2, 2}, EAST};
+    PutPlayer(&game, game.spawn);
     PutCargo(&game, 3, 2, CARGO);
     assert(GameStep(&game, EAST) == STEP_ATE);
     PutCargo(&game, 4, 2, CARGO);
@@ -539,55 +599,69 @@ static void TestCampaign(void)
     assert(GameSameCell(game.exit, (Cell){4, 1}) && game.map[0][0] == FLOOR && !game.gates_open);
     assert(GameStep(&game, NORTH) == STEP_STAGE && game.stage == 2);
     GameDestroy(&game);
-    puts("PASS: 80 five-stage campaigns, safe exit walking, map reuse and progressive pace");
+    puts("PASS: 80 campaigns, randomized starts and exits, safe corridors, 24x16 terrain and map reuse");
 }
 
-static void PutChasePlayer(Game *game, int x, int y, Direction direction)
+static Boss ChaseFixture(Spawn spawn)
 {
-    game->first = 0;
-    game->direction = direction;
-    for (int i = 0; i < START_LENGTH; ++i) game->body[i] = (Cell){x - i, y};
+    Boss boss = {.spawn = spawn, .direction = spawn.direction, .next = {-1, -1}};
+    for (int i = 0; i < BOSS_LENGTH; ++i) boss.body[i] = Along(spawn, -i);
+    return boss;
 }
 
 static void TestChase(void)
 {
     Game game = {0};
     assert(GameStartCampaign(&game, 5, 5, PILOT_SHELL, RULE_CLASSIC));
-    PlayToChase(&game);
-    Cell original = game.boss.body[0];
-    assert(GameStep(&game, EAST) == STEP_MOVED);
-    assert(GameSameCell(game.boss.body[0], original));
-    Cell warning = game.boss.next;
-    assert(GameDistance(original, warning) == 1);
-    assert(GameStep(&game, EAST) == STEP_MOVED && GameSameCell(game.boss.body[0], warning));
-    assert(GamePulse(&game) && game.boss.delay == 2 && game.boss.next.x < 0);
-    assert(GameStep(&game, SOUTH) == STEP_MOVED && game.boss.delay == 1);
-    assert(GameStep(&game, EAST) == STEP_MOVED && game.boss.delay == 0);
-    assert(GameSameCell(game.boss.body[0], warning));
+    PlayToChase(&game, NULL);
+    assert(GameStep(&game, game.spawn.direction) == STEP_MOVED);
+    Cell warnings[BOSS_COUNT];
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        assert(GameSameCell(game.bosses[i].body[0], game.bosses[i].spawn.head));
+        warnings[i] = game.bosses[i].next;
+        assert(GameDistance(game.bosses[i].body[0], warnings[i]) == 1);
+    }
+    assert(!GameSameCell(warnings[0], warnings[1]));
+    assert(GameStep(&game, game.spawn.direction) == STEP_MOVED);
+    for (int i = 0; i < BOSS_COUNT; ++i) assert(GameSameCell(game.bosses[i].body[0], warnings[i]));
 
-    PutChasePlayer(&game, 5, 7, EAST);
-    game.boss.next = (Cell){-1, -1};
+    assert(GamePulse(&game) && game.chase_delay == 2);
+    PutPlayer(&game, game.spawn);
+    assert(GameStep(&game, game.spawn.direction) == STEP_MOVED && game.chase_delay == 1);
+    assert(GameStep(&game, game.spawn.direction) == STEP_MOVED && game.chase_delay == 0);
+    for (int i = 0; i < BOSS_COUNT; ++i) assert(GameSameCell(game.bosses[i].body[0], warnings[i]));
+
+    for (int i = 0; i < CHASE_WIDTH * CHASE_HEIGHT; ++i) game.tiles[i] = FLOOR;
+    game.bosses[0] = ChaseFixture((Spawn){{4, 2}, EAST});
+    game.bosses[1] = ChaseFixture((Spawn){{20, 12}, WEST});
+    game.gates[0] = (Cell){6, 7};
+    game.gates[1] = (Cell){11, 3};
+    game.map[7][6] = GATE;
+    game.map[3][11] = GATE;
+    PutPlayer(&game, (Spawn){{5, 7}, EAST});
     assert(GameStep(&game, EAST) == STEP_WARPED);
     assert(GameSameCell(GameSegment(&game, 0), game.gates[1]));
     game.map[3][12] = FAST_ZONE;
     game.map[3][13] = SLOW_ZONE;
     game.pulse_left = 0;
-    game.boss.cadence = 0;
-    game.boss.next = (Cell){-1, -1};
-    assert(GameStep(&game, EAST) == STEP_MOVED && game.boss.next.x == -1);
+    assert(GameStep(&game, EAST) == STEP_MOVED);
+    for (int i = 0; i < BOSS_COUNT; ++i) assert(game.bosses[i].next.x == -1);
     assert(GamePaceTile(&game) == FAST_ZONE && GameInterval(&game) < 0.32f);
     assert(GameStep(&game, EAST) == STEP_MOVED);
     assert(GamePaceTile(&game) == SLOW_ZONE && GameInterval(&game) > 0.32f);
 
-    PutChasePlayer(&game, 2, CHASE_HEIGHT - 2, EAST);
-    game.boss.next = (Cell){3, CHASE_HEIGHT - 2};
-    int shields = game.lives;
-    assert(GameStep(&game, EAST) == STEP_RESCUED && game.last_impact == IMPACT_BOSS);
-    assert(game.lives == shields - 1 && game.boss.next.x < 0);
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        PutPlayer(&game, (Spawn){{2, CHASE_HEIGHT - 2}, EAST});
+        game.bosses[i].next = (Cell){3, CHASE_HEIGHT - 2};
+        int shields = game.lives;
+        assert(GameStep(&game, EAST) == STEP_RESCUED && game.last_impact == IMPACT_BOSS);
+        assert(game.lives == shields - 1 && game.bosses[i].next.x < 0);
+        assert(GameSameCell(GameSegment(&game, 0), game.spawn.head));
+    }
 
     Step lost;
     do {
-        PutChasePlayer(&game, CHASE_WIDTH - 1, CHASE_HEIGHT - 2, EAST);
+        PutPlayer(&game, (Spawn){{CHASE_WIDTH - 1, CHASE_HEIGHT - 2}, EAST});
         lost = GameStep(&game, EAST);
     } while (lost == STEP_RESCUED);
     assert(lost == STEP_LOST && game.ended && GameStep(&game, EAST) == STEP_LOST);
@@ -600,22 +674,33 @@ static void TestChase(void)
     for (int i = 0; i < CHASE_WIDTH * CHASE_HEIGHT; ++i) game.tiles[i] = FLOOR;
     for (unsigned seed = 0; seed < 48; ++seed) {
         srand(seed);
-        PutChasePlayer(&game, 6, 6, EAST);
-        game.boss = (Boss){.body = {{4, 4}, {4, 3}, {4, 2}}, .direction = SOUTH, .next = {-1, -1}};
-        assert(GameStep(&game, EAST) == STEP_MOVED && game.boss.next.x >= 0);
-        turns |= 1u << game.boss.next_direction;
-        direct |= !game.boss.intercepting;
-        intercept |= game.boss.intercepting;
+        PutPlayer(&game, (Spawn){{6, 6}, EAST});
+        game.bosses[0] = ChaseFixture((Spawn){{4, 4}, SOUTH});
+        game.bosses[1] = ChaseFixture((Spawn){{20, 12}, WEST});
+        assert(GameStep(&game, EAST) == STEP_MOVED && game.bosses[0].next.x >= 0);
+        turns |= 1u << game.bosses[0].next_direction;
+        direct |= !game.bosses[0].intercepting;
+        intercept |= game.bosses[0].intercepting;
     }
     assert((turns & (turns - 1)) != 0 && direct && intercept);
 
-    PutChasePlayer(&game, CHASE_WIDTH - 2, 0, EAST);
-    game.boss.next = (Cell){-1, -1};
+    PutPlayer(&game, (Spawn){{6, 9}, EAST});
+    game.bosses[0] = ChaseFixture((Spawn){{8, 7}, EAST});
+    game.bosses[1] = ChaseFixture((Spawn){{9, 6}, SOUTH});
+    game.map[6][8] = ROCK;
+    game.map[8][8] = ROCK;
+    game.map[6][10] = ROCK;
+    assert(GameStep(&game, EAST) == STEP_MOVED);
+    Cell contested = {9, 7};
+    assert(GameSameCell(game.bosses[0].next, contested) != GameSameCell(game.bosses[1].next, contested));
+
+    game.exit = (Cell){CHASE_WIDTH - 1, 0};
+    PutPlayer(&game, (Spawn){{CHASE_WIDTH - 2, 0}, EAST});
     game.map[0][CHASE_WIDTH - 1] = EXIT_DOOR;
     assert(GameStep(&game, EAST) == STEP_WON && game.ended);
     assert(GameSameCell(GameSegment(&game, 0), game.exit) && GameStep(&game, EAST) == STEP_WON);
     GameDestroy(&game);
-    puts("PASS: varied pursuit, accurate warnings, brake, warp, speed zones, escape and chase retry");
+    puts("PASS: two varied pursuers, contested tiles, warning collisions, brake, warp, escape and retry");
 }
 
 int main(void)

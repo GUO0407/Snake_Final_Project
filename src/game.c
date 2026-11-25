@@ -80,38 +80,86 @@ bool GameGateAhead(const Game *game, Direction direction, GateArrow *arrow)
     return true;
 }
 
+static Cell SpawnCell(Spawn spawn, int offset)
+{
+    Cell unit = NextCell((Cell){0, 0}, spawn.direction);
+    return (Cell){spawn.head.x + unit.x * offset, spawn.head.y + unit.y * offset};
+}
+
+static bool InSpawn(Spawn spawn, Cell cell, int length, int ahead)
+{
+    if (spawn.head.x < 0) return false;
+    Cell unit = NextCell((Cell){0, 0}, spawn.direction);
+    int x = cell.x - spawn.head.x;
+    int y = cell.y - spawn.head.y;
+    int along = x * unit.x + y * unit.y;
+    return x * unit.y == y * unit.x && along > -length && along <= ahead;
+}
+
 static bool InLaunchBay(const Game *game, Cell cell)
 {
+    if (InSpawn(game->spawn, cell, START_LENGTH, 2)) return true;
     if (game->stage == CAMPAIGN_STAGES) {
-        return (cell.y == game->height - 2 && cell.x < START_LENGTH + 2) ||
-               (cell.y == 1 && cell.x < BOSS_LENGTH);
+        for (int i = 0; i < BOSS_COUNT; ++i) {
+            if (InSpawn(game->bosses[i].spawn, cell, BOSS_LENGTH, 1)) return true;
+        }
     }
-    return cell.y == game->height / 2 && cell.x < START_LENGTH + 2;
+    return false;
+}
+
+static Spawn PickPlayerSpawn(const Game *game)
+{
+    Spawn chosen = {{START_LENGTH - 1, game->height / 2}, EAST};
+    if (game->stage == 0) return chosen;
+    bool chase = game->stage == CAMPAIGN_STAGES;
+    Direction inward = chase ? (Direction)RandomBelow(4) : EAST;
+    int eligible = 0;
+    for (int y = 0; y < game->height; ++y) {
+        for (int x = 0; x < game->width; ++x) {
+            for (Direction turn = NORTH; turn <= WEST; ++turn) {
+                Spawn spawn = {{x, y}, turn};
+                if (!InMap(game, SpawnCell(spawn, 1 - START_LENGTH)) ||
+                    !InMap(game, SpawnCell(spawn, 2))) continue;
+                bool horizontal = turn == EAST || turn == WEST;
+                int across = horizontal ? y : x;
+                int span = horizontal ? game->height : game->width;
+                if (across == 0 || across == span - 1) continue;
+                if (chase) {
+                    const int depth[] = {game->height - 1 - y, x, y, game->width - 1 - x};
+                    if (turn != inward || depth[turn] > 5 || across < 2 || across >= span - 2) continue;
+                }
+                if (RandomBelow(++eligible) == 0) chosen = spawn;
+            }
+        }
+    }
+    return chosen;
 }
 
 static void PlaceSnake(Game *game)
 {
     game->first = 0;
     game->length = START_LENGTH;
-    game->direction = EAST;
-    int row = game->stage == CAMPAIGN_STAGES ? game->height - 2 : game->height / 2;
+    game->direction = game->spawn.direction;
     for (int i = 0; i < START_LENGTH; ++i) {
-        game->body[i] = (Cell){START_LENGTH - 1 - i, row};
+        game->body[i] = SpawnCell(game->spawn, -i);
     }
 }
 
 static void ResetChase(Game *game)
 {
     PlaceSnake(game);
-    game->boss = (Boss){.direction = EAST, .next = {-1, -1}};
-    for (int i = 0; i < BOSS_LENGTH; ++i) {
-        game->boss.body[i] = (Cell){BOSS_LENGTH - 1 - i, 1};
+    game->chase_delay = 0;
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        Boss *boss = &game->bosses[i];
+        Spawn spawn = boss->spawn;
+        *boss = (Boss){.spawn = spawn, .direction = spawn.direction, .next = {-1, -1}, .cadence = i * 2};
+        for (int j = 0; j < BOSS_LENGTH; ++j) boss->body[j] = SpawnCell(spawn, -j);
     }
     game->smooth_step = false;
 }
 
 /* Keep the floor connected and avoid one-way dead ends for the snake. */
-static bool FloorConnected(Game *game, int rocks)
+static bool FloorConnected(Game *game, int blocked)
 {
     int read = 0, end = 1;
     Cell start = GameSegment(game, 0);
@@ -123,7 +171,9 @@ static bool FloorConnected(Game *game, int rocks)
         int exits = 0;
         for (Direction direction = NORTH; direction <= WEST; ++direction) {
             Cell next = NextCell(current, direction);
-            if (!InMap(game, next) || game->map[next.y][next.x] == ROCK) continue;
+            if (!InMap(game, next)) continue;
+            Tile tile = game->map[next.y][next.x];
+            if (tile == ROCK || (game->stage == CAMPAIGN_STAGES && tile == GATE)) continue;
             ++exits;
             int slot = next.y * game->width + next.x;
             if (game->seen[slot]) continue;
@@ -132,7 +182,7 @@ static bool FloorConnected(Game *game, int rocks)
         }
         if (exits < 2) return false;
     }
-    return end == Capacity(game) - rocks;
+    return end == Capacity(game) - blocked;
 }
 
 static void AddRocks(Game *game, int count)
@@ -142,7 +192,6 @@ static void AddRocks(Game *game, int count)
     for (int attempt = 0; attempt < area * 4 && count > 0; ++attempt) {
         Cell cell = {RandomBelow(game->width), RandomBelow(game->height)};
         Tile *tile = &game->map[cell.y][cell.x];
-        if (game->stage == CAMPAIGN_STAGES && (cell.x == game->width - 1 || cell.y == game->height - 1)) continue;
         if (*tile != FLOOR || InLaunchBay(game, cell) ||
             GameDistance(cell, head) < 3 ||
             Covers(game, cell, game->length)) continue;
@@ -206,12 +255,13 @@ static Cell PickGate(const Game *game, Cell partner)
 {
     Cell chosen = {-1, -1};
     int eligible = 0;
+    int gap = game->stage == CAMPAIGN_STAGES ? 9 : 3;
     for (int y = 0; y < game->height; ++y) {
         for (int x = 0; x < game->width; ++x) {
             const Cell cell = {x, y};
             if (game->map[y][x] != FLOOR || game->seen[y * game->width + x] ||
                 InLaunchBay(game, cell) ||
-                (partner.x >= 0 && GameDistance(cell, partner) < 3)) continue;
+                (partner.x >= 0 && GameDistance(cell, partner) < gap)) continue;
             if (RandomBelow(++eligible) == 0) chosen = cell;
         }
     }
@@ -221,15 +271,25 @@ static Cell PickGate(const Game *game, Cell partner)
 static void OpenGates(Game *game)
 {
     MarkBody(game);
-    Cell first = PickGate(game, (Cell){-1, -1});
-    if (first.x < 0) return;
-    Cell second = PickGate(game, first);
-    if (second.x < 0) return;
-    game->gates[0] = first;
-    game->gates[1] = second;
-    game->map[first.y][first.x] = GATE;
-    game->map[second.y][second.x] = GATE;
-    game->gates_open = true;
+    bool chase = game->stage == CAMPAIGN_STAGES;
+    for (int attempt = 0; attempt < (chase ? 48 : 1); ++attempt) {
+        Cell first = PickGate(game, (Cell){-1, -1});
+        if (first.x < 0) return;
+        Cell second = PickGate(game, first);
+        if (second.x < 0) return;
+        game->map[first.y][first.x] = GATE;
+        game->map[second.y][second.x] = GATE;
+        /* The two vortex tiles must leave an ordinary walking route in the chase. */
+        if (!chase || FloorConnected(game, game->rocks + 2)) {
+            game->gates[0] = first;
+            game->gates[1] = second;
+            game->gates_open = true;
+            return;
+        }
+        game->map[first.y][first.x] = FLOOR;
+        game->map[second.y][second.x] = FLOOR;
+        MarkBody(game);
+    }
 }
 
 static bool PlaceFood(Game *game)
@@ -241,7 +301,7 @@ static bool PlaceFood(Game *game)
     for (int y = 0; y < game->height; ++y) {
         for (int x = 0; x < game->width; ++x) {
             /* Keep the three respawn cells clear even when the bay is empty. */
-            if (y == game->height / 2 && x < START_LENGTH) continue;
+            if (InSpawn(game->spawn, (Cell){x, y}, START_LENGTH, 0)) continue;
             if (game->map[y][x] != FLOOR || game->seen[y * game->width + x]) continue;
             /* Reservoir sampling gives each eligible cell the same chance. */
             if (RandomBelow(++eligible) == 0) chosen = (Cell){x, y};
@@ -253,6 +313,52 @@ static bool PlaceFood(Game *game)
     return true;
 }
 
+static Cell PickChaseExit(const Game *game)
+{
+    Direction direction = game->spawn.direction;
+    if (direction == NORTH || direction == SOUTH) {
+        return (Cell){2 + RandomBelow(game->width - 4), direction == NORTH ? 0 : game->height - 1};
+    }
+    return (Cell){direction == EAST ? game->width - 1 : 0, 2 + RandomBelow(game->height - 4)};
+}
+
+static bool BossSpawnClear(const Game *game, Spawn spawn)
+{
+    for (int i = 1 - BOSS_LENGTH; i <= 1; ++i) {
+        Cell cell = SpawnCell(spawn, i);
+        if (!InMap(game, cell) || game->map[cell.y][cell.x] != FLOOR || InLaunchBay(game, cell)) return false;
+    }
+    return true;
+}
+
+static Spawn PickBossSpawn(const Game *game, int index)
+{
+    Spawn chosen = {{-1, -1}, EAST};
+    int best = -1;
+    int eligible = 0;
+    bool horizontal = game->spawn.direction == EAST || game->spawn.direction == WEST;
+    for (int y = 1; y < game->height - 1; ++y) {
+        for (int x = 1; x < game->width - 1; ++x) {
+            Cell head = {x, y};
+            bool high_flank = horizontal ? y >= game->height / 2 : x >= game->width / 2;
+            int score = (high_flank == (index == 1)) + (GameDistance(head, game->spawn.head) >= 10) +
+                        (GameDistance(head, game->exit) >= 7);
+            if (index == 1) score += GameDistance(head, game->bosses[0].spawn.head) >= 8;
+            if (score < best) continue;
+            for (Direction direction = NORTH; direction <= WEST; ++direction) {
+                Spawn spawn = {head, direction};
+                if (!BossSpawnClear(game, spawn)) continue;
+                if (score > best) {
+                    best = score;
+                    eligible = 0;
+                }
+                if (RandomBelow(++eligible) == 0) chosen = spawn;
+            }
+        }
+    }
+    return chosen;
+}
+
 static void SpawnMap(Game *game)
 {
     int area = Capacity(game);
@@ -260,18 +366,19 @@ static void SpawnMap(Game *game)
     for (int i = 0; i < area; ++i) game->tiles[i] = FLOOR;
     game->food = (Cell){-1, -1};
     game->exit = (Cell){-1, -1};
+    game->spawn = PickPlayerSpawn(game);
     if (game->stage == CAMPAIGN_STAGES) {
-        ResetChase(game);
-        game->exit = (Cell){game->width - 1, 0};
+        game->exit = PickChaseExit(game);
         game->map[game->exit.y][game->exit.x] = EXIT_DOOR;
-        game->gates[0] = (Cell){6, 7};
-        game->gates[1] = (Cell){11, 3};
-        game->map[7][6] = GATE;
-        game->map[3][11] = GATE;
-        game->gates_open = true;
-        AddRocks(game, 6);
-        AddStrip(game, SLOW_ZONE, 3);
-        AddStrip(game, FAST_ZONE, 3);
+        for (int i = 0; i < BOSS_COUNT; ++i) game->bosses[i].spawn.head.x = -1;
+        for (int i = 0; i < BOSS_COUNT; ++i) game->bosses[i].spawn = PickBossSpawn(game, i);
+        ResetChase(game);
+        AddRocks(game, 18);
+        OpenGates(game);
+        for (int i = 0; i < 2; ++i) {
+            AddStrip(game, SLOW_ZONE, 3);
+            AddStrip(game, FAST_ZONE, 3);
+        }
         return;
     }
 
@@ -453,7 +560,7 @@ static void RegisterDelivery(Game *game)
 static Step OpenStageExit(Game *game)
 {
     Cell head = GameSegment(game, 0);
-    Cell door = {START_LENGTH, game->height / 2};
+    Cell door = SpawnCell(game->spawn, 1);
     int best = -1;
     int end = 1;
     /* Search routes from the last pickup without relying on a warp or reversing. */
@@ -517,27 +624,29 @@ static void MoveHead(Game *game, Cell head, Direction direction)
     game->smooth_step = true;
 }
 
-static bool BossCanEnter(const Game *game, Cell cell)
+static bool BossCanEnter(const Game *game, int index, Cell cell)
 {
     if (!InMap(game, cell)) return false;
     Tile tile = game->map[cell.y][cell.x];
     if (tile == ROCK || tile == GATE || tile == EXIT_DOOR) return false;
-    for (int i = 0; i < BOSS_LENGTH - 1; ++i) {
-        if (GameSameCell(game->boss.body[i], cell)) return false;
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        const Boss *boss = &game->bosses[i];
+        for (int j = 0; j < BOSS_LENGTH; ++j) {
+            if (GameSameCell(boss->body[j], cell)) return false;
+        }
+        if (i != index && GameSameCell(boss->next, cell)) return false;
     }
     return true;
 }
 
-static void PlanChaseMove(Game *game)
+static void PlanChaseMove(Game *game, int index)
 {
-    Boss *boss = &game->boss;
-    boss->next = (Cell){-1, -1};
-    boss->intercepting = false;
-    if (boss->cadence == 0 || boss->delay > 0 || GamePaceTile(game) == FAST_ZONE) return;
+    Boss *boss = &game->bosses[index];
+    if (boss->cadence == 0 || game->chase_delay > 0 || GamePaceTile(game) == FAST_ZONE) return;
     Cell player = GameSegment(game, 0);
     Cell aim = player;
-    if (GameDistance(player, boss->body[0]) >= 3 && RandomBelow(4) != 0) {
-        int lookahead = 1 + RandomBelow(2);
+    if (GameDistance(player, boss->body[0]) >= 3 && RandomBelow(index == 0 ? 2 : 5) != 0) {
+        int lookahead = index + 1 + RandomBelow(index + 2);
         for (int i = 0; i < lookahead; ++i) {
             Cell next = NextCell(aim, game->direction);
             if (!InMap(game, next) || game->map[next.y][next.x] == ROCK) break;
@@ -550,10 +659,10 @@ static void PlanChaseMove(Game *game)
     for (Direction turn = NORTH; turn <= WEST; ++turn) {
         if (!GameCanTurn(boss->direction, turn)) continue;
         Cell cell = NextCell(boss->body[0], turn);
-        if (!BossCanEnter(game, cell)) continue;
+        if (!BossCanEnter(game, index, cell)) continue;
         int score = -3 * GameDistance(cell, aim) - GameDistance(cell, player) + (turn == boss->direction);
         for (Direction escape = NORTH; escape <= WEST; ++escape) {
-            if (GameCanTurn(turn, escape) && BossCanEnter(game, NextCell(cell, escape))) ++score;
+            if (GameCanTurn(turn, escape) && BossCanEnter(game, index, NextCell(cell, escape))) ++score;
         }
         scores[turn] = score;
         if (score > best) best = score;
@@ -570,12 +679,25 @@ static void PlanChaseMove(Game *game)
     boss->intercepting = !GameSameCell(aim, player);
 }
 
+static void PlanChaseMoves(Game *game)
+{
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        game->bosses[i].next = (Cell){-1, -1};
+        game->bosses[i].intercepting = false;
+    }
+    /* A pursuer cannot claim cells occupied or already announced by the other. */
+    int first = game->bosses[0].cadence % BOSS_COUNT;
+    for (int i = 0; i < BOSS_COUNT; ++i) PlanChaseMove(game, (first + i) % BOSS_COUNT);
+}
+
 static Step ChaseStep(Game *game, Cell head, Direction direction, Step move)
 {
-    Boss *boss = &game->boss;
-    if (GameSameCell(head, boss->next)) return Crash(game, head, IMPACT_BOSS);
-    for (int i = 0; i < BOSS_LENGTH; ++i) {
-        if (GameSameCell(head, boss->body[i])) return Crash(game, head, IMPACT_BOSS);
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        const Boss *boss = &game->bosses[i];
+        if (GameSameCell(head, boss->next)) return Crash(game, head, IMPACT_BOSS);
+        for (int j = 0; j < BOSS_LENGTH; ++j) {
+            if (GameSameCell(head, boss->body[j])) return Crash(game, head, IMPACT_BOSS);
+        }
     }
     MoveHead(game, head, direction);
     if (GameSameCell(head, game->exit)) {
@@ -584,16 +706,19 @@ static Step ChaseStep(Game *game, Cell head, Direction direction, Step move)
         return STEP_WON;
     }
 
-    boss->moved = boss->next.x >= 0;
-    if (boss->moved) {
-        boss->old_tail = boss->body[BOSS_LENGTH - 1];
-        for (int i = BOSS_LENGTH - 1; i > 0; --i) boss->body[i] = boss->body[i - 1];
-        boss->body[0] = boss->next;
-        boss->direction = boss->next_direction;
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        Boss *boss = &game->bosses[i];
+        boss->moved = boss->next.x >= 0;
+        if (boss->moved) {
+            boss->old_tail = boss->body[BOSS_LENGTH - 1];
+            for (int j = BOSS_LENGTH - 1; j > 0; --j) boss->body[j] = boss->body[j - 1];
+            boss->body[0] = boss->next;
+            boss->direction = boss->next_direction;
+        }
+        boss->cadence = (boss->cadence + 1) % (i == 0 ? 5 : 4);
     }
-    boss->cadence = (boss->cadence + 1) % 4;
-    if (boss->delay > 0) --boss->delay;
-    PlanChaseMove(game);
+    if (game->chase_delay > 0) --game->chase_delay;
+    PlanChaseMoves(game);
     return move;
 }
 
@@ -719,8 +844,8 @@ bool GamePulse(Game *game)
     --game->pulse_charges;
     game->pulse_left = 2.5f;
     if (game->stage == CAMPAIGN_STAGES) {
-        game->boss.delay = 2;
-        PlanChaseMove(game);
+        game->chase_delay = 2;
+        PlanChaseMoves(game);
     }
     return true;
 }

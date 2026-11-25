@@ -8,11 +8,12 @@ enum {
     MAX_CHARGES = 3, CHAIN_TARGET = 3, CHAIN_WINDOW = 12,
     KITE_CHAIN_WINDOW = 16, SHELL_ARMOR_CARGO = 5,
     CAMPAIGN_STAGES = 5, CAMPAIGN_CARGO = (CAMPAIGN_STAGES - 1) * (CAMPAIGN_STAGES + 2) / 2,
-    BOSS_LENGTH = 3, CHASE_WIDTH = 16, CHASE_HEIGHT = 11
+    BOSS_COUNT = 2, BOSS_LENGTH = 3, CHASE_WIDTH = 24, CHASE_HEIGHT = 16
 };
 
 typedef struct { int x, y; } Cell;
 typedef enum { NORTH, EAST, SOUTH, WEST } Direction;
+typedef struct { Cell head; Direction direction; } Spawn;
 typedef enum { PILOT_COIL, PILOT_KITE, PILOT_SHELL, PILOT_COUNT } Pilot;
 typedef enum { RULE_OVERLAP, RULE_CLASSIC } BodyRule;
 typedef enum { FLOOR, ROCK, CARGO, CHARGED, GATE, SLOW_ZONE, FAST_ZONE, EXIT_DOOR } Tile;
@@ -25,9 +26,10 @@ typedef enum {
 
 typedef struct { Cell exit; Direction direction; bool blocked; } GateArrow;
 typedef struct {
+    Spawn spawn;
     Cell body[BOSS_LENGTH], old_tail, next;
     Direction direction, next_direction;
-    int cadence, delay;
+    int cadence;
     bool moved, intercepting;
 } Boss;
 
@@ -46,9 +48,10 @@ typedef struct {
     Cell food, old_tail, impact;
     Cell gates[2], warp_entry;
     Cell exit;
-    Boss boss;
+    Spawn spawn;
+    Boss bosses[BOSS_COUNT];
     int delivered, goal, lives, sector, rocks, pulse_charges;
-    int stage, cleared_cargo;
+    int stage, cleared_cargo, chase_delay;
     int chain_count, chain_left;
     int warp_charge_sector;
     float speed_left, pulse_left;
