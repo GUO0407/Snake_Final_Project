@@ -6,17 +6,17 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 | --- | --- |
 | 0:00–0:40 | Launch screen, select Classic and a pilot, edit both grid dimensions, start a run |
 | 0:40–1:35 | `src/main.c`, `AppFrame` in `src/app.c` |
-| 1:35–3:15 | `Game`, `GameStart`, `GameDestroy`, `AddRocks` and `PlaceFood` |
+| 1:35–3:15 | `Game`, `StartGame`, `GameDestroy`, `AddRocks` and `PlaceFood` |
 | 3:15–4:35 | `GameSegment`, `GameStep`, turn input and collision checks |
 | 4:35–5:55 | `ApplyBooster`, `GameInterval`, `Crash` and triggered feedback |
-| 5:55–7:15 | Sector update, `FloorConnected`, relay gates, cargo chains and display scaling |
+| 5:55–7:15 | Exit placement, `EnterStage`, `DuelStep` and the boss HUD |
 | 7:15–7:50 | Core test output, repository commit history and Web build |
 | 7:50–9:35 | Live edit, recompile, run and show the timing difference |
 | 9:35–10:00 | State the win condition and show the submission links |
 
 ## 0:00–0:40 · What the player does
 
-“This is Wiggle Express, a Snake game about carrying cargo through three debris sectors. Coil can recharge by warping, Kite keeps cargo chains alive for longer, and Shell rebuilds shields from deliveries. I will choose Coil and Classic on an eleven by seven field. WASD steers, amber cargo awards a random booster, and Space activates a brake pulse.”
+“This is Wiggle Express. I collect cargo and drive through the gold exit in each of the first four stages. The final stage is a duel with Iron Viper. Coil can recharge by warping, Kite keeps cargo chains alive for longer, and Shell rebuilds shields from deliveries. I will choose Coil and Classic on an eleven by seven field. WASD steers, amber cargo awards a random booster, and Space activates a brake pulse.”
 
 ## 0:40–1:35 · Entry point and structure
 
@@ -36,36 +36,36 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 “The snake is a circular array sized to the map area. `first` is the head index. To read the nth part, add n and wrap by the capacity. A move writes a new head one slot before the current head. When length stays the same, the old tail falls outside the logical array. When I eat, length increases by one and the old tail stays.
 
-“Input is queued two turns deep. Each proposed turn is checked against the previous accepted heading, and one turn is applied per grid step. In `GameStep` I compute the target first, check bounds before accessing the tile, then check debris and the body. A normal step can enter the old tail's position because the tail vacates during that movement. A food step checks the whole snake because the tail stays. The delivery target is map area divided by five, bounded from six to twenty-four. Meeting it wins the run.”
+“Input is queued two turns deep. Each proposed turn is checked against the previous accepted heading, and one turn is applied per grid step. In `GameStep` I compute the target first, check bounds before accessing the tile, then check debris and the body. A normal step can enter the old tail's position because the tail vacates during that movement. A food step checks the whole snake because the tail stays. The four delivery targets are two, three, four, and five. Meeting a target opens that stage’s exit.”
 
 ## 4:35–5:55 · Boosters and lives
 
 “Every third cargo is marked `CHARGED`. Its special appearance tells you a booster is coming. The effect is decided at pickup by a random integer covering the three booster values. A normal pickup and a charged pickup both add one segment before effect handling.
 
-“Speed Booster sets a five-second timer. The movement interval is temporarily multiplied by 0.66, so steps happen more often. Size Reducer removes up to three tail segments and clamps the length at three. It leaves the delivery total intact. Extra Life increments the shield count. On a crash with a shield, the code spends one, places the coil in its protected bay at the starting length, and gives a short countdown. Cargo and sector progress remain. The crash handler reports a loss only when there is no shield. The HUD shows speed time, shield count, and the latest pickup effect.”
+“Speed Booster sets a five-second timer. The campaign multiplies the current movement interval by 0.80, so steps happen more often. Size Reducer removes up to three tail segments and clamps the length at three. It leaves the delivery total intact. Extra Life increments the shield count. On a crash with a shield, the code spends one, places the coil in its protected bay at the starting length, and gives a short countdown. Cargo and stage progress remain. The crash handler reports a loss when there is no shield. R restarts the current stage from that result.”
 
 ## 5:55–7:15 · Advanced play and feedback
 
-“At the one-third and two-thirds delivery thresholds, the relay advances to a new sector. Steps become faster and the game attempts more debris placements. For each candidate, I temporarily mark the cell as rock and flood-fill from the launch bay. The queue visits each reachable non-rock neighbor once. I undo a rock if the visited count is too low or if a floor tile has fewer than two possible exits. A moving snake can still block its own escape.
+“The first stage has a clear map. Later stages shorten the step interval and add debris. For each candidate, I temporarily mark the cell as rock and flood-fill from the launch bay. I undo a rock if it disconnects the board or leaves a floor tile with fewer than two exits. After the last pickup, `OpenStageExit` searches from the head and picks a nearby cell. Stepping on the gold exit calls `EnterStage`, which reuses the five buffers and builds the next map with the same dimensions.
 
-“When Sector 2 opens, `OpenGates` samples two free tiles outside the bay. `GameGateAhead` uses the next queued turn to preview the paired exit and heading. Classic checks the snake's body, and overlap mode lets the head cross it. The two modes share wall and debris collisions. The gate has its own synthesized cue.
+“The violet gates in Stages 3 and 4 are paired shortcuts. `GameGateAhead` uses the next queued turn to preview the paired exit and heading. Coil can gain one brake charge from a warp each stage. Kite extends the chain window from twelve moves to sixteen, and Shell can restore an empty shield on every fifth delivery.
 
-“Space spends one brake charge. Deliver four cargo or chain three quick pickups to recharge it. Kite extends `GameChainWindow` from twelve moves to sixteen. Coil records the last sector to grant a warp charge, and Shell checks every fifth delivery for an empty shield. `AdvanceMotion` keeps fractional progress when the pace changes. The audio module synthesizes different cues for digits, turns, and game events.”
+“In Stage 5, `DuelStep` scores the rival’s legal turns by distance to the player and room to escape. It chooses before the player move is applied. Both snakes share the same movement tick. The head and plated body are dangerous, and hitting the glowing tail or trapping the rival removes one armor plate. A short reset follows each hit until the last plate breaks. The renderer marks the weak cell on the grid and shows the remaining plates in the HUD.”
 
 ## 7:15–7:50 · Tests and packaging
 
-“The tests compile the model alone. They try 320 seeded layouts, exercise all three boosters, and cover gate placement and travel, chain expiry, and winning. The repository history separates the rules, interface, build, and documentation. The Web target uses Emscripten to package the same sources with an `index.html` entry point for itch.io.”
+“The tests compile the model alone. They try 320 seeded layouts, exercise all three boosters, and cover gate travel, eighty campaign layouts, boss damage and stage retry. The repository history separates the rules, interface and documentation. The Web target uses Emscripten to package the same sources with an `index.html` entry point for itch.io.”
 
 ## 7:50–9:35 · Live edit, rebuild and confirm
 
-1. Have a running baseline build. Choose **Coil**, set **16 × 12**, and start. After **Get ready**, let the coil travel the first two clear cells to the right. Say, “The Sector 1 baseline advances once every 0.30 seconds.” Close the window.
+1. Have a running baseline build. Choose **Coil**, set **16 × 12**, and start. After the countdown, let the coil travel the first two clear cells to the right. Say, “The Stage 1 baseline advances once every 0.36 seconds.” Close the window.
 2. Open `src/game.c` at `GameInterval`. Edit and save the single line:
 
    ```c
-   const float starting_interval = 0.48f;
+   const float starting_interval = game->stage > 0 ? 0.48f : 0.30f;
    ```
 
-   Say, “I am increasing the time between grid steps. The sector penalties and the booster multipliers still work the same way.”
+   Say, “I am increasing the time between grid steps in the cargo stages. The stage offsets and booster multipliers still apply. The boss duel sets its own base interval.”
 3. In a PowerShell window at the repository root, run these commands on camera:
 
    ```powershell
@@ -73,9 +73,9 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
    & ./dist/windows/SignalCoil.exe
    ```
 
-4. Launch **Coil** on **16 × 12** again. Watch the first two cells after the countdown, then turn. Say, “The interval rose from 0.30 to 0.48 seconds. The coil takes 60% more time to advance one cell, so there is more time to steer.” Do the before-and-after at the start of the run with no speed or brake active.
-5. After recording, restore `0.30f`. Rebuild Windows and Web so the upload uses the tested baseline. Run the test target and check the Git diff before committing anything.
+4. Launch **Coil** on **16 × 12** again. Watch the first two cells after the countdown, then turn. Say, “The interval rose from 0.36 to 0.48 seconds. The coil takes about a third longer to advance one cell.” Do the before-and-after at the start of the run with no speed or brake active.
+5. After recording, restore the campaign value to `0.36f`. Rebuild Windows and Web so the upload uses the tested baseline. Run the test target and check the Git diff before committing anything.
 
 ## 9:35–10:00 · Close
 
-“On the result screen, I can pick a new size, retry the same dimensions, or end the session. The objective is to deliver the amount on the HUD and finish the relay. The repository README has the build commands, controls, playable game and showcase link.”
+“On the result screen, I can pick a new size, retry the current stage after a loss, or end the session. Clearing the four cargo stages leads to the duel, and breaking Iron Viper’s last armor plate wins. The repository README has the build commands, controls, playable game and showcase link.”

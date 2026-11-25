@@ -4,11 +4,11 @@ This check maps the course rubric to source files, local test results, and submi
 
 | Rubric item | Weight | Evidence | Status |
 | --- | ---: | --- | --- |
-| Map system | 25% | `GameStart`, `PlaceFood`, `AddRocks`, and `GameStep` in `src/game.c`. The setup takes two independent dimensions. Classic implements the assignment's wall, body, and debris collision rules. | Implemented and locally tested. Select Classic for the walkthrough. |
+| Map system | 25% | `GameStartCampaign`, `PlaceFood`, `AddRocks`, and `GameStep` in `src/game.c`. The setup takes two independent dimensions. Classic implements wall, body, and debris collisions. Four cargo targets clear their stages and the duel resolves the final win. | Implemented and locally tested. Select Classic for the walkthrough. |
 | Booster system | 20% | `ApplyBooster`, `Crash`, and `GameInterval`. Tests activate all three random outcomes, check speed expiry and size reduction, and exercise shield recovery. | Implemented and locally tested. |
 | Functions | 10% | `src/main.c` delegates initialization, frame dispatch and cleanup. The rules, app, view and audio live in separate files. | Source checked. Explain the structure in the walkthrough. |
 | Pointers | 10% | `Game` owns five explicit `malloc` allocations. Map rows alias contiguous tile storage. State passes by pointer. Project C files declare no file-scope data. | Source and core symbols checked. Show ownership in the walkthrough. |
-| Advanced Part | 15% | Full-step interpolation, visible pause, distinct input sounds, three pilot passives, speed strips, bilingual UI, portals, sectors, brake pulses, cargo chains, and scalable display. | Implemented. Explain the algorithms and tools during the walkthrough. |
+| Advanced Part | 15% | Five-stage campaign, path-aware exits, AI boss with a weak point, checkpoint retry, full-step interpolation, three pilot passives, speed strips, bilingual UI, portals, brake pulses, cargo chains, and scalable display. | Implemented. Explain the algorithms and tools during the walkthrough. |
 | Architecture and comments | 5% | Comments explain ownership, random sampling, the tail exception, fractional tick timing, and audio generation. | Source reviewed and compiled with strict warnings. |
 | GitHub repository | 5% | Private repository with staged commits, English README, solo contribution table, build commands and supporting docs. | Pushed. Hosted links and TA access remain submission steps. |
 | Gameplay through itch.io | 5% | `dist/SignalCoil-HTML5.zip` has a root `index.html` and self-contained release files. | Local browser build checked. Hosted preview and class jam entry pending. |
@@ -16,7 +16,9 @@ This check maps the course rubric to source files, local test results, and submi
 
 ## Core rules
 
-All eleven core suites passed with GCC and with WebAssembly under Node. They cover 320 seeded layouts, both collision modes, boosters, recovery, winning, gate placement and heading, pace timing, and the three pilot passives. The passive suite checks Coil's per-sector limit, Kite's extended window, and Shell's empty-shield condition.
+All thirteen core suites passed with GCC and with WebAssembly under Node. The original eleven cover 320 seeded layouts, both collision modes, boosters, recovery, winning, gate placement and heading, pace timing, and the three pilot passives.
+
+The campaign suite verifies 80 seeded layout and rule combinations, follows each exit, and checks that the board allocations are reused and the first four intervals decrease. A targeted case verifies that an adjacent vortex can become the exit when it is the only way forward. The duel suite checks pursuit, shield damage, trapping the boss, all three armor hits, victory, and retry in Stage 5.
 
 ```powershell
 & ./scripts/build.ps1 Test
@@ -50,6 +52,8 @@ Chrome captures confirmed that the board and HUD stay pixel-identical when pausi
 
 Chrome checks simulated composition key events with `key` set to `Process`, legacy key code 229, and a physical `code`. They verified language, pilot, body rule and sound changes, digit and keypad editing, launch at 5 × 7, pause, resume and return to setup. WASD, Space and R reached the C input queue. Chrome also verified full screen through F with `key` set to `Process` and checked that ordinary key presses still worked.
 
+The five-stage release was played locally in Chrome on an 8 × 7 board. The run collected all 14 cargo, crossed all four exits, switched to Traditional Chinese for the duel, tested a loss and R retry, then removed all three armor plates. It used the physical shortcut path with simulated composition events. Captures in `dist/evidence/` show the first exit, the boss entrance, and victory. Both release archives were checked against their built files.
+
 ## Live-change rehearsal
 
-A fresh native link succeeded with `starting_interval` changed from `0.30f` to `0.48f` in a temporary copy of the model. A diagnostic build printed both expected intervals. The release source uses `0.30f`. See the live-change section in the [walkthrough script](Walkthrough.md).
+A fresh native link succeeded with the campaign `starting_interval` changed from `0.36f` to `0.48f` in a temporary copy of the model. A diagnostic build printed both expected intervals. The release uses `0.36f` for Stage 1. See the live-change section in the [walkthrough script](Walkthrough.md).

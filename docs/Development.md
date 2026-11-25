@@ -16,6 +16,7 @@ I designed and wrote the initial C11 scaffold and completed the development work
 | Builds | Installed the pinned Raylib and Emscripten tools, created reproducible builds, and prepared upload archives. | `scripts/build.ps1`, `web/shell.html`, and distribution commit. |
 | Submission prep | Drafted the English README, timed scripts, live editing steps, and rubric checks. | README and `docs/`. |
 | Input method compatibility | Kept Windows text composition out of the game window and passed browser physical key codes to the existing game controls. | `src/desktop_input.c`, `web/shell.html`, `src/app.c`, and the keyboard checks. |
+| Five-stage campaign | Added progressive cargo stages, walk-in exits, stage retry, and an original boss duel with armor, pursuit, and a tail weak point. Updated the English and Traditional Chinese interface, audio, font subset, and recording scripts. | `src/game.c`, `src/view.c`, `src/art.c`, `src/audio.c`, and the campaign and duel checks. |
 
 ## AI 使用 (Use of AI)
 

@@ -16,7 +16,7 @@ Weave a cargo snake through speed zones, take a warp shortcut, and deliver the f
 
 ## About the Game
 
-Wiggle Express sets Snake inside a cargo relay. Pick a pilot, steer through cluttered lanes, and open three sectors of increasing difficulty. Blue slow zones give you more time to turn. Pink fast zones shorten each step. Link quick pickups to earn a brake charge, then use the violet gates to cross the board. Amber cargo grants a random booster. An extra-life shield sends you back to the launch bay with your delivery progress intact.
+Wiggle Express is a five-stage Snake campaign. Pick a pilot and collect 2, 3, 4, and 5 cargo in the first four stages. Each target lights up a gold exit door. Steer through it to advance. Debris, speed strips, and violet warp gates appear as the difficulty rises. The final stage pits you against Iron Viper. Strike its glowing tail or cut off its route to remove three armor plates and win.
 
 ## How to Build and Run
 
@@ -69,7 +69,7 @@ The build also discovers an activated SDK in `.tools/emsdk`. Open `http://127.0.
 | Full screen | F or **Full screen** in either build. F11 also works on Windows |
 | Toggle sound | M |
 | Switch UI language | L or the language button in the header |
-| After a run | Enter for setup, R to retry the same dimensions, Q to end |
+| After a run | Enter for setup, R to retry the current stage after a loss or start from Stage 1 after victory, Q to end |
 
 On Windows, drag the window edge or use the maximize button. In the HTML5 player, **Full screen (F)** sits above the game. Use **Open game in a new tab** if the embed disallows full screen. In browser full screen, use P to pause and Esc to leave full screen.
 
@@ -83,24 +83,25 @@ English is the first-launch default. Choose Traditional Chinese in the header to
 
 ### Basic Part
 
-- **Map system.** The player chooses independent widths and lengths from 5 to 36. A heap-allocated 2D grid stores debris and cargo. `rand()` determines their placement. The snake grows by one on every pickup before any booster takes effect. In Classic, a wall, body, or debris collision ends an unshielded run. Deliver 6 to 24 cargo, depending on area, to win. Both outcomes offer a new game or an end to the session.
+- **Map system.** The player chooses independent widths and lengths from 5 to 36. A heap-allocated 2D grid stores debris and cargo. `rand()` determines their placement. The snake grows by one on every pickup before any booster takes effect. In Classic, a wall, body, or debris collision ends the stage when the snake has no shield. Both outcomes offer a new game or an end to the session.
 - **Booster system.** Every third cargo is amber and calls `rand()` to select one of three effects. **Speed Booster** speeds up the coil for five active seconds. **Size Reducer** trims up to three segments with a minimum length of three. **Extra Life** stores a shield that absorbs a collision and restarts the coil in the bay, keeping cargo progress.
-- **Functions and pointers.** A short `main` delegates initialization, frames, and cleanup. `GameStart` creates the map rows, contiguous tiles, circular snake body, and search buffers with `malloc`. Functions receive pointers to their context. Project code declares no file-scope data variables.
+- **Functions and pointers.** A short `main` delegates initialization, frames, and cleanup. `GameStartCampaign` uses `StartGame` to allocate the map rows, contiguous tiles, circular snake body, and search buffers with `malloc`. Functions receive pointers to their context. Project code declares no file-scope data variables.
 
 ### Extra Part
 
-- **Three rising sectors.** Each sector increases the baseline speed and adds randomly positioned debris. A breadth-first search verifies each candidate preserves floor connectivity and leaves at least two exits per floor tile.
+- **Four cargo stages and a final duel.** The board starts clear. Later cargo stages add debris and shorten the movement interval. A breadth-first search verifies that each debris placement preserves floor connectivity and two exits per floor tile. A second search places the gold exit after the last pickup. The game rebuilds the map in the same allocation on entry. An unshielded loss allows a retry from the current stage.
+- **Iron Viper.** Both snakes move on the same tick. The rival weighs legal moves by distance to the player and room to turn. Its armored head and body cost a shield, and its glowing tail is vulnerable. Removing an armor plate resets both positions. The boss starts chasing more aggressively on its last plate. A player collision spends a shield and resets both positions while preserving damage dealt.
 - **Speed zones.** Blue floor strips lengthen the step interval by 32%. Pink strips shorten it by 24%. The effect applies while the head is on a strip and composes with brake pulses and speed boosters. Each strip has an entry cue and a shorter cue on every following step within the strip.
 - **Body overlap.** The default rule lets the head cross its own body, including at a gate exit. Walls and debris count as collisions in both modes. Choose Classic to play with the assignment's self-collision rule.
 - **Brake pulse.** Slow movement for 2.5 active seconds. Begin with one charge and restore one every four deliveries, up to three. Brake and speed modifiers can overlap and pause together.
 - **Cargo chains.** Collect three cargo with at most 12 moves between consecutive pickups to earn an additional brake charge. The HUD counts down the moves until the chain expires. A shield rescue resets the chain.
-- **Relay gates.** Sector 2 opens two linked violet gates. Before entry, a gold arrow on the paired gate shows the projected exit heading. The arrow stays briefly after the snake emerges. In Classic, a red cross marks a body-blocked path. Gates are placed away from the launch bay, snake, and cargo.
-- **Three pilot passives.** Coil can recover one brake charge from a successful warp per sector. Kite starts faster with two brakes and has 16 moves between pickups to preserve a chain. Shell starts with a shield and can restore one on every fifth delivery when its shield count is empty.
+- **Relay gates.** Stages 3 and 4 can place two linked violet gates. Before entry, a gold arrow on the paired gate shows the projected exit heading. The arrow stays briefly after the snake emerges. In Classic, a red cross marks a body-blocked path. Gates are placed away from the launch bay, snake, and cargo.
+- **Three pilot passives.** Coil can recover one brake charge from a successful warp per stage. Kite starts faster with two brakes and has 16 moves between pickups to preserve a chain. Shell starts with an extra shield and can restore one on every fifth delivery when its shield count is empty. The duel starts with at least two shields, and Space slows both snakes.
 - **Animated board art.** Procedurally drawn barricades have alternating warning stripes and blinking lights. Stripes along the rim mark the boundary, and the relay gates animate as rotating vortices.
 - **Scalable display.** Windows supports resizable and borderless full-screen play. The Web player supports full screen and increases its drawing resolution on larger and high-DPI displays. The layout keeps the board and larger HUD text in proportion.
 - **Continuous movement and audio.** The snake moves throughout each grid interval, with timing accounting for changes in terrain and timed effects. Digits, accepted turns, selection, editing, pause, and resume have distinct synthesized cues. Collisions, gates, zones, and deliveries have their own event sounds.
 - **Visible pause.** The board, HUD, countdown, and timers hold their current state. A footer strip provides resume and setup controls.
-- **Input and record.** A two-turn queue supports rapid corners while rejecting direct reversals. Window focus loss pauses the run. Best deliveries persist in a local file on Windows or browser local storage when available.
+- **Input and record.** A two-turn queue supports rapid corners while rejecting direct reversals. Window focus loss pauses the run. The campaign has its own best cargo record in a local file on Windows or browser local storage when available.
 
 ## Tools and Libraries Used
 
