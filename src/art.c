@@ -74,6 +74,78 @@ void ArtPilotHead(Pilot pilot, Direction direction, Vector2 center, float radius
     }
 }
 
+void ArtExitDoor(Vector2 center, float size, float clock)
+{
+    const Color gold = {255, 218, 115, 255};
+    const Color dark = {52, 33, 20, 255};
+    float edge = fmaxf(1, size * 0.038f);
+    Rectangle casing = {center.x - size * 0.39f, center.y - size * 0.41f,
+                        size * 0.78f, size * 0.82f};
+    DrawCircleGradient((int)center.x, (int)center.y, size * 0.66f,
+                       Fade(gold, 0.30f), Fade(gold, 0));
+    DrawRectangleRounded(casing, 0.34f, 6, dark);
+    DrawRectangleRoundedLinesEx(casing, 0.34f, 6, edge, gold);
+    float sweep = size * (0.21f + 0.10f * sinf(clock * 5));
+    DrawLineEx(Offset(center, -sweep, -size * 0.30f), Offset(center, sweep, -size * 0.30f),
+               edge * 1.6f, RAYWHITE);
+    for (int i = -1; i <= 1; ++i) {
+        float x = size * (i * 0.18f - 0.065f);
+        Vector2 point = Offset(center, x + size * 0.13f, 0);
+        DrawLineEx(Offset(center, x, -size * 0.15f), point, edge * 1.3f, gold);
+        DrawLineEx(point, Offset(center, x, size * 0.15f), edge * 1.3f, gold);
+    }
+    DrawLineEx(Offset(center, -size * 0.24f, size * 0.29f),
+               Offset(center, size * 0.24f, size * 0.29f), edge, gold);
+}
+
+static Vector2 BossPoint(Vector2 center, Vector2 forward, float radius, float x, float y)
+{
+    return FacePoint(center, forward, radius * x, radius * y);
+}
+
+void ArtBossHead(Direction direction, Vector2 center, float radius)
+{
+    const Vector2 forward = Forward(direction);
+    const Color shadow = {27, 14, 26, 255};
+    const Color steel = {83, 40, 59, 255};
+    const Color edge = {231, 98, 109, 255};
+    const Color ember = {255, 176, 83, 255};
+    float stroke = fmaxf(1, radius * 0.10f);
+    float angle = (float)direction * 90 - 90;
+    DrawCircleGradient((int)center.x, (int)center.y, radius * 1.7f,
+                       Fade(edge, 0.54f), Fade(edge, 0));
+    DrawPoly(center, 6, radius * 1.13f, angle, shadow);
+    DrawPoly(center, 6, radius * 1.00f, angle, steel);
+    DrawPolyLinesEx(center, 6, radius * 1.00f, angle, stroke, edge);
+
+    for (int side = -1; side <= 1; side += 2) {
+        Vector2 horn = BossPoint(center, forward, radius, -1.44f, side * 1.14f);
+        Vector2 joint = BossPoint(center, forward, radius, -0.76f, side * 0.83f);
+        DrawLineEx(horn, joint, stroke * 2.5f, shadow);
+        DrawLineEx(horn, joint, stroke, edge);
+        DrawLineEx(joint, BossPoint(center, forward, radius, -0.14f, side * 0.60f), stroke * 2.0f, edge);
+
+        Vector2 eye = BossPoint(center, forward, radius, 0.28f, side * 0.37f);
+        Vector2 tip = BossPoint(center, forward, radius, 0.60f, side * 0.18f);
+        DrawLineEx(eye, tip, stroke * 2.5f, shadow);
+        DrawLineEx(eye, tip, stroke, ember);
+        DrawLineEx(BossPoint(center, forward, radius, 0.70f, side * 0.36f),
+                   BossPoint(center, forward, radius, 1.24f, side * 0.28f), stroke * 1.5f, RAYWHITE);
+    }
+    DrawPoly(BossPoint(center, forward, radius, -0.42f, 0), 4, radius * 0.26f, angle, edge);
+    DrawPoly(BossPoint(center, forward, radius, -0.42f, 0), 4, radius * 0.14f, angle, ember);
+}
+
+void ArtBossTail(Vector2 center, float radius, float clock)
+{
+    const Color gold = {255, 197, 71, 255};
+    float pulse = 0.68f + 0.22f * sinf(clock * 6);
+    DrawCircleGradient((int)center.x, (int)center.y, radius * 1.7f, Fade(gold, pulse), Fade(gold, 0));
+    DrawPoly(center, 4, radius, 0, gold);
+    DrawPoly(center, 4, radius * 0.54f, 0, (Color){79, 35, 25, 255});
+    DrawPoly(center, 4, radius * 0.30f, 0, RAYWHITE);
+}
+
 void ArtRock(Vector2 center, float size, float clock)
 {
     const Color metal = {78, 54, 54, 255};

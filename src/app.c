@@ -11,12 +11,12 @@
 #include <emscripten/emscripten.h>
 
 EM_JS(int, ReadBrowserBest, (void), {
-    try { return Number(localStorage.getItem('signal-coil-best')) || 0; }
+    try { return Number(localStorage.getItem('wiggle-express-campaign-best')) || 0; }
     catch (_) { return 0; }
 })
 
 EM_JS(void, WriteBrowserBest, (int score), {
-    try { localStorage.setItem('signal-coil-best', String(score)); }
+    try { localStorage.setItem('wiggle-express-campaign-best', String(score)); }
     catch (_) {}
 })
 
@@ -111,23 +111,24 @@ static int ReadBest(void)
 #ifdef __EMSCRIPTEN__
     score = ReadBrowserBest();
 #else
-    FILE *file = fopen(LocalPath("signal-coil-best.txt"), "r");
+    FILE *file = fopen(LocalPath("wiggle-express-campaign-best.txt"), "r");
     if (file) {
         if (fscanf(file, "%d", &score) != 1) score = 0;
         fclose(file);
     }
 #endif
-    return score >= 0 && score <= 24 ? score : 0;
+    return score >= 0 && score <= CAMPAIGN_CARGO ? score : 0;
 }
 
 static void SaveBest(App *app)
 {
-    if (app->game.delivered <= app->best) return;
-    app->best = app->game.delivered;
+    int score = app->game.cleared_cargo + app->game.delivered;
+    if (score <= app->best) return;
+    app->best = score;
 #ifdef __EMSCRIPTEN__
     WriteBrowserBest(app->best);
 #else
-    FILE *file = fopen(LocalPath("signal-coil-best.txt"), "w");
+    FILE *file = fopen(LocalPath("wiggle-express-campaign-best.txt"), "w");
     if (file) {
         fprintf(file, "%d\n", app->best);
         fclose(file);
@@ -278,6 +279,15 @@ static void EndSession(App *app)
 #endif
 }
 
+static void ReadyRound(App *app, float seconds, bool recovery)
+{
+    app->screen = READY;
+    app->recovery = recovery;
+    app->turn_count = 0;
+    app->phase = 0;
+    app->ready_time = seconds;
+}
+
 static void StartRun(App *app)
 {
     int width = atoi(app->dimensions[0]);
@@ -288,20 +298,19 @@ static void StartRun(App *app)
         Announce(app, "Enter a value from 5 to 36 for each edge.", "長寬請各輸入 5 至 36。", "", "", 0);
         return;
     }
-    if (!GameStart(&app->game, width, height, app->pilot, app->body_rule)) {
+    bool retry = app->screen == RESULT && !app->won;
+    if (retry) {
+        GameRetryStage(&app->game);
+    } else if (!GameStartCampaign(&app->game, width, height, app->pilot, app->body_rule)) {
         app->invalid = true;
         AudioUI(app, NOTE_UI_ERROR);
         Announce(app, "Map allocation failed. Try a smaller grid.", "地圖建立失敗，請縮小尺寸。", "", "", 0);
         return;
     }
-    AudioUI(app, app->screen == RESULT ? NOTE_UI_RETRY : NOTE_UI_START);
-    app->screen = READY;
-    app->recovery = false;
+    AudioUI(app, retry ? NOTE_UI_RETRY : NOTE_UI_START);
+    ReadyRound(app, 1.8f, false);
     app->invalid = false;
     app->won = false;
-    app->turn_count = 0;
-    app->phase = 0;
-    app->ready_time = 1.8f;
     app->flash_left = 0;
     app->notice_left = 0;
     app->chain_notice_left = 0;
@@ -426,7 +435,7 @@ static void Burst(App *app, Cell where, Flash style, int count)
     app->flash_left = 0.42f;
 }
 
-static void AnnounceDelivery(App *app, int old_sector)
+static void AnnounceDelivery(App *app)
 {
     Game *game = &app->game;
     Cell head = GameSegment(game, 0);
@@ -437,12 +446,7 @@ static void AnnounceDelivery(App *app, int old_sector)
     Burst(app, head, FLASH_CARGO, 14);
     AudioPlay(app, NOTE_CARGO);
     if (game->passive_triggered) AudioPlay(app, NOTE_PASSIVE);
-    if (game->sector != old_sector) {
-        Burst(app, head, FLASH_SECTOR, 20);
-        AudioPlay(app, NOTE_SECTOR);
-    }
     if (game->last_booster != BOOST_NONE) AudioPlay(app, NOTE_BOOST);
-    /* The HUD always shows the sector, so the toast can prioritize a booster. */
     switch (game->last_booster) {
         case BOOST_SPEED:
             Announce(app, "Speed Booster", "速度提升", "Faster for 5 seconds.", "加速 5 秒。", 3.4f);
@@ -456,12 +460,7 @@ static void AnnounceDelivery(App *app, int old_sector)
         case BOOST_NONE:
             if (game->passive_triggered) {
                 Announce(app, "Armor rebuilt", "護盾再生", "Shell restored one shield.", "甲殼補回 1 面護盾。", 3.4f);
-            } else if (game->sector != old_sector) {
-                bool opened = old_sector == 1 && game->gates_open;
-                Announce(app, "Sector advanced", "進入新區域",
-                         opened ? "Violet gates are now open." : "Faster moves. More debris.",
-                         opened ? "紫色傳送門已開啟。" : "速度加快，障礙增加。", 3.4f);
-            } else if (game->delivered % 4 == 0 && !game->chain_reward) {
+            } else if ((game->cleared_cargo + game->delivered) % 4 == 0 && !game->chain_reward) {
                 Announce(app, "Pulse recharge", "煞車補充", "Brake charge restored.", "補充 1 次煞車。", 2.4f);
             }
             break;
@@ -489,6 +488,7 @@ static void PlayImpact(const App *app)
         case IMPACT_WALL: AudioPlay(app, NOTE_WALL); break;
         case IMPACT_ROCK: AudioPlay(app, NOTE_ROCK); break;
         case IMPACT_BODY: AudioPlay(app, NOTE_BODY); break;
+        case IMPACT_BOSS: AudioPlay(app, NOTE_BOSS_IMPACT); break;
         case IMPACT_NONE: break;
     }
 }
@@ -512,7 +512,6 @@ static void PlayZoneStep(App *app, Tile previous)
 static void TakeStep(App *app)
 {
     Game *game = &app->game;
-    int previous_sector = game->sector;
     Tile previous_zone = GamePaceTile(game);
     Step result = GameStep(game, PopTurn(app));
     switch (result) {
@@ -535,23 +534,40 @@ static void TakeStep(App *app)
             Announce(app, "Gate blocked", "傳送門受阻", "Your body blocks the exit.", "蛇身擋住了出口。", 2.2f);
             break;
         case STEP_ATE:
-            AnnounceDelivery(app, previous_sector);
+            AnnounceDelivery(app);
             SaveBest(app);
+            break;
+        case STEP_EXIT_OPEN:
+            AnnounceDelivery(app);
+            Burst(app, game->exit, FLASH_SECTOR, 22);
+            AudioPlay(app, NOTE_EXIT_OPEN);
+            SaveBest(app);
+            break;
+        case STEP_STAGE:
+            memset(app->particles, 0, sizeof app->particles);
+            app->flash_left = 0;
+            app->chain_notice_left = 0;
+            app->gate_feedback_left = 0;
+            app->notice_left = 0;
+            AudioPlay(app, game->stage == CAMPAIGN_STAGES ? NOTE_BOSS_INTRO : NOTE_SECTOR);
+            ReadyRound(app, game->stage == CAMPAIGN_STAGES ? 2.7f : 1.35f, false);
+            break;
+        case STEP_BOSS_HIT:
+            Burst(app, game->boss.impact, FLASH_IMPACT, 24);
+            AudioPlay(app, NOTE_BOSS_HIT);
+            Announce(app, "Armor broken", "魔王護甲破裂", "Aim for the glowing tail again.", "再次撞擊發光的尾巴。", 3.0f);
+            ReadyRound(app, 1.35f, false);
             break;
         case STEP_RESCUED:
             app->gate_feedback_left = 0;
             Burst(app, game->impact, FLASH_IMPACT, 24);
             PlayImpact(app);
-            app->recovery = true;
-            app->ready_time = 1.6f;
-            app->turn_count = 0;
-            app->phase = 0;
-            app->screen = READY;
+            ReadyRound(app, 1.6f, true);
             break;
         case STEP_LOST:
         case STEP_WON:
             app->won = result == STEP_WON;
-            Burst(app, app->won ? GameSegment(game, 0) : game->impact,
+            Burst(app, app->won ? game->boss.impact : game->impact,
                   app->won ? FLASH_SECTOR : FLASH_IMPACT, 30);
             if (app->won) AudioPlay(app, NOTE_WIN);
             else PlayImpact(app);
