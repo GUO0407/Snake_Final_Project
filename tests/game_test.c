@@ -111,32 +111,36 @@ static void TestBoosters(void)
     Game game = {0};
     bool found[4] = {false};
     for (unsigned seed = 0; seed < 100; ++seed) {
+        srand(seed);
         assert(GameStart(&game, 10, 8, PILOT_COIL, RULE_CLASSIC));
         game.goal = 24;
-        game.delivered = 2;
-        game.length = 5;
-        game.body[3] = (Cell){0, 3};
-        game.body[4] = (Cell){0, 2};
-        PutCargo(&game, 3, 4, CHARGED);
+        game.delivered = 1;
+        PutCargo(&game, 3, 4, CARGO);
+        assert(GameStep(&game, EAST) == STEP_ATE && game.last_booster == BOOST_NONE);
+        Tile charged = game.map[game.food.y][game.food.x];
+        Booster preview = GameTileBooster(charged);
+        assert(preview != BOOST_NONE);
+        found[preview] = true;
+        PutCargo(&game, 4, 4, charged);
+        Cell kept_tail = GameSegment(&game, START_LENGTH - 1);
         float base = GameInterval(&game);
-        srand(seed);
-        assert(GameStep(&game, EAST) == STEP_ATE);
-        found[game.last_booster] = true;
-        switch (game.last_booster) {
+        srand(seed + 100);
+        assert(GameStep(&game, EAST) == STEP_ATE && game.last_booster == preview);
+        switch (preview) {
             case BOOST_SPEED:
-                assert(game.length == 6 && game.speed_left == 5.0f);
+                assert(game.length == 5 && game.speed_left == 5.0f);
                 assert(GameInterval(&game) < base);
                 GameAdvanceTimers(&game, 5.0f);
                 assert(GameInterval(&game) == base);
                 break;
             case BOOST_SHRINK:
                 assert(game.length == START_LENGTH);
-                assert(game.smooth_step && GameSameCell(game.old_tail, (Cell){0, 4}));
+                assert(game.smooth_step && GameSameCell(game.old_tail, kept_tail));
                 break;
             case BOOST_LIFE: {
                 assert(game.lives == 1);
                 Cell food = game.food;
-                game.map[3][3] = ROCK;
+                game.map[3][4] = ROCK;
                 assert(GameStep(&game, NORTH) == STEP_RESCUED);
                 assert(game.lives == 0 && game.delivered == 3 && !game.ended);
                 assert(GameSameCell(game.food, food));
@@ -149,7 +153,7 @@ static void TestBoosters(void)
     }
     assert(found[BOOST_SPEED] && found[BOOST_SHRINK] && found[BOOST_LIFE]);
     GameDestroy(&game);
-    puts("PASS: randomized speed, size reducer and extra life, including recovery");
+    puts("PASS: three randomized booster previews match pickups and preserve shield recovery");
 }
 
 static void TestProgress(void)
@@ -166,15 +170,15 @@ static void TestProgress(void)
     game.delivered = 1;
     PutCargo(&game, 3, 2, CARGO);
     assert(GameStep(&game, EAST) == STEP_ATE && game.sector == 2);
-    assert(game.map[game.food.y][game.food.x] == CHARGED);
+    assert(GameTileBooster(game.map[game.food.y][game.food.x]) != BOOST_NONE);
     game.delivered = 3;
     PutCargo(&game, 4, 2, CARGO);
     assert(GameStep(&game, EAST) == STEP_ATE && game.sector == 3);
     assert(game.pulse_charges == 1 && GameInterval(&game) < base);
     game.delivered = 5;
-    PutCargo(&game, 4, 1, CHARGED);
+    PutCargo(&game, 4, 1, CHARGED_LIFE);
     assert(GameStep(&game, NORTH) == STEP_WON && game.ended);
-    assert(game.delivered == game.goal && game.food.x == -1);
+    assert(game.delivered == game.goal && game.food.x == -1 && game.last_booster == BOOST_LIFE);
     assert(!GamePulse(&game) && GameStep(&game, NORTH) == STEP_WON);
     GameDestroy(&game);
     puts("PASS: sector progression, pulse inventory, charged cadence and win state");
@@ -524,7 +528,7 @@ static void CheckPlayerSpawn(const Game *game)
         Cell cell = Along(game->spawn, i);
         assert(cell.x >= 0 && cell.x < game->width && cell.y >= 0 && cell.y < game->height);
         Tile tile = game->map[cell.y][cell.x];
-        assert(tile == FLOOR || (i > 0 && (tile == CARGO || tile == CHARGED)));
+        assert(tile == FLOOR || (i > 0 && (tile == CARGO || GameTileBooster(tile) != BOOST_NONE)));
         if (i <= 0) assert(GameSameCell(GameSegment(game, -i), cell));
     }
 }

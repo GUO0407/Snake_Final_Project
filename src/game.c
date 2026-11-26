@@ -362,7 +362,8 @@ static bool PlaceFood(Game *game)
     }
     game->food = chosen;
     if (eligible == 0) return false;
-    game->map[chosen.y][chosen.x] = (game->delivered + 1) % 3 == 0 ? CHARGED : CARGO;
+    const Tile charged[] = {CHARGED_SPEED, CHARGED_SHRINK, CHARGED_LIFE};
+    game->map[chosen.y][chosen.x] = (game->delivered + 1) % 3 == 0 ? charged[RandomBelow(3)] : CARGO;
     return true;
 }
 
@@ -567,10 +568,20 @@ void GameDestroy(Game *game)
     *game = (Game){0};
 }
 
-static void ApplyBooster(Game *game)
+Booster GameTileBooster(Tile tile)
 {
-    game->last_booster = (Booster)(BOOST_SPEED + RandomBelow(3));
-    switch (game->last_booster) {
+    switch (tile) {
+        case CHARGED_SPEED: return BOOST_SPEED;
+        case CHARGED_SHRINK: return BOOST_SHRINK;
+        case CHARGED_LIFE: return BOOST_LIFE;
+        default: return BOOST_NONE;
+    }
+}
+
+static void ApplyBooster(Game *game, Booster booster)
+{
+    game->last_booster = booster;
+    switch (booster) {
         case BOOST_SPEED: game->speed_left = 5.0f; break;
         case BOOST_SHRINK:
             game->length = game->length > START_LENGTH + 3 ? game->length - 3 : START_LENGTH;
@@ -1036,7 +1047,8 @@ Step GameStep(Game *game, Direction direction)
     if (!InMap(game, head)) return Crash(game, head, IMPACT_WALL);
 
     Tile *tile = &game->map[head.y][head.x];
-    bool grow = *tile == CARGO || *tile == CHARGED;
+    Booster booster = GameTileBooster(*tile);
+    bool grow = *tile == CARGO || booster != BOOST_NONE;
     /* The tail vacates on a non-growth step, so it is legal to enter it. */
     bool rock = *tile == ROCK;
     if (rock && !CanCrossWall(game)) return Crash(game, head, IMPACT_ROCK);
@@ -1071,7 +1083,7 @@ Step GameStep(Game *game, Direction direction)
 
     ++game->length;
     RegisterDelivery(game);
-    if (*tile == CHARGED) ApplyBooster(game);
+    ApplyBooster(game, booster);
     /* The kept tail slides from its own old cell even when the booster removes segments. */
     if (game->last_booster == BOOST_SHRINK) game->old_tail = GameSegment(game, game->length);
     *tile = FLOOR;

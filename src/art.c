@@ -106,26 +106,20 @@ void ArtSerpentSection(Texture2D atlas, SerpentSkin skin, Vector2 start, Vector2
     rlSetTexture(0);
 }
 
-void ArtCargo(Texture2D atlas, bool charged, Vector2 center, float size, float clock)
+void ArtCargo(Texture2D atlas, Vector2 center, float size, float clock)
 {
-    Color glow = charged ? (Color){255, 186, 69, 255} : (Color){106, 255, 211, 255};
-    const float pulse = 0.57f + 0.43f * sinf(clock * (charged ? 5.8f : 3.4f));
+    const Color glow = {106, 255, 211, 255};
+    const float pulse = 0.57f + 0.43f * sinf(clock * 3.4f);
     DrawCircleGradient((int)center.x, (int)(center.y + size * 0.15f), size * 0.56f,
                        Fade(BLACK, 0.74f), Fade(BLACK, 0));
     DrawCircleGradient((int)center.x, (int)center.y, size * 0.70f,
                        Fade(glow, 0.28f + 0.29f * pulse), Fade(glow, 0));
     if (IsTextureValid(atlas)) {
-        AtlasSprite(atlas, AtlasCell(atlas, charged, 0, 3, 2),
-                    Offset(center, 0, -size * 0.047f * sinf(clock * 4.2f)), size * (charged ? 1.02f : 0.94f),
-                    (charged ? 6 : 11) * sinf(clock * 1.83f), WHITE);
+        AtlasSprite(atlas, AtlasCell(atlas, 0, 0, 3, 2),
+                    Offset(center, 0, -size * 0.047f * sinf(clock * 4.2f)), size * 0.94f,
+                    11 * sinf(clock * 1.83f), WHITE);
     } else {
-        DrawPoly(center, charged ? 6 : 8, size * 0.28f, 30, glow);
-    }
-    if (!charged) return;
-    for (int i = 0; i < 5; ++i) {
-        float angle = clock * 3.1f + i * (2 * PI / 5);
-        Vector2 point = Offset(center, cosf(angle) * size * 0.47f, sinf(angle) * size * 0.47f);
-        DrawCircleV(point, fmaxf(0.7f, size * 0.032f), Fade(WHITE, 0.37f + pulse * 0.51f));
+        DrawPoly(center, 8, size * 0.28f, 30, glow);
     }
 }
 

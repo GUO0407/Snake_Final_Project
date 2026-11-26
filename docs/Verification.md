@@ -78,6 +78,12 @@ The Windows fixture rendered the curved and tapered player and Viper bodies, a v
 
 The Windows rendering fixture loaded all five typefaces and the steel serpent emblem. The font generator checked both Traditional Chinese subsets against all 391 required code points. Screenshots cover the title and all three pilots in each language, plus both Stage 5 boss names. See `dist/evidence/brand-en.png`, `dist/evidence/brand-zh.png`, `dist/evidence/brand-vipers-en.png` and `dist/evidence/brand-vipers-zh.png`.
 
+## Larger boards and booster previews
+
+The compact HUD increases the default 16 × 12 tile side from about 40.7 to 45.5 logical pixels and the 30 × 20 chase tile side from 23.1 to 27.3. The Windows fixture rendered the larger chase board in play and paused, and captured each booster before and after pickup. See `dist/evidence/board-large-vipers.png` and the `booster-*-preview.png` and `booster-*-picked.png` captures.
+
+The core suite spawns boosters from 100 seeds, records the visible tile type, changes the random seed, then verifies that pickup applies the originally displayed effect. It covers all three types, the five-second speed timer, tail interpolation after shortening, shield storage and recovery, and a final-cargo booster.
+
 ## Live-change rehearsal
 
 A fresh native link succeeded with the campaign `starting_interval` changed from `0.36f` to `0.48f` in a temporary copy of the model. A diagnostic build printed both expected intervals. The release uses `0.36f` for Stage 1. See the live-change section in the [walkthrough script](Walkthrough.md).

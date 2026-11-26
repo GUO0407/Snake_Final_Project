@@ -487,6 +487,21 @@ static void Burst(App *app, Cell where, Flash style, int count)
     app->flash_left = 0.42f;
 }
 
+BoosterCopy BoosterText(Booster booster)
+{
+    switch (booster) {
+        case BOOST_SPEED:
+            return (BoosterCopy){{"Amber Turbine", "琥珀渦輪"}, {"Speeds up for 5 seconds.", "加速 5 秒。"}};
+        case BOOST_SHRINK:
+            return (BoosterCopy){{"Emerald Compressor", "翡翠壓縮器"}, {"Trims up to 3 segments.", "尾部最多縮短 3 格。"}};
+        case BOOST_LIFE:
+            return (BoosterCopy){{"Ruby Heart", "紅寶石心臟"}, {"Grants one shield.", "獲得 1 面防撞護盾。"}};
+        case BOOST_NONE:
+            return (BoosterCopy){{"", ""}, {"", ""}};
+    }
+    return (BoosterCopy){{"", ""}, {"", ""}};
+}
+
 static void AnnounceDelivery(App *app)
 {
     Game *game = &app->game;
@@ -499,22 +514,21 @@ static void AnnounceDelivery(App *app)
         app->booster_feedback = game->last_booster;
         app->booster_cell = head;
         app->booster_left = 1.55f;
+        BoosterCopy copy = BoosterText(game->last_booster);
+        Announce(app, copy.name.english, copy.name.chinese, copy.detail.english, copy.detail.chinese, 3.4f);
     }
     switch (game->last_booster) {
         case BOOST_SPEED:
             Burst(app, head, FLASH_SPEED, 28);
             AudioPlay(app, NOTE_BOOST);
-            Announce(app, "Speed Booster", "速度提升", "Faster for 5 seconds.", "加速 5 秒。", 3.4f);
             break;
         case BOOST_SHRINK:
             Burst(app, head, FLASH_TRIM, 24);
             AudioPlay(app, NOTE_TRIM);
-            Announce(app, "Size Reducer", "身體縮短", "Tail shortened by up to 3.", "尾部最多縮短 3 格。", 3.4f);
             break;
         case BOOST_LIFE:
             Burst(app, head, FLASH_LIFE, 24);
             AudioPlay(app, NOTE_LIFE);
-            Announce(app, "Extra Life", "額外生命", "One collision shield stored.", "獲得 1 面防撞護盾。", 3.4f);
             break;
         case BOOST_NONE:
             Burst(app, head, FLASH_CARGO, 14);

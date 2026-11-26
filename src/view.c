@@ -95,6 +95,13 @@ static void Text(const App *app, const char *text, float x, float y, float size,
     DrawTextEx(TextFont(app), text, (Vector2){x, y}, size, size * 0.019f, color);
 }
 
+static void FitText(const App *app, const char *text, float x, float y, float size, float available, Color color)
+{
+    float width = MeasureTextEx(TextFont(app), text, size, size * 0.019f).x;
+    if (width > available) size *= available / width;
+    Text(app, text, x, y, size, color);
+}
+
 static void Mono(const App *app, const char *text, float x, float y, float size, Color color)
 {
     DrawTextEx(MonoFont(app), text, (Vector2){x, y}, size, 0.9f, color);
@@ -209,7 +216,7 @@ static void Header(const App *app)
 #endif
         Mono(app, TextFormat(Local(app, "BEST %02d", "最佳 %02d"), app->best), best_x, 48, 18, MINT);
         Mono(app, app->game.body_rule == RULE_OVERLAP ? Local(app, "BODY OVERLAP", "蛇身可交疊") :
-             Local(app, "CLASSIC", "經典自撞"), 345, 48, 16, MUTED);
+             Local(app, "CLASSIC", "經典自撞"), 320, 34, 16, MUTED);
     }
 }
 
@@ -314,12 +321,13 @@ static Vector2 CenterCell(BoardView board, Cell cell)
     return ToScreen(board, (Vector2){(float)cell.x + 0.5f, (float)cell.y + 0.5f});
 }
 
-static BoardView MakeBoard(const Game *game)
+static BoardView MakeBoard(const Game *game, Rectangle panel)
 {
-    float size = fminf(692.0f / (float)game->width, 488.0f / (float)game->height);
+    const float rim = 10;
+    float size = fminf((panel.width - 2 * rim) / game->width, (panel.height - 2 * rim) / game->height);
     float w = size * (float)game->width;
     float h = size * (float)game->height;
-    return (BoardView){{410 - w / 2, 390 - h / 2, w, h}, size};
+    return (BoardView){{panel.x + (panel.width - w) / 2, panel.y + (panel.height - h) / 2, w, h}, size};
 }
 
 static Color StageColor(int stage)
@@ -343,10 +351,13 @@ static void DrawTile(const App *app, BoardView board, int x, int y, Tile tile)
     float size = board.cell;
     Vector2 top = ToScreen(board, (Vector2){(float)x, (float)y});
     Vector2 center = {top.x + size / 2, top.y + size / 2};
+    Booster booster = GameTileBooster(tile);
     if (tile == ROCK) {
         ArtRock(app->arena_art, center, size, app->clock + x * 0.29f + y * 0.41f);
-    } else if (tile == CARGO || tile == CHARGED) {
-        ArtCargo(app->prop_art, tile == CHARGED, center, size, app->clock);
+    } else if (booster != BOOST_NONE) {
+        ArtBooster(app->prop_art, booster, center, size * 1.16f, app->clock, 1);
+    } else if (tile == CARGO) {
+        ArtCargo(app->prop_art, center, size, app->clock);
     } else if (tile == GATE) {
         ArtGate(app->prop_art, center, size, app->clock);
     } else if (tile == EXIT_DOOR) {
@@ -655,8 +666,8 @@ static void DrawBoosterReveal(const App *app, BoardView board)
 static void DrawBoard(const App *app, const GateArrow *route)
 {
     const Game *game = &app->game;
-    BoardView board = MakeBoard(game);
-    Rectangle panel = {48, 122, 724, 532};
+    Rectangle panel = {16, 99, 878, 566};
+    BoardView board = MakeBoard(game, panel);
     MetalPanel(app, panel, (Color){73, 99, 112, 255});
     Camera2D camera = FitCamera();
     Vector2 origin = GetWorldToScreen2D((Vector2){panel.x + 2, panel.y + 2}, camera);
@@ -735,16 +746,16 @@ static void DrawMeter(float x, float y, float width, float fill, Color color)
     if (fill > 0) DrawRectangleRounded((Rectangle){x, y, width * fill, 5}, 1, 6, color);
 }
 
-static void DrawBossSidebar(const App *app)
+static void DrawBossSidebar(const App *app, float x, float width)
 {
     const Game *game = &app->game;
     for (int i = 0; i < BOSS_COUNT; ++i) {
         const Boss *boss = &game->bosses[i];
-        float y = 275 + i * 85;
+        float y = 246 + i * 72;
         Color accent = BossAccent(i);
-        ArtBossHead(app->boss_art, i, WEST, (Vector2){858, y + 9}, 27, accent);
+        ArtBossHead(app->boss_art, i, WEST, (Vector2){x + 20, y + 10}, 20, accent);
         DisplayText(app, i == BOSS_IRON ? Local(app, "Magma Tyrant", "熔獄") :
-                    Local(app, "Glacier Wraith", "霜魘"), 912, y - 15, 23, 139, INK);
+                    Local(app, "Glacier Wraith", "霜魘"), x + 54, y - 8, 21, width - 54, INK);
         const BossAttack *attack = &game->attacks[i];
         const char *status = boss->next.x < 0 ? Local(app, "HOLDING", "暫停追擊") :
                              boss->intercepting ? Local(app, "CUTTING AHEAD", "提前攔截") :
@@ -765,104 +776,122 @@ static void DrawBossSidebar(const App *app)
                                 ultimate->windup > 0 ? ultimate->windup : ultimate->life);
             signal = i == BOSS_IRON ? AMBER : ICE;
         }
-        Mono(app, status, 912, y + 16, 15, signal);
+        FitText(app, status, x + 54, y + 16, 14, width - 54, signal);
     }
-    Line(813, 415, 1053, 415, 1, EDGE);
-    Mono(app, TextFormat(Local(app, "SHIELDS %02d", "護盾 %02d"), game->lives), 813, 442, 16, MINT);
+    Line(x, 378, x + width, 378, 1, EDGE);
+    Mono(app, TextFormat(Local(app, "SHIELDS %02d", "護盾 %02d"), game->lives), x, 398, 14, MINT);
     Color energy = ArtPilotColor(game->pilot);
-    Mono(app, TextFormat(Local(app, "ENERGY %d", "能量 %d"), game->pulse_charges), 955, 442, 16, energy);
-    if (game->pulse_left > 0) DrawMeter(813, 473, 240, game->pulse_left / GameAbilityDuration(game->pilot), energy);
-    else if (game->recoil_left > 0) DrawMeter(813, 473, 240, game->recoil_left / 1.6f, LILAC);
+    Mono(app, TextFormat(Local(app, "ENERGY %d", "能量 %d"), game->pulse_charges), x + width / 2, 398, 15, energy);
+    if (game->pulse_left > 0) DrawMeter(x, 428, width, game->pulse_left / GameAbilityDuration(game->pilot), energy);
+    else if (game->recoil_left > 0) DrawMeter(x, 428, width, game->recoil_left / 1.6f, LILAC);
 
-    Box((Rectangle){810, 493, 246, 142}, 0.15f, DEEP, EDGE);
-    ArtExitDoor(app->ui_art, (Vector2){835, 524}, 27, app->clock);
-    Text(app, Local(app, "Reach the gold door", "穿過金色終點門"), 855, 510, 21, AMBER);
-    Text(app, Local(app, "Marks show their next moves.", "驚嘆號標示雙蛇下一步。"), 823, 551, 17, INK);
-    Text(app, TextFormat(Local(app, "Space: %s", "空白鍵：%s"), AbilityName(app, game->pilot)), 823, 578, 18, energy);
-    Text(app, Local(app, "Stripes warn of magma or ice.", "斜線格預告岩漿或冰牆。"), 823, 603, 16, MUTED);
+    Box((Rectangle){x, 456, width, 156}, 0.15f, DEEP, EDGE);
+    ArtExitDoor(app->ui_art, (Vector2){x + 24, 482}, 25, app->clock);
+    FitText(app, Local(app, "Reach the gold door", "穿過金色終點門"), x + 43, 472, 18, width - 53, AMBER);
+    FitText(app, Local(app, "Marks show their next moves.", "驚嘆號標示雙蛇下一步。"),
+            x + 10, 518, 16, width - 20, INK);
+    FitText(app, TextFormat(Local(app, "Space: %s", "空白鍵：%s"), AbilityName(app, game->pilot)),
+            x + 10, 546, 17, width - 20, energy);
+    FitText(app, Local(app, "Stripes warn of magma or ice.", "斜線格預告岩漿或冰牆。"),
+            x + 10, 574, 16, width - 20, MUTED);
 }
 
 static void DrawSidebar(const App *app)
 {
     const Game *game = &app->game;
     Color accent = StageColor(game->stage);
-    MetalPanel(app, (Rectangle){794, 122, 278, 532}, (Color){74, 100, 116, 255});
+    const Rectangle panel = {904, 99, 200, 566};
+    const float x = panel.x + 13, width = panel.width - 26;
+    MetalPanel(app, panel, (Color){74, 100, 116, 255});
     Mono(app, TextFormat(Local(app, "STAGE  %d / %d", "第 %d / %d 關"), game->stage, CAMPAIGN_STAGES),
-         813, 141, 18, accent);
-    DisplayText(app, StageName(app), 812, 165, 34, 238, INK);
+         x, 119, 16, accent);
+    DisplayText(app, StageName(app), x, 143, 29, width, INK);
+    const float stage_step = (width + 4) / CAMPAIGN_STAGES;
     for (int i = 0; i < CAMPAIGN_STAGES; ++i) {
-        DrawMeter(813 + (float)i * 49, 207, 44, 1, i < game->stage ? StageColor(i + 1) : EDGE);
+        DrawMeter(x + i * stage_step, 184, stage_step - 4, 1, i < game->stage ? StageColor(i + 1) : EDGE);
     }
-    Line(813, 226, 1053, 226, 1, EDGE);
+    Line(x, 205, x + width, 205, 1, EDGE);
     if (game->stage == CAMPAIGN_STAGES) {
-        DrawBossSidebar(app);
+        DrawBossSidebar(app, x, width);
         return;
     }
-    Mono(app, Local(app, "CARGO DELIVERED", "已送達貨物"), 813, 240, 17, MUTED);
-    Mono(app, TextFormat("%02d", game->delivered), 813, 258, 47, INK);
-    Mono(app, TextFormat("/ %02d", game->goal), 886, 277, 23, MUTED);
-    DrawMeter(813, 311, 240, (float)game->delivered / (float)game->goal, accent);
-    Mono(app, TextFormat(Local(app, "LENGTH %02d", "長度 %02d"), game->length), 813, 330, 16, MUTED);
+    Mono(app, Local(app, "CARGO DELIVERED", "已送達貨物"), x, 222, 16, MUTED);
+    Mono(app, TextFormat("%02d", game->delivered), x, 240, 42, INK);
+    Mono(app, TextFormat("/ %02d", game->goal), x + 60, 256, 21, MUTED);
+    DrawMeter(x, 290, width, (float)game->delivered / (float)game->goal, accent);
+    Mono(app, TextFormat(Local(app, "LENGTH %02d", "長度 %02d"), game->length), x, 307, 15, MUTED);
     Mono(app, TextFormat(Local(app, "SHIELDS %02d", "護盾 %02d"), game->lives),
-         942, 330, 16, game->lives ? MINT : MUTED);
-    Line(813, 360, 1053, 360, 1, EDGE);
+         x + width / 2, 307, 15, game->lives ? MINT : MUTED);
+    Line(x, 335, x + width, 335, 1, EDGE);
     Color energy = ArtPilotColor(game->pilot);
-    Text(app, AbilityName(app, game->pilot), 812, 372, 25, INK);
-    Mono(app, Local(app, "SPACE", "空白鍵"), 991, 380, 16, energy);
+    FitText(app, AbilityName(app, game->pilot), x, 350, 22, width - 55, INK);
+    Mono(app, Local(app, "SPACE", "空白鍵"), x + width - 50, 356, 15, energy);
+    const float charge_step = (width + 6) / MAX_CHARGES;
     for (int i = 0; i < MAX_CHARGES; ++i) {
-        Rectangle charge = {813 + (float)i * 82, 411, 75, 12};
+        Rectangle charge = {x + i * charge_step, 389, charge_step - 6, 10};
         Box(charge, 0.7f, i < game->pulse_charges ? energy : DEEP,
             i < game->pulse_charges ? energy : EDGE);
     }
     if (game->pulse_left > 0) {
-        DrawMeter(813, 443, 240, game->pulse_left / GameAbilityDuration(game->pilot), energy);
+        DrawMeter(x, 419, width, game->pulse_left / GameAbilityDuration(game->pilot), energy);
     } else if (game->recoil_left > 0) {
-        Mono(app, Local(app, "RECOIL", "破牆減速"), 813, 432, 15, LILAC);
-        DrawMeter(906, 443, 147, game->recoil_left / 1.6f, LILAC);
+        Mono(app, Local(app, "RECOIL", "破牆減速"), x, 409, 15, LILAC);
+        DrawMeter(x + 73, 419, width - 73, game->recoil_left / 1.6f, LILAC);
     } else if (game->pilot == PILOT_AEGIS && game->terrain_steps > 0) {
         Text(app, TextFormat(Local(app, "Terrain charge  %d / %d", "地形蓄能  %d / %d"),
-                             game->terrain_steps, TERRAIN_CHARGE_STEPS), 813, 432, 17, energy);
+                             game->terrain_steps, TERRAIN_CHARGE_STEPS), x, 410, 16, energy);
     } else {
-        Text(app, Local(app, "Refills at 4 cargo or a chain", "每 4 個貨物或完成連鎖可補充"), 813, 432, 17, MUTED);
+        FitText(app, Local(app, "Refills at 4 cargo or a chain", "每 4 個貨物或完成連鎖可補充"),
+                x, 410, 16, width, MUTED);
     }
-    Line(813, 462, 1053, 462, 1, EDGE);
+    Line(x, 444, x + width, 444, 1, EDGE);
     if (app->chain_notice_left > 0) {
-        Mono(app, Local(app, "CHAIN COMPLETE", "連鎖完成"), 813, 473, 17, MINT);
-        Text(app, Local(app, "Ability charge restored.", "補回 1 格技能能量。"), 813, 500, 17, MINT);
+        Mono(app, Local(app, "CHAIN COMPLETE", "連鎖完成"), x, 458, 16, MINT);
+        Text(app, Local(app, "Ability charge restored.", "補回 1 格技能能量。"), x, 483, 16, MINT);
     } else {
         Mono(app, TextFormat(Local(app, "CARGO CHAIN %d/%d", "取貨連鎖 %d/%d"), game->chain_count, CHAIN_TARGET),
-             813, 473, 17, game->chain_count ? MINT : MUTED);
-        Text(app, game->chain_count ? TextFormat(Local(app, "Next pickup in %d moves", "剩 %d 步可完成下次取貨"), game->chain_left) :
-             TextFormat(Local(app, "Up to %d moves between pickups", "兩次取貨最多相隔 %d 步"), CHAIN_WINDOW),
-             813, 500, 16, MUTED);
+             x, 458, 16, game->chain_count ? MINT : MUTED);
+        FitText(app, game->chain_count ? TextFormat(Local(app, "Next pickup in %d moves", "剩 %d 步可完成下次取貨"),
+                                                   game->chain_left) :
+                TextFormat(Local(app, "Up to %d moves between pickups", "兩次取貨最多相隔 %d 步"), CHAIN_WINDOW),
+                x, 483, 16, width, MUTED);
     }
 
-    Box((Rectangle){810, 530, 246, 105}, 0.15f, DEEP, EDGE);
+    Box((Rectangle){x, 520, width, 126}, 0.15f, DEEP, EDGE);
+    const float inner = x + 9, inner_width = width - 18;
     const char *title = game->gates_open ? Local(app, "Relay gates", "傳送門") :
                         Local(app, "Charged cargo", "充能貨物");
     const char *detail = game->gates_open ? Local(app, "Purple vortices are shortcuts.", "紫色漩渦可用來抄近路。") :
-                         Local(app, "Amber cargo grants boosters.", "琥珀色貨物會觸發道具。");
-    if (game->exit.x >= 0) {
+                         Local(app, "Every third cargo is a booster.", "每 3 個貨物有一個道具。");
+    Booster badge = BOOST_NONE;
+    if (app->booster_left > 0) {
+        badge = app->booster_feedback;
+    } else if (game->exit.x >= 0) {
         title = Local(app, "Exit unlocked", "出口已開啟");
         detail = Local(app, "Enter the gold door.", "走進金色出口前往下一關。");
     } else if (app->notice_left > 0) {
         title = Local(app, app->notice.english, app->notice.chinese);
         detail = Local(app, app->detail.english, app->detail.chinese);
+    } else if (game->food.x >= 0) {
+        badge = GameTileBooster(game->map[game->food.y][game->food.x]);
     }
-    Text(app, title, 824, 542, 22, app->notice_left <= 0 && game->gates_open ? LILAC : INK);
-    if (app->booster_left > 0) {
-        ArtBooster(app->prop_art, app->booster_feedback, (Vector2){1030, 553}, 29,
-                   app->clock, fminf(1, app->booster_left / 0.32f));
+    if (badge != BOOST_NONE) {
+        BoosterCopy copy = BoosterText(badge);
+        title = Local(app, copy.name.english, copy.name.chinese);
+        detail = Local(app, copy.detail.english, copy.detail.chinese);
+        ArtBooster(app->prop_art, badge, (Vector2){inner + inner_width - 13, 545}, 27, app->clock, 1);
     }
-    Text(app, detail, 824, 572, 17, MUTED);
+    FitText(app, title, inner, 535, 21, inner_width - (badge != BOOST_NONE ? 31 : 0),
+            badge != BOOST_NONE ? ArtBoosterColor(badge) : INK);
+    FitText(app, detail, inner, 567, 16, inner_width, MUTED);
     if (game->speed_left > 0) {
-        Mono(app, TextFormat(Local(app, "SPEED  %.1fs", "加速 %.1f 秒"), game->speed_left), 824, 599, 16, AMBER);
-        DrawMeter(824, 620, 217, game->speed_left / 5, AMBER);
+        Mono(app, TextFormat(Local(app, "SPEED  %.1fs", "加速 %.1f 秒"), game->speed_left), inner, 601, 16, AMBER);
+        DrawMeter(inner, 624, inner_width, game->speed_left / 5, AMBER);
     } else {
         Tile zone = GamePaceTile(game);
         if (zone == SLOW_ZONE || zone == FAST_ZONE) {
             Mono(app, zone == SLOW_ZONE ? Local(app, "ON SLOW TILES", "目前位於緩速區") :
-                 Local(app, "ON FAST TILES", "目前位於加速區"), 824, 606, 16, ArtZoneColor(zone));
+                 Local(app, "ON FAST TILES", "目前位於加速區"), inner, 606, 16, ArtZoneColor(zone));
         }
     }
 }
@@ -873,17 +902,9 @@ static void DrawRunBanner(const App *app, const GateArrow *route)
     if (ShowingCountdown(app)) {
         const char *title = app->recovery ? Local(app, "Shield used", "已消耗護盾") : StageName(app);
         int seconds = (int)ceilf(app->ready_time);
-        Mono(app, TextFormat(Local(app, "%s / Starts in %d", "%s / %d 秒後開始"), title, seconds),
-             49, 98, 16, StageColor(game->stage));
+        FitText(app, TextFormat(Local(app, "%s / Starts in %d", "%s / %d 秒後開始"), title, seconds),
+                320, 60, 17, 260, StageColor(game->stage));
         return;
-    }
-    if (game->stage >= 2) {
-        DrawCircle(58, 106, 4, ArtZoneColor(SLOW_ZONE));
-        Text(app, Local(app, "Slow zone", "緩速區"), 70, 97, 16, ArtZoneColor(SLOW_ZONE));
-    }
-    if (game->stage >= 3) {
-        DrawCircle(192, 106, 4, ArtZoneColor(FAST_ZONE));
-        Text(app, Local(app, "Fast zone", "加速區"), 204, 97, 16, ArtZoneColor(FAST_ZONE));
     }
     if (route) {
         const Copy headings[] = {{"UP / W", "向上 / W"}, {"RIGHT / D", "向右 / D"},
@@ -891,9 +912,16 @@ static void DrawRunBanner(const App *app, const GateArrow *route)
         Copy heading = headings[route->direction];
         const char *label = route->blocked ? Local(app, "WARP EXIT BLOCKED", "傳送出口受阻") :
                             TextFormat(Local(app, "WARP EXIT  %s", "傳送出口  %s"), Local(app, heading.english, heading.chinese));
-        Mono(app, label, 333, 97, 19, route->blocked ? CORAL : AMBER);
-    } else if (app->game.gates_open) {
-        Text(app, Local(app, "Approach a vortex to preview its exit.", "靠近漩渦即可預覽出口方向。"), 333, 97, 16, LILAC);
+        FitText(app, label, 320, 60, 17, 260, route->blocked ? CORAL : AMBER);
+        return;
+    }
+    if (game->stage >= 2) {
+        DrawCircle(324, 68, 4, ArtZoneColor(SLOW_ZONE));
+        Text(app, Local(app, "Slow zone", "緩速區"), 336, 60, 16, ArtZoneColor(SLOW_ZONE));
+    }
+    if (game->stage >= 3) {
+        DrawCircle(442, 68, 4, ArtZoneColor(FAST_ZONE));
+        Text(app, Local(app, "Fast zone", "加速區"), 454, 60, 16, ArtZoneColor(FAST_ZONE));
     }
 }
 

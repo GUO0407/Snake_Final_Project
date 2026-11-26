@@ -19,7 +19,10 @@ typedef enum { NORTH, EAST, SOUTH, WEST } Direction;
 typedef struct { Cell head; Direction direction; } Spawn;
 typedef enum { PILOT_COIL, PILOT_GLINT, PILOT_AEGIS, PILOT_COUNT } Pilot;
 typedef enum { RULE_OVERLAP, RULE_CLASSIC } BodyRule;
-typedef enum { FLOOR, ROCK, CARGO, CHARGED, GATE, SLOW_ZONE, FAST_ZONE, EXIT_DOOR } Tile;
+typedef enum {
+    FLOOR, ROCK, CARGO, GATE, SLOW_ZONE, FAST_ZONE, EXIT_DOOR,
+    CHARGED_SPEED, CHARGED_SHRINK, CHARGED_LIFE
+} Tile;
 typedef enum { BOOST_NONE, BOOST_SPEED, BOOST_SHRINK, BOOST_LIFE } Booster;
 typedef enum { IMPACT_NONE, IMPACT_WALL, IMPACT_ROCK, IMPACT_BODY, IMPACT_BOSS, IMPACT_FIRE, IMPACT_ICE } Impact;
 typedef enum {
@@ -93,6 +96,7 @@ bool GameCanTurn(Direction current, Direction next);
 bool GameGateAhead(const Game *game, Direction direction, GateArrow *arrow);
 bool GameGatePreview(const Game *game, Direction first, Direction second, GateArrow *arrow);
 Step GameStep(Game *game, Direction direction);
+Booster GameTileBooster(Tile tile);
 Tile GamePaceTile(const Game *game);
 float GameInterval(const Game *game);
 float GameAbilityDuration(Pilot pilot);

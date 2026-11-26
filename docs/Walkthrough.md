@@ -16,7 +16,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 0:00–0:40 · What the player does
 
-“This is Hiss & Run. I collect cargo and drive through the gold exit in each of the first four stages. In the final stage, I have to reach the gold door while two Vipers chase me. Jade Lock has a brake, Solar Flash phases through walls as light, and Onyx Ram smashes one wall before slowing down. I will choose Jade Lock and Classic on an eleven by seven field. WASD steers, amber cargo awards a random booster, and Space activates the selected pilot’s ability.”
+“This is Hiss & Run. I collect cargo and drive through the gold exit in each of the first four stages. In the final stage, I have to reach the gold door while two Vipers chase me. Jade Lock has a brake, Solar Flash phases through walls as light, and Onyx Ram smashes one wall before slowing down. I will choose Jade Lock and Classic on an eleven by seven field. WASD steers, every third cargo spawns as a random booster, and Space activates the selected pilot’s ability.”
 
 ## 0:40–1:35 · Entry point and structure
 
@@ -40,7 +40,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 4:35–5:55 · Boosters and lives
 
-“Every third cargo is marked `CHARGED`. Its special appearance tells you a booster is coming. The effect is decided at pickup by a random integer covering the three booster values. A turbine, an emerald clamp, or a ruby heart reveals the result. A normal pickup and a charged pickup both add one segment before effect handling.
+“When every third cargo spawns, `PlaceFood` uses `rand()` through `RandomBelow` to choose one of three charged tile values. `GameTileBooster` reads that value for both the renderer and the movement code. The amber turbine, emerald compressor, or ruby heart on the map tells me which effect I will get. A normal pickup and a charged pickup both add one segment before effect handling.
 
 “Speed Booster sets a five-second timer. The campaign multiplies the current movement interval by 0.80, so steps happen more often. Size Reducer removes up to three tail segments and clamps the length at three. It leaves the delivery total intact. Extra Life increments the shield count. On a crash with a shield, the code spends one, places the coil in its protected bay at the starting length, and gives a short countdown. Cargo and stage progress remain. The crash handler reports a loss when there is no shield. R restarts the current stage from that result.”
 

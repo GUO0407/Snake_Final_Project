@@ -31,6 +31,7 @@ typedef enum { FLASH_NONE, FLASH_CARGO, FLASH_SECTOR, FLASH_PULSE, FLASH_LIGHT, 
                FLASH_SPEED, FLASH_TRIM, FLASH_LIFE } Flash;
 
 typedef struct { const char *english, *chinese; } Copy;
+typedef struct { Copy name, detail; } BoosterCopy;
 
 typedef struct {
     Vector2 position, velocity;
@@ -68,6 +69,7 @@ typedef struct {
 } App;
 
 bool AppInit(App *app);
+BoosterCopy BoosterText(Booster booster);
 const char *AppPath(const char *file);
 void AppFrame(void *context);
 void AppDestroy(App *app);
