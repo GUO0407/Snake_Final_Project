@@ -16,7 +16,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 0:00–0:40 · What the player does
 
-“This is Hiss & Run. I collect cargo and drive through the gold exit in each of the first four stages. In the final stage, I have to reach the gold door while two Vipers chase me. Coil has a brake, Glint phases through walls as light, and Aegis smashes one wall before slowing down. I will choose Coil and Classic on an eleven by seven field. WASD steers, amber cargo awards a random booster, and Space activates the selected pilot’s ability.”
+“This is Hiss & Run. I collect cargo and drive through the gold exit in each of the first four stages. In the final stage, I have to reach the gold door while two Vipers chase me. Jade Lock has a brake, Solar Flash phases through walls as light, and Onyx Ram smashes one wall before slowing down. I will choose Jade Lock and Classic on an eleven by seven field. WASD steers, amber cargo awards a random booster, and Space activates the selected pilot’s ability.”
 
 ## 0:40–1:35 · Entry point and structure
 
@@ -48,9 +48,9 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 “Every stage samples a starting position and heading with two free tiles ahead. The first stage has a clear map, and later stages shorten the step interval and add debris. I undo a rock if it disconnects the board or leaves a floor tile with fewer than two exits. After the last pickup, `OpenStageExit` finds a nearby exit. Entering it reuses the five buffers. The chase rebuilds the row pointers for the larger arena and places its finish across from the launch side.
 
-“The violet gates in Stages 3 and 4 are paired shortcuts. `GameGatePreview` uses up to two queued turns to predict the entry and exit. The renderer joins the gates and displays a large direction arrow. In `GamePulse`, the chosen pilot determines the duration, and the movement and collision functions apply the corresponding effect. Coil recharges on a warp. Glint recharges on the first wall it crosses as light. Aegis can destroy an interior basalt or ice wall. Stonebreaker consumes the armed window and lengthens the step interval for a short recoil. The pilot recharges on three consecutive tiles of the same pace type.
+“The violet gates in Stages 3 and 4 are paired shortcuts. `GameGatePreview` uses up to two queued turns to predict the entry and exit. The renderer joins the gates and displays a large direction arrow. In `GamePulse`, the chosen pilot determines the duration, and the movement and collision functions apply the corresponding effect. Jade Lock recharges on a warp. Solar Flash recharges on the first wall it crosses as light. Onyx Ram can destroy an interior basalt or ice wall. Stonebreaker consumes the armed window and lengthens the step interval for a short recoil. The pilot recharges on three consecutive tiles of the same pace type.
 
-“In Stage 5, Iron Viper projects a magma stream and Frost Viper raises ice walls. `PlanUltimates` warns the player before Ice Age slows the whole arena or Meteor Volcano forms lava pools at separated landing zones. `GameInterval` applies the slowdown and `GameMeteorTile` identifies hazardous floor. `ChaseRouteLongEnough` rejects portal pairs that would put the finish under twenty-two moves. `GameRematch` reuses the buffers for a fresh arena.”
+“In Stage 5, Magma Tyrant projects a magma stream and Glacier Wraith raises ice walls. `PlanUltimates` warns the player before Ice Age slows the whole arena or Meteor Volcano forms lava pools at separated landing zones. `GameInterval` applies the slowdown and `GameMeteorTile` identifies hazardous floor. `ChaseRouteLongEnough` rejects portal pairs that would put the finish under twenty-two moves. `GameRematch` reuses the buffers for a fresh arena.”
 
 ## 7:15–7:50 · Tests and packaging
 
@@ -58,7 +58,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 7:50–9:35 · Live edit, rebuild and confirm
 
-1. Have a running baseline build. Choose **Coil**, set **16 × 12**, and start. After the countdown, let the coil travel the first two clear cells to the right. Say, “The Stage 1 baseline advances once every 0.36 seconds.” Close the window.
+1. Have a running baseline build. Choose **Jade Lock**, set **16 × 12**, and start. After the countdown, let the coil travel the first two clear cells to the right. Say, “The Stage 1 baseline advances once every 0.36 seconds.” Close the window.
 2. Open `src/game.c` at `GameInterval`. Edit and save the single line:
 
    ```c
@@ -73,7 +73,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
    & ./dist/windows/HissAndRun.exe
    ```
 
-4. Launch **Coil** on **16 × 12** again. Watch the first two cells after the countdown, then turn. Say, “The interval rose from 0.36 to 0.48 seconds. The coil takes about a third longer to advance one cell.” Do the before-and-after at the start of the run with no speed or brake active.
+4. Launch **Jade Lock** on **16 × 12** again. Watch the first two cells after the countdown, then turn. Say, “The interval rose from 0.36 to 0.48 seconds. The coil takes about a third longer to advance one cell.” Do the before-and-after at the start of the run with no speed or brake active.
 5. After recording, restore the campaign value to `0.36f`. Rebuild Windows and Web so the upload uses the tested baseline. Run the test target and check the Git diff before committing anything.
 
 ## 9:35–10:00 · Close

@@ -41,9 +41,9 @@ typedef struct {
 typedef struct {
     Game game;
     Screen screen, before_pause;
-    Font sans, mono, chinese_font;
+    Font sans, mono, display, chinese_font, chinese_display;
     Texture2D elemental_art, pilot_art, arena_art, glacial_art, ui_art, boss_art;
-    Texture2D serpent_art, prop_art;
+    Texture2D serpent_art, prop_art, emblem;
     Sound sounds[NOTE_COUNT];
     bool audio_ready, muted, exit_requested, won, recovery, invalid;
     bool was_maximized, chinese;

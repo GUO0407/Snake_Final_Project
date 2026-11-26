@@ -146,7 +146,7 @@ static Font LoadTypeface(const char *file, int size)
     return font;
 }
 
-static Font LoadChineseTypeface(void)
+static Font LoadChineseTypeface(const char *file, int size)
 {
     char *glyphs = LoadFileText(AppPath("assets/chinese-glyphs.txt"));
     if (!glyphs) return GetFontDefault();
@@ -154,7 +154,7 @@ static Font LoadChineseTypeface(void)
     int *codepoints = LoadCodepoints(glyphs, &count);
     Font font = GetFontDefault();
     if (codepoints && count > 0) {
-        font = LoadFontEx(AppPath("assets/SignalCoilTC.ttf"), 56, codepoints, count);
+        font = LoadFontEx(AppPath(file), size, codepoints, count);
         if (IsFontValid(font)) SetTextureFilter(font.texture, TEXTURE_FILTER_BILINEAR);
     }
     if (codepoints) UnloadCodepoints(codepoints);
@@ -227,9 +227,11 @@ bool AppInit(App *app)
     unsigned seed = (unsigned)time(NULL);
     if (timespec_get(&now, TIME_UTC) == TIME_UTC) seed = (unsigned)now.tv_sec ^ (unsigned)now.tv_nsec;
     srand(seed);
-    app->sans = LoadTypeface("assets/SpaceGrotesk.ttf", 66);
-    app->mono = LoadTypeface("assets/SpaceMono.ttf", 36);
-    app->chinese_font = LoadChineseTypeface();
+    app->sans = LoadTypeface("assets/ChakraPetch-Medium.ttf", 48);
+    app->mono = LoadTypeface("assets/ShareTechMono-Regular.ttf", 38);
+    app->display = LoadTypeface("assets/ChakraPetch-Bold.ttf", 88);
+    app->chinese_font = LoadChineseTypeface("assets/HissRunTextTC.ttf", 48);
+    app->chinese_display = LoadChineseTypeface("assets/HissRunDisplayTC.ttf", 80);
     app->elemental_art = LoadArt("assets/elemental-atlas.png");
     app->pilot_art = LoadArt("assets/pilots-and-boosters.png");
     app->arena_art = LoadArt("assets/arena-tiles.png");
@@ -238,6 +240,7 @@ bool AppInit(App *app)
     app->boss_art = LoadArt("assets/vipers.png");
     app->serpent_art = LoadArt("assets/serpent-scales.png");
     app->prop_art = LoadArt("assets/reactor-props.png");
+    app->emblem = LoadArt("assets/window-icon.png");
     app->chinese = app->chinese_font.texture.id != GetFontDefault().texture.id && ReadLanguage();
     ApplyLanguage(app);
     strcpy(app->dimensions[0], "16");
@@ -259,7 +262,10 @@ void AppDestroy(App *app)
     if (IsTextureValid(app->boss_art)) UnloadTexture(app->boss_art);
     if (IsTextureValid(app->serpent_art)) UnloadTexture(app->serpent_art);
     if (IsTextureValid(app->prop_art)) UnloadTexture(app->prop_art);
+    if (IsTextureValid(app->emblem)) UnloadTexture(app->emblem);
+    if (app->chinese_display.texture.id != GetFontDefault().texture.id) UnloadFont(app->chinese_display);
     if (app->chinese_font.texture.id != GetFontDefault().texture.id) UnloadFont(app->chinese_font);
+    if (app->display.texture.id != GetFontDefault().texture.id) UnloadFont(app->display);
     if (app->mono.texture.id != GetFontDefault().texture.id) UnloadFont(app->mono);
     if (app->sans.texture.id != GetFontDefault().texture.id) UnloadFont(app->sans);
     CloseWindow();
@@ -581,7 +587,7 @@ static void PlayWallCrossing(App *app)
         Burst(app, game->wall_cell, FLASH_LIGHT, 23);
         AudioPlay(app, NOTE_PHASE);
         if (game->passive_triggered) {
-            Announce(app, "Glint recharge", "閃耀充能", "First wall crossed.", "首次穿牆，補回能量。", 2.3f);
+            Announce(app, "Solar Flash recharge", "金曜充能", "First wall crossed.", "首次穿牆，補回能量。", 2.3f);
         }
     }
 }
@@ -631,7 +637,7 @@ static void TakeStep(App *app)
             AudioPlay(app, NOTE_GATE);
             if (game->passive_triggered) {
                 AudioPlay(app, NOTE_PASSIVE);
-                Announce(app, "Warp recharge", "傳送充能", "Coil restored one brake.", "線圈補回 1 次煞車。", 2.8f);
+                Announce(app, "Warp recharge", "傳送充能", "Jade Lock restored a brake.", "碧鎖補回 1 次煞車。", 2.8f);
             } else {
                 Announce(app, "Gate crossed", "穿越傳送門", "Same heading at the exit.", "離開時維持原方向。", 2.2f);
             }

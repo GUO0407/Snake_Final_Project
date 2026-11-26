@@ -40,6 +40,7 @@ Codex helped generate and revise C11 code for the game model and collisions, hea
 | Action and control audio | Built separate material impacts, door and victory cues, three booster signatures, separate terrain entries and steps, and a layered Stonebreaker recoil. Control clicks use mechanical contact and release transients. | `scripts/make_action_audio.py`, `assets/audio/action/`, `src/audio.c` and `src/app.c`. |
 | Serpent, portal and window finish | Added textured curved bodies for all three pilots and both Vipers. Replaced the portal, two cargo pods and all three booster props. Styled the Win32 window frame and added local voice loading for the two boss callouts. | `src/art.c`, `src/view.c`, `src/desktop_input.c`, `src/audio.c` and the new sprite atlases. |
 | Viper timing and silhouettes | Set a shared minimum gap between ultimate windups. Refined the Vipers' silhouettes using narrower necks, brighter eye highlights, and slightly darker body scales. | `src/game.c`, `src/art.c`, `src/view.c` and the ultimate timing test. |
+| Game identity and names | Replaced the header symbol and window icon with one metal viper badge. Set the English wordmark on one line, installed bilingual display and interface fonts, and gave the pilots and Vipers new names. | `assets/window-icon.png`, `src/view.c`, `src/app.c` and `scripts/subset_chinese.py`. |
 
 ## Hiss & Run art prompts
 
@@ -68,6 +69,12 @@ The built-in image tool generated the three atlases below. The game uses the sca
 ### interior-surfaces.png
 
 > Use case: ui-mockup. Realistic dark industrial game interface material atlas. Landscape, strictly equal quadrants. Upper-left is a real cinematic armored engineering station interior with asymmetric cool cyan and amber practical lights, thick pipes, dark wet steel, low contrast and dark center for legible text. Upper-right is dark low-contrast layered steel-alloy cabinet fascia with horizontal brushed grain and machined inset cuts. Lower-left is close-up dark warm gunmetal push-button surface with horizontal bevel, refined reflection and warmer upper edge. Lower-right is a dark transparent-center, golden-metal ESCAPE HATCH device on a pure black isolated backdrop, thick rectangular housing, open luminous green-white slit. Four clean quadrants from edge to edge, no gaps, letters, symbols, watermarks, visible UI, controls, or labels.
+
+## Metal viper badge
+
+The built-in image tool generated the original badge. The game uses a transparent 192 × 192 version for its header and native window icon in `assets/window-icon.png`.
+
+> Use case: logo-brand. Generate a single beautifully photoreal miniature 3D EMBLEM for the header of a dark industrial retro-futurist snake game. True transparent alpha. A chunky circular old tungsten-and-brushed-nickel medallion, with a jade-green metallic viper curling into a near-circle with the head visibly raised, two fine amber lamps on the rim like a reactor inspection badge. Bold serpentine silhouette whose shape is easy to recognize at 36 pixels, small realistic scale finish, metal edge highlights and bevels, black inner core visible around the emerald shape. Straight front view, compact crisp silhouette, centered with breathing room on all sides, coherent with a deep blue-black engine room. No text, lettering, number, logos, frame outside the coin, tile, checkerboard, web controls or solid background.
 
 ## Elemental atlas
 

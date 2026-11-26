@@ -74,6 +74,10 @@ The native audio fixture exercised the game's existing cue dispatch for control 
 
 The Windows fixture rendered the curved and tapered player and Viper bodies, a visible portal under the exit-direction arrow, the new cargo pods, and the metal setup panels. Windows accepted the caption color. The audio loader resolved both optional local boss voice files and Raylib entered playback for each. Screenshots are in `dist/evidence/realism-setup.png`, `dist/evidence/realism-arena.png`, and `dist/evidence/realism-vipers.png`.
 
+## Bilingual title, emblem and names
+
+The Windows rendering fixture loaded all five typefaces and the steel serpent emblem. The font generator checked both Traditional Chinese subsets against all 391 required code points. Screenshots cover the title and all three pilots in each language, plus both Stage 5 boss names. See `dist/evidence/brand-en.png`, `dist/evidence/brand-zh.png`, `dist/evidence/brand-vipers-en.png` and `dist/evidence/brand-vipers-zh.png`.
+
 ## Live-change rehearsal
 
 A fresh native link succeeded with the campaign `starting_interval` changed from `0.36f` to `0.48f` in a temporary copy of the model. A diagnostic build printed both expected intervals. The release uses `0.36f` for Stage 1. See the live-change section in the [walkthrough script](Walkthrough.md).

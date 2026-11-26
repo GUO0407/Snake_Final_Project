@@ -462,7 +462,7 @@ static void TestPilotPassives(void)
     assert(GameStep(&game, EAST) == STEP_MOVED && game.passive_triggered && game.pulse_charges == 2);
     assert(game.terrain_rewards == 3);
     GameDestroy(&game);
-    puts("PASS: warp recharge, light phase expiration and Aegis speed-strip energy in both colors");
+    puts("PASS: warp recharge, light phase expiration and Onyx Ram speed-strip energy in both colors");
 }
 
 static void CrossExit(Game *game)
@@ -857,7 +857,7 @@ static void TestPilotIceWalls(void)
     assert(GamePulse(&game) && GameStep(&game, EAST) == STEP_MOVED);
     assert(game.wall_action == WALL_PHASED && wall->count == 2 && game.pulse_left > 0);
     GameDestroy(&game);
-    puts("PASS: Stonebreaker removes only the impacted ice tile and Glint leaves ice walls intact");
+    puts("PASS: Stonebreaker removes only the impacted ice tile and Solar Flash leaves ice walls intact");
 }
 
 static void TestUltimates(void)

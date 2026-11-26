@@ -78,6 +78,18 @@ static Font MonoFont(const App *app)
     return app->chinese ? app->chinese_font : app->mono;
 }
 
+static void DisplayText(const App *app, const char *text, float x, float y, float size,
+                        float available, Color color)
+{
+    Font font = app->chinese ? app->chinese_display : app->display;
+    if (font.texture.id == GetFontDefault().texture.id) font = TextFont(app);
+    float width = MeasureTextEx(font, text, size, size * 0.025f).x;
+    if (width > available) size *= available / width;
+    float spacing = size * 0.025f;
+    DrawTextEx(font, text, (Vector2){x + 2, y + 2}, size, spacing, Fade(BLACK, 0.70f));
+    DrawTextEx(font, text, (Vector2){x, y}, size, spacing, color);
+}
+
 static void Text(const App *app, const char *text, float x, float y, float size, Color color)
 {
     DrawTextEx(TextFont(app), text, (Vector2){x, y}, size, size * 0.019f, color);
@@ -147,15 +159,16 @@ static void Diamond(Vector2 center, float size, Color color)
     DrawPoly(center, 4, size, 0, color);
 }
 
-static void Mark(float x, float y)
+static void Mark(const App *app, float x, float y)
 {
-    Box((Rectangle){x, y, 36, 36}, 0.38f, Fade(MINT, 0.1f), Fade(MINT, 0.4f));
-    Line(x + 9, y + 25, x + 9, y + 16, 2.5f, MINT);
-    Line(x + 9, y + 16, x + 18, y + 16, 2.5f, MINT);
-    Line(x + 18, y + 16, x + 18, y + 23, 2.5f, MINT);
-    Line(x + 18, y + 23, x + 26, y + 23, 2.5f, MINT);
-    Line(x + 26, y + 23, x + 26, y + 11, 2.5f, MINT);
-    DrawCircleV((Vector2){x + 26, y + 10}, 3.4f, MINT);
+    const float size = 47;
+    const Texture2D icon = app->emblem;
+    DrawCircleGradient((int)(x + size / 2), (int)(y + size / 2), size * 0.65f,
+                       Fade(MINT, 0.27f), Fade(MINT, 0));
+    if (IsTextureValid(icon)) {
+        DrawTexturePro(icon, (Rectangle){0, 0, (float)icon.width, (float)icon.height},
+                       (Rectangle){x, y, size, size}, (Vector2){0, 0}, 0, WHITE);
+    }
 }
 
 static void Background(const App *app)
@@ -174,9 +187,9 @@ static void Background(const App *app)
 
 static void Header(const App *app)
 {
-    Mark(49, 35);
-    Text(app, Local(app, "Hiss & Run", "溜之大吉"), 98, 33, 26, INK);
-    Mono(app, Local(app, "CARGO RELAY", "貨運中繼站"), 99, 62, 14, MUTED);
+    Mark(app, 47, 30);
+    DisplayText(app, Local(app, "Hiss & Run", "溜之大吉"), 105, 32, 28, 205, INK);
+    Mono(app, Local(app, "CARGO RELAY", "貨運中繼站"), 106, 63, 14, MUTED);
     if (app->chinese_font.texture.id != GetFontDefault().texture.id) {
         Button(app, LANGUAGE, Local(app, "繁體中文 (L)", "English (L)"), false);
     }
@@ -222,15 +235,15 @@ static const char *AbilityName(const App *app, Pilot pilot)
 static void DrawPilotPicker(const App *app)
 {
     const struct { Copy name, style, perk; } pilots[] = {
-        {{"Coil", "線圈"}, {"Space: slow down and delay pursuit", "空白鍵：減速並拖慢雙蛇"},
+        {{"Jade Lock", "碧鎖"}, {"Space: slow down and delay pursuit", "空白鍵：減速並拖慢雙蛇"},
          {"First warp each stage can restore a charge.", "每關首次傳送可補回 1 格能量。"}},
-        {{"Glint", "閃耀"}, {"Space: phase through walls", "空白鍵：化身光束，穿透牆壁"},
+        {{"Solar Flash", "金曜"}, {"Space: phase through walls", "空白鍵：化身光束，穿透牆壁"},
          {"First wall crossed each stage refills a charge.", "每關首次穿牆可補回 1 格能量。"}},
-        {{"Aegis", "玄甲"}, {"Space: smash one wall, then slow down", "空白鍵：撞碎一面牆，隨後減速"},
+        {{"Onyx Ram", "破嶽"}, {"Space: smash one wall, then slow down", "空白鍵：撞碎一面牆，隨後減速"},
          {"Cross three matching speed tiles to recharge.", "沿同色速度帶走三格，補回能量。"}}
     };
     MetalPanel(app, (Rectangle){504, 120, 566, 523}, (Color){74, 100, 116, 255});
-    Text(app, Local(app, "Choose a pilot", "選擇角色"), 526, 141, 29, INK);
+    DisplayText(app, Local(app, "Choose a pilot", "選擇角色"), 526, 141, 29, 290, INK);
     Text(app, Local(app, "Click or use Left / Right", "點選卡片或按左右鍵"), 847, 149, 16, MUTED);
     Vector2 pointer = ViewPointer(GetMousePosition());
     for (int i = 0; i < PILOT_COUNT; ++i) {
@@ -250,8 +263,8 @@ static void DrawPilotPicker(const App *app)
             DrawRing(portrait, 44, 46, angle, angle + 108, 26, Fade(color, 0.76f));
         }
         ArtPilotHead(app->pilot_art, pilot, EAST, portrait, 29, color);
-        Text(app, Local(app, pilots[i].name.english, pilots[i].name.chinese),
-             card.x + 127, card.y + 14, 31, color);
+        DisplayText(app, Local(app, pilots[i].name.english, pilots[i].name.chinese),
+                    card.x + 127, card.y + 12, 33, 265, color);
         Text(app, Local(app, pilots[i].style.english, pilots[i].style.chinese),
              card.x + 127, card.y + 53, 20, INK);
         Text(app, Local(app, pilots[i].perk.english, pilots[i].perk.chinese),
@@ -266,12 +279,8 @@ static void DrawPilotPicker(const App *app)
 static void DrawSetup(const App *app)
 {
     DrawRectangleGradientH(49, 117, 446, 253, Fade(NIGHT, 0.92f), Fade(NIGHT, 0.11f));
-    const char *first = Local(app, "Hiss", "溜之");
-    const char *last = Local(app, "& Run", "大吉");
-    Text(app, first, 63, 121, 88, Fade(BLACK, 0.90f));
-    Text(app, last, 63, 203, 88, Fade(BLACK, 0.90f));
-    Text(app, first, 60, 117, 88, INK);
-    Text(app, last, 60, 200, 88, (Color){255, 213, 130, 255});
+    DisplayText(app, Local(app, "HISS & RUN", "溜之大吉"), 60, 183, app->chinese ? 78 : 79, 427,
+                (Color){255, 221, 145, 255});
     Line(64, 295, 417, 295, 1, Fade(AMBER, 0.57f));
     Text(app, Local(app, "Four stages. One escape.", "闖過四關，再甩開魔王。"), 64, 304, 26, INK);
     Text(app, Local(app, "Collect cargo to open each exit.", "取足貨物，再穿過金色出口。"), 64, 341, 21, MUTED);
@@ -734,8 +743,8 @@ static void DrawBossSidebar(const App *app)
         float y = 275 + i * 85;
         Color accent = BossAccent(i);
         ArtBossHead(app->boss_art, i, WEST, (Vector2){858, y + 9}, 27, accent);
-        Text(app, i == 0 ? Local(app, "Iron Viper", "鐵牙蝰蛇") : Local(app, "Frost Viper", "霜牙蝰蛇"),
-             912, y - 14, 22, INK);
+        DisplayText(app, i == BOSS_IRON ? Local(app, "Magma Tyrant", "熔獄") :
+                    Local(app, "Glacier Wraith", "霜魘"), 912, y - 15, 23, 139, INK);
         const BossAttack *attack = &game->attacks[i];
         const char *status = boss->next.x < 0 ? Local(app, "HOLDING", "暫停追擊") :
                              boss->intercepting ? Local(app, "CUTTING AHEAD", "提前攔截") :
@@ -780,7 +789,7 @@ static void DrawSidebar(const App *app)
     MetalPanel(app, (Rectangle){794, 122, 278, 532}, (Color){74, 100, 116, 255});
     Mono(app, TextFormat(Local(app, "STAGE  %d / %d", "第 %d / %d 關"), game->stage, CAMPAIGN_STAGES),
          813, 141, 18, accent);
-    Text(app, StageName(app), 812, 166, 34, INK);
+    DisplayText(app, StageName(app), 812, 165, 34, 238, INK);
     for (int i = 0; i < CAMPAIGN_STAGES; ++i) {
         DrawMeter(813 + (float)i * 49, 207, 44, 1, i < game->stage ? StageColor(i + 1) : EDGE);
     }

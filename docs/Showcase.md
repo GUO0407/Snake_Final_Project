@@ -4,9 +4,9 @@ Record at 1120 × 720 or larger with the whole HUD visible. Use the full-screen 
 
 | Time | Shot | Voiceover or caption |
 | --- | --- | --- |
-| 0:00–0:05 | Open on the three pilot cards and briefly show Glint and Aegis. | **Hiss & Run** |
+| 0:00–0:05 | Open on the three pilot cards and briefly show Solar Flash and Onyx Ram. | **Hiss & Run** |
 | 0:05–0:15 | Take the second pickup in Stage 1. Hold on the gold exit, then steer into it. | “Collect enough cargo to open the exit. Drive through it to reach the next stage.” |
-| 0:15–0:25 | Show Glint streaming through a basalt wall, then show the dashed warp line and gold heading arrow at the receiving gate. | “Phase through walls as light, then read the arrow before you warp.” |
+| 0:15–0:25 | Show Solar Flash streaming through a basalt wall, then show the dashed warp line and gold heading arrow at the receiving gate. | “Phase through walls as light, then read the arrow before you warp.” |
 | 0:25–0:34 | Show a turn around debris in Stage 4, then cut to the fifth-stage entrance. | “The lanes get busier and the pace picks up.” |
 | 0:34–0:44 | Keep the Japanese calls audible. Cut from the Ice Age frost wave to falling meteors and their lava pools. | “Ice Age freezes the arena. Meteor Volcano leaves pockets of lava.” |
 | 0:44–0:55 | Enter the gold door, show the victory screen, and click **Rematch the Vipers** to reveal a fresh arena. | “Escape through the gold door, then try a fresh arena in a rematch.” |

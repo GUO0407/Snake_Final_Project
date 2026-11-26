@@ -293,7 +293,7 @@ static Cell PickGate(const Game *game, Cell partner)
     return chosen;
 }
 
-/* Permit every heading and debris crossing to bound even Glint's quickest route. */
+/* Permit every heading and debris crossing to bound even Solar Flash's quickest route. */
 static bool ChaseRouteLongEnough(Game *game, Cell gate_a, Cell gate_b)
 {
     Cell start = game->spawn.head;
