@@ -31,6 +31,41 @@ static Sound MakeCue(Tone tone)
     return sound;
 }
 
+/* Use a contact snap, a body resonance and a separate release contact for controls. */
+static Sound MakeButton(Tone tone)
+{
+    const unsigned rate = 24000;
+    const unsigned count = (unsigned)(tone.duration * rate);
+    short *samples = malloc(count * sizeof *samples);
+    if (!samples) return (Sound){0};
+    const float release = tone.duration * 0.29f;
+    const float resonant = 480 + tone.start * 2.05f;
+    const float return_pitch = 350 + tone.end * 1.38f;
+    unsigned noise = 0x78c26a3bu + (unsigned)tone.start;
+    float body = 0;
+    for (unsigned i = 0; i < count; ++i) {
+        float t = (float)i / rate;
+        noise = 1664525u * noise + 1013904223u;
+        float grain = ((noise >> 16) & 0xffffu) / 32768.0f - 1.0f;
+        body += (grain - body) * 0.24f;
+        float attack = fminf(1.0f, t * 840);
+        float contact = expf(-t * 207) *
+                        (0.78f * (grain - body) + 0.54f * sinf(6.2831853f * resonant * t));
+        float housing = expf(-t * 57) * (0.58f * sinf(6.2831853f * tone.start * t) +
+                                        tone.chord * sinf(6.2831853f * resonant * 1.37f * t));
+        float tail = fmaxf(0, t - release);
+        float key_up = fminf(1, tail * 1600) * expf(-tail * 151) *
+                       (0.36f * sinf(6.2831853f * return_pitch * tail) + 0.26f * (grain - body));
+        float edge = fminf(1, (tone.duration - t) * 260);
+        samples[i] = (short)((attack * (contact + housing) + key_up) * edge * tone.level);
+    }
+    Wave wave = {.frameCount = count, .sampleRate = rate, .sampleSize = 16,
+                 .channels = 1, .data = samples};
+    Sound sound = LoadSoundFromWave(wave);
+    free(samples);
+    return sound;
+}
+
 /* A Doppler-like pitch lift with airy turbulence and a short, glassy tail. */
 static Sound MakeLightRush(bool crossing)
 {
@@ -58,9 +93,24 @@ static Sound MakeLightRush(bool crossing)
     return sound;
 }
 
-static const char *ElementCue(Cue cue)
+static const char *CueFile(Cue cue)
 {
     switch (cue) {
+        case NOTE_CARGO: return "assets/audio/action/cargo-pickup.wav";
+        case NOTE_BOOST: return "assets/audio/action/speed-booster.wav";
+        case NOTE_TRIM: return "assets/audio/action/size-reducer.wav";
+        case NOTE_LIFE: return "assets/audio/action/extra-life.wav";
+        case NOTE_WALL: return "assets/audio/action/wall-hit.wav";
+        case NOTE_ROCK: return "assets/audio/action/basalt-hit.wav";
+        case NOTE_BODY: return "assets/audio/action/body-hit.wav";
+        case NOTE_EXIT_OPEN: return "assets/audio/action/hatch-unlock.wav";
+        case NOTE_SECTOR: return "assets/audio/action/stage-clear.wav";
+        case NOTE_WIN: return "assets/audio/action/run-clear.wav";
+        case NOTE_FAST: return "assets/audio/action/fast-lane.wav";
+        case NOTE_FAST_STEP: return "assets/audio/action/fast-lane-step.wav";
+        case NOTE_SLOW: return "assets/audio/action/slow-lane.wav";
+        case NOTE_SLOW_STEP: return "assets/audio/action/slow-lane-step.wav";
+        case NOTE_BREACH: return "assets/audio/action/stonebreaker.wav";
         case NOTE_FIRE_WARN: return "assets/audio/magma-warn.wav";
         case NOTE_FIRE_CAST: case NOTE_FIRE_IMPACT: return "assets/audio/magma-flow.wav";
         case NOTE_ICE_WARN: return "assets/audio/ice-warn.wav";
@@ -80,25 +130,11 @@ void AudioStart(App *app)
     if (!IsAudioDeviceReady()) return;
     app->audio_ready = true;
     const Tone tones[NOTE_DIGIT_FIRST] = {
-        [NOTE_CARGO]        = {630, 880, 0.14f, 0.14f, 0.00f, 8200},
-        [NOTE_BOOST]        = {430, 1550, 0.36f, 0.32f, 0.06f, 9000},
-        [NOTE_TRIM]         = {1160, 280, 0.30f, 0.23f, 0.13f, 8200},
-        [NOTE_LIFE]         = {365, 720, 0.60f, 0.58f, 0.00f, 8300},
-        [NOTE_SECTOR]       = {300, 900, 0.42f, 0.27f, 0.00f, 8300},
         [NOTE_PULSE]        = {490, 250, 0.32f, 0.19f, 0.09f, 8600},
         [NOTE_RAM]        = {286, 470, 0.39f, 0.64f, 0.02f, 8200},
-        [NOTE_BREACH]       = {260, 42, 0.49f, 0.38f, 1.15f, 14000},
         [NOTE_CHAIN]        = {730, 1420, 0.31f, 0.34f, 0.00f, 8200},
-        [NOTE_WIN]          = {440, 1100, 0.62f, 0.37f, 0.00f, 8900},
-        [NOTE_WALL]         = {165, 52,  0.35f, 0.06f, 0.66f, 11000},
-        [NOTE_ROCK]         = {415, 106, 0.28f, 0.59f, 0.28f, 9800},
-        [NOTE_BODY]         = {252, 90,  0.28f, 0.28f, 0.24f, 9200},
         [NOTE_GATE]         = {540, 1430, 0.38f, 0.64f, 0.22f, 9700},
         [NOTE_GATE_BLOCKED] = {315, 165, 0.16f, 0.39f, 0.12f, 7000},
-        [NOTE_SLOW]         = {520, 230, 0.25f, 0.22f, 0.04f, 7400},
-        [NOTE_FAST]         = {480, 1250, 0.23f, 0.25f, 0.09f, 7800},
-        [NOTE_SLOW_STEP]    = {320, 192, 0.13f, 0.18f, 0.02f, 5600},
-        [NOTE_FAST_STEP]    = {737, 1120, 0.08f, 0.23f, 0.03f, 5700},
         [NOTE_PASSIVE]      = {550, 1160, 0.29f, 0.47f, 0.00f, 8100},
         [NOTE_UI_WIDTH]     = {400, 535, 0.10f, 0.13f, 0.00f, 5300},
         [NOTE_UI_LENGTH]    = {570, 710, 0.10f, 0.13f, 0.00f, 5300},
@@ -125,21 +161,24 @@ void AudioStart(App *app)
         [NOTE_TURN_EAST]    = {575, 685, 0.053f, 0.09f, 0.01f, 3400},
         [NOTE_TURN_SOUTH]   = {430, 320, 0.058f, 0.16f, 0.02f, 3600},
         [NOTE_TURN_WEST]    = {650, 520, 0.050f, 0.09f, 0.01f, 3400},
-        [NOTE_EXIT_OPEN]    = {510, 1280, 0.48f, 0.51f, 0.02f, 8400},
-        [NOTE_BOSS_INTRO]   = {260, 72, 0.66f, 0.61f, 0.26f, 10000},
+        [NOTE_BOSS_INTRO]   = {260, 72, 0.66f, 0.61f, 0.26f, 4900},
         [NOTE_BOSS_IMPACT]  = {220, 58, 0.31f, 0.57f, 0.58f, 9900}
     };
     for (int i = 0; i < NOTE_DIGIT_FIRST; ++i) {
-        if (i == NOTE_LIGHT || i == NOTE_PHASE) {
+        const char *file = CueFile((Cue)i);
+        if (file) {
+            app->sounds[i] = LoadSound(AppPath(file));
+        } else if (i == NOTE_LIGHT || i == NOTE_PHASE) {
             app->sounds[i] = MakeLightRush(i == NOTE_PHASE);
-            continue;
+        } else if (i >= NOTE_UI_WIDTH && i <= NOTE_TURN_WEST) {
+            app->sounds[i] = MakeButton(tones[i]);
+        } else {
+            app->sounds[i] = MakeCue(tones[i]);
         }
-        const char *file = ElementCue((Cue)i);
-        app->sounds[i] = file ? LoadSound(AppPath(file)) : MakeCue(tones[i]);
     }
     for (int i = NOTE_DIGIT_FIRST; i <= NOTE_DIGIT_LAST; ++i) {
         float pitch = 390 + (float)(i - NOTE_DIGIT_FIRST) * 52;
-        app->sounds[i] = MakeCue((Tone){pitch, pitch * 1.17f, 0.087f, 0.14f, 0.0f, 5200});
+        app->sounds[i] = MakeButton((Tone){pitch, pitch * 1.17f, 0.087f, 0.14f, 0.0f, 5200});
     }
 }
 

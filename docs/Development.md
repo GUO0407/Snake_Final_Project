@@ -37,6 +37,7 @@ Codex helped generate and revise C11 code for the game model and collisions, hea
 | Default body rule | Made Classic the launch default and kept Body overlap available on the setup screen. | `AppInit` in `src/app.c` and browser launch checks. |
 | Elemental ultimates | Reworked Aegis to charge on pace strips. Added Ice Age, Meteor Volcano, extended ice walls, and original offline Japanese spell calls and elemental sounds. | `src/game.c`, `src/view.c`, `assets/elemental-atlas.png`, `assets/audio/`, and `scripts/make_element_audio.py`. |
 | Title, arena and pilot refresh | Renamed the game Hiss & Run / 溜之大吉. Added realistic portraits, animated booster reveals, arena and interface materials, a spreading Ice Age effect, Stonebreaker and Light Phase. | `assets/`, `src/game.c`, `src/view.c`, `src/art.c`, `src/audio.c` and the wall ability tests. |
+| Action and control audio | Built separate material impacts, door and victory cues, three booster signatures, separate terrain entries and steps, and a layered Stonebreaker recoil. Control clicks use mechanical contact and release transients. | `scripts/make_action_audio.py`, `assets/audio/action/`, `src/audio.c` and `src/app.c`. |
 
 ## Hiss & Run art prompts
 

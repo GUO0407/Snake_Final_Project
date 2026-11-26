@@ -484,7 +484,6 @@ static void AnnounceDelivery(App *app)
         app->booster_cell = head;
         app->booster_left = 1.55f;
     }
-    AudioPlay(app, NOTE_CARGO);
     switch (game->last_booster) {
         case BOOST_SPEED:
             Burst(app, head, FLASH_SPEED, 28);
@@ -503,6 +502,7 @@ static void AnnounceDelivery(App *app)
             break;
         case BOOST_NONE:
             Burst(app, head, FLASH_CARGO, 14);
+            AudioPlay(app, NOTE_CARGO);
             if ((game->cleared_cargo + game->delivered) % 4 == 0 && !game->chain_reward) {
                 Announce(app, "Ability recharge", "技能充能", "One charge restored.", "補回 1 格能量。", 2.4f);
             }
@@ -648,7 +648,8 @@ static void TakeStep(App *app)
             app->booster_left = app->wall_feedback_left = 0;
             app->gate_feedback_left = 0;
             app->notice_left = 0;
-            AudioPlay(app, game->stage == CAMPAIGN_STAGES ? NOTE_BOSS_INTRO : NOTE_SECTOR);
+            AudioPlay(app, NOTE_SECTOR);
+            if (game->stage == CAMPAIGN_STAGES) AudioPlay(app, NOTE_BOSS_INTRO);
             ReadyRound(app, game->stage == CAMPAIGN_STAGES ? 2.7f : 1.35f, false);
             break;
         case STEP_RESCUED:

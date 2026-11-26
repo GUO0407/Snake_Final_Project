@@ -66,6 +66,10 @@ All 16 core suites passed in the Windows build and in WebAssembly under Node. Th
 
 A Windows rendering fixture loaded the bundled art and bilingual typefaces and exercised the arena styles and Ice Age. The runtime created distinct Light Phase and crossing cues. Screenshots are in `dist/evidence/hiss-and-run-01-setup.png`, `dist/evidence/hiss-and-run-02-arena.png`, and `dist/evidence/hiss-and-run-03-ice-age.png`.
 
+## Layered action audio
+
+The native audio fixture exercised the game's existing cue dispatch for control clicks, an outer-wall collision, all three booster reveals, both terrain entries and steps, Stonebreaker with recoil, the exit hatch, stage clear, and final victory. All 15 action WAVs contain distinct non-silent PCM and leave headroom below full scale. The release sounds can be regenerated with `python scripts/make_action_audio.py`.
+
 ## Live-change rehearsal
 
 A fresh native link succeeded with the campaign `starting_interval` changed from `0.36f` to `0.48f` in a temporary copy of the model. A diagnostic build printed both expected intervals. The release uses `0.36f` for Stage 1. See the live-change section in the [walkthrough script](Walkthrough.md).
