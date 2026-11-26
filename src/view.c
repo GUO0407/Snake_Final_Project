@@ -51,7 +51,7 @@ Rectangle ViewControl(Control control)
 #endif
         case FULL_SCREEN:   return (Rectangle){892, 34, 178, 42};
         case CHOOSE_COIL:
-        case CHOOSE_EMBER:
+        case CHOOSE_GLINT:
         case CHOOSE_AEGIS:   return (Rectangle){526, 190 + (control - CHOOSE_COIL) * 145, 522, 128};
         case RESUME:        return (Rectangle){706, 675, 170, 36};
         case BACK_TO_SETUP: return (Rectangle){892, 675, 180, 36};
@@ -105,19 +105,38 @@ static void Box(Rectangle rect, float roundness, Color fill, Color outline)
     DrawRectangleRoundedLinesEx(rect, roundness, 10, 1, outline);
 }
 
+static void MetalPanel(const App *app, Rectangle rect, Color outline)
+{
+    DrawRectangleRec((Rectangle){rect.x + 4, rect.y + 7, rect.width, rect.height}, Fade(BLACK, 0.48f));
+    Box(rect, 0.06f, DEEP, outline);
+    Rectangle inset = {rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 8};
+    ArtSurface(app->ui_art, SURFACE_PANEL, inset, Fade(WHITE, 0.25f));
+    Line(rect.x + 11, rect.y + 2, rect.x + rect.width - 11, rect.y + 2, 1, Fade(outline, 0.77f));
+    for (int side = 0; side < 2; ++side) {
+        float x = rect.x + (side ? rect.width - 8 : 8);
+        DrawCircleV((Vector2){x, rect.y + 8}, 1.4f, Fade(INK, 0.42f));
+    }
+}
+
 static void Button(const App *app, Control control, const char *label, bool primary)
 {
     Rectangle rect = ViewControl(control);
     bool hover = CheckCollisionPointRec(ViewPointer(GetMousePosition()), rect);
-    Color fill = primary ? (hover ? INK : MINT) : (hover ? EDGE : PANEL);
-    Box(rect, 0.25f, fill, primary ? fill : EDGE);
+    Color signal = primary ? (hover ? INK : MINT) : (hover ? ICE : (Color){99, 127, 143, 255});
+    Box((Rectangle){rect.x, rect.y + 3, rect.width, rect.height}, 0.19f, Fade(BLACK, 0.68f), Fade(BLACK, 0));
+    Box(rect, 0.18f, primary ? (Color){22, 65, 59, 255} : DEEP, Fade(signal, hover ? 1.0f : 0.70f));
+    Rectangle inset = {rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 8};
+    ArtSurface(app->ui_art, SURFACE_BUTTON, inset, Fade(signal, primary ? 0.73f : 0.50f));
+    Line(rect.x + 8, rect.y + 3, rect.x + rect.width - 8, rect.y + 3, 1, Fade(signal, 0.50f));
+    Line(rect.x + 9, rect.y + rect.height - 4, rect.x + rect.width - 9, rect.y + rect.height - 4,
+         primary ? 2.1f : 1, Fade(signal, primary ? 0.86f : 0.36f));
     const float size = rect.height < 45 ? 18 : 23;
     const float spacing = size * 0.019f;
     Font font = control == LANGUAGE ? app->chinese_font : TextFont(app);
     float width = MeasureTextEx(font, label, size, spacing).x;
     DrawTextEx(font, label, (Vector2){rect.x + (rect.width - width) / 2,
                                     rect.y + (rect.height - size) / 2 - 1},
-               size, spacing, primary ? NIGHT : INK);
+               size, spacing, primary ? (Color){233, 255, 240, 255} : INK);
 }
 
 static void Diamond(Vector2 center, float size, Color color)
@@ -136,22 +155,23 @@ static void Mark(float x, float y)
     DrawCircleV((Vector2){x + 26, y + 10}, 3.4f, MINT);
 }
 
-static void Background(void)
+static void Background(const App *app)
 {
+    Rectangle scene = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
     DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, PANEL, NIGHT);
-    for (int x = 24; x < SCREEN_WIDTH; x += 28) {
-        for (int y = 20; y < SCREEN_HEIGHT; y += 28) {
-            DrawPixel(x, y, Fade(MUTED, 0.19f));
-        }
-    }
-    Line(48, 91, 1072, 91, 1, EDGE);
-    Line(48, 667, 1072, 667, 1, EDGE);
+    ArtSurface(app->ui_art, SURFACE_BACKDROP, scene, Fade(WHITE, 0.71f));
+    DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(NIGHT, 0.28f), Fade(NIGHT, 0.67f));
+    DrawRectangleRec((Rectangle){0, 0, SCREEN_WIDTH, 90}, Fade(NIGHT, 0.92f));
+    DrawRectangleRec((Rectangle){0, 666, SCREEN_WIDTH, 54}, Fade(NIGHT, 0.94f));
+    Line(48, 91, 1072, 91, 1, Fade(ICE, 0.29f));
+    Line(48, 667, 1072, 667, 1, Fade(ICE, 0.27f));
+    Line(48, 91, 144, 91, 2, Fade(MINT, 0.69f));
 }
 
 static void Header(const App *app)
 {
     Mark(49, 35);
-    Text(app, Local(app, "Wiggle Express", "扭扭快遞"), 98, 33, 26, INK);
+    Text(app, Local(app, "Hiss & Run", "溜之大吉"), 98, 33, 26, INK);
     Mono(app, Local(app, "CARGO RELAY", "貨運中繼站"), 99, 62, 14, MUTED);
     if (app->chinese_font.texture.id != GetFontDefault().texture.id) {
         Button(app, LANGUAGE, Local(app, "繁體中文 (L)", "English (L)"), false);
@@ -181,7 +201,7 @@ static void DimensionField(const App *app, int index, const char *label)
     Rectangle rect = ViewControl(index == 0 ? FIELD_WIDTH : FIELD_HEIGHT);
     bool active = index == app->selected;
     Mono(app, label, rect.x, rect.y - 28, 18, MUTED);
-    Box(rect, 0.23f, DEEP, active ? MINT : EDGE);
+    MetalPanel(app, rect, active ? MINT : EDGE);
     Mono(app, app->dimensions[index], rect.x + 16, rect.y + 10, 31, INK);
     if (active && fmodf(app->clock, 1.0f) < 0.55f) {
         float width = MeasureTextEx(MonoFont(app), app->dimensions[index], 31, 0.9f).x;
@@ -191,7 +211,7 @@ static void DimensionField(const App *app, int index, const char *label)
 
 static const char *AbilityName(const App *app, Pilot pilot)
 {
-    const Copy names[] = {{"Brake pulse", "煞車脈衝"}, {"Flare dash", "流焰衝刺"}, {"Aegis guard", "玄甲護體"}};
+    const Copy names[] = {{"Brake pulse", "煞車脈衝"}, {"Light phase", "閃光穿行"}, {"Stonebreaker", "破壁重撞"}};
     return Local(app, names[pilot].english, names[pilot].chinese);
 }
 
@@ -200,12 +220,12 @@ static void DrawPilotPicker(const App *app)
     const struct { Copy name, style, perk; } pilots[] = {
         {{"Coil", "線圈"}, {"Space: slow down and delay pursuit", "空白鍵：減速並拖慢雙蛇"},
          {"First warp each stage can restore a charge.", "每關首次傳送可補回 1 格能量。"}},
-        {{"Ember", "焰羽"}, {"Space: speed up and cross debris", "空白鍵：加速並穿過障礙"},
-         {"First debris crossed each stage refills a charge.", "每關首次穿過障礙可補回 1 格能量。"}},
-        {{"Aegis", "玄甲"}, {"Space: absorb the next collision", "空白鍵：擋下下一次撞擊"},
-         {"Ride three tiles in a speed strip to recharge.", "沿同色速度帶走三格，補回能量。"}}
+        {{"Glint", "閃耀"}, {"Space: phase through walls", "空白鍵：化身光束，穿透牆壁"},
+         {"First wall crossed each stage refills a charge.", "每關首次穿牆可補回 1 格能量。"}},
+        {{"Aegis", "玄甲"}, {"Space: smash one wall, then slow down", "空白鍵：撞碎一面牆，隨後減速"},
+         {"Cross three matching speed tiles to recharge.", "沿同色速度帶走三格，補回能量。"}}
     };
-    Box((Rectangle){504, 120, 566, 523}, 0.055f, DEEP, EDGE);
+    MetalPanel(app, (Rectangle){504, 120, 566, 523}, (Color){74, 100, 116, 255});
     Text(app, Local(app, "Choose a pilot", "選擇角色"), 526, 141, 29, INK);
     Text(app, Local(app, "Click or use Left / Right", "點選卡片或按左右鍵"), 847, 149, 16, MUTED);
     Vector2 pointer = ViewPointer(GetMousePosition());
@@ -215,8 +235,9 @@ static void DrawPilotPicker(const App *app)
         Color color = ArtPilotColor(pilot);
         bool active = app->pilot == pilot;
         bool hover = CheckCollisionPointRec(pointer, card);
-        Box(card, 0.20f, ColorLerp(PANEL, color, active ? 0.11f : hover ? 0.06f : 0),
-            active ? color : EDGE);
+        MetalPanel(app, card, active ? color : hover ? Fade(color, 0.69f) : EDGE);
+        DrawRectangleGradientH((int)card.x + 5, (int)card.y + 6, 184, (int)card.height - 12,
+                               Fade(color, active ? 0.22f : 0.12f), Fade(color, 0));
         Vector2 portrait = {card.x + 68, card.y + 64};
         DrawCircleV(portrait, 47, Fade(color, 0.08f));
         DrawRing(portrait, 39, 40.5f, 0, 360, 40, Fade(color, 0.24f));
@@ -224,7 +245,7 @@ static void DrawPilotPicker(const App *app)
             float angle = fmodf(app->clock * 55, 360);
             DrawRing(portrait, 44, 46, angle, angle + 108, 26, Fade(color, 0.76f));
         }
-        ArtPilotHead(pilot, EAST, portrait, 26, color);
+        ArtPilotHead(app->pilot_art, pilot, EAST, portrait, 29, color);
         Text(app, Local(app, pilots[i].name.english, pilots[i].name.chinese),
              card.x + 127, card.y + 14, 31, color);
         Text(app, Local(app, pilots[i].style.english, pilots[i].style.chinese),
@@ -240,8 +261,14 @@ static void DrawPilotPicker(const App *app)
 
 static void DrawSetup(const App *app)
 {
-    Text(app, Local(app, "Wiggle", "扭扭"), 60, 117, 88, INK);
-    Text(app, Local(app, "Express", "快遞"), 60, 200, 88, MINT);
+    DrawRectangleGradientH(49, 117, 446, 253, Fade(NIGHT, 0.92f), Fade(NIGHT, 0.11f));
+    const char *first = Local(app, "Hiss", "溜之");
+    const char *last = Local(app, "& Run", "大吉");
+    Text(app, first, 63, 121, 88, Fade(BLACK, 0.90f));
+    Text(app, last, 63, 203, 88, Fade(BLACK, 0.90f));
+    Text(app, first, 60, 117, 88, INK);
+    Text(app, last, 60, 200, 88, (Color){255, 213, 130, 255});
+    Line(64, 295, 417, 295, 1, Fade(AMBER, 0.57f));
     Text(app, Local(app, "Four stages. One escape.", "闖過四關，再甩開魔王。"), 64, 304, 26, INK);
     Text(app, Local(app, "Collect cargo to open each exit.", "取足貨物，再穿過金色出口。"), 64, 341, 21, MUTED);
     DimensionField(app, 0, Local(app, "GRID WIDTH", "地圖寬度"));
@@ -303,11 +330,8 @@ static void DrawTile(const App *app, BoardView board, int x, int y, Tile tile)
     float size = board.cell;
     Vector2 top = ToScreen(board, (Vector2){(float)x, (float)y});
     Vector2 center = {top.x + size / 2, top.y + size / 2};
-    Color floor = app->game.stage == CAMPAIGN_STAGES ? (Color){39, 24, 34, 255} : (Color){20, 35, 43, 255};
-    Color cell = (x + y) % 2 ? ColorLerp(floor, NIGHT, 0.30f) : floor;
-    DrawRectangleV(top, (Vector2){size, size}, cell);
     if (tile == ROCK) {
-        ArtRock(center, size, app->clock + x * 0.29f + y * 0.41f);
+        ArtRock(app->arena_art, center, size, app->clock + x * 0.29f + y * 0.41f);
     } else if (tile == CARGO || tile == CHARGED) {
         float glow = size * (0.30f + 0.05f * sinf(app->clock * 5));
         Color color = tile == CHARGED ? AMBER : MINT;
@@ -317,13 +341,11 @@ static void DrawTile(const App *app, BoardView board, int x, int y, Tile tile)
         Diamond(center, size * 0.23f, color);
         if (tile == CHARGED) Diamond(center, size * 0.10f, DEEP);
     } else if (tile == GATE) {
-        ArtGate(center, size, app->clock);
+        ArtGate(app->arena_art, center, size, app->clock);
     } else if (tile == EXIT_DOOR) {
-        ArtExitDoor(center, size, app->clock);
+        ArtExitDoor(app->ui_art, center, size, app->clock);
     } else if (tile == SLOW_ZONE || tile == FAST_ZONE) {
-        ArtZone(center, size, tile);
-    } else {
-        DrawCircleV(center, 1, Fade(MUTED, 0.22f));
+        ArtZone(app->arena_art, center, size, tile, app->clock + x * 0.08f + y * 0.09f);
     }
 }
 
@@ -350,6 +372,7 @@ static void DrawSnake(const App *app, BoardView board)
     bool boosted = game->pulse_left > 0 || game->speed_left > 0;
     if (boosted) tip = ColorLerp(tip, effect, 0.34f);
     float radius = board.cell * 0.30f;
+    bool light = active && game->pilot == PILOT_GLINT;
     Vector2 next = DrawPosition(app, board, game->length - 1);
     for (int i = game->length - 1; i >= 0; --i) {
         Vector2 part = DrawPosition(app, board, i);
@@ -359,25 +382,24 @@ static void DrawSnake(const App *app, BoardView board)
         /* A gate can leave a temporary gap between consecutive body cells. */
         float dx = part.x - next.x, dy = part.y - next.y;
         if (dx * dx + dy * dy <= board.cell * board.cell * 2.25f) {
-            DrawLineEx(part, next, part_radius * 1.65f, shade);
+            DrawLineEx(part, next, part_radius * 1.71f, ColorLerp(shade, BLACK, 0.42f));
+            DrawLineEx(part, next, part_radius * 1.25f, light ? Fade(tip, 0.76f) : shade);
         }
-        if (i > 0) {
-            if (game->pilot == PILOT_AEGIS) DrawPoly(part, 6, part_radius * 1.15f, 30, shade);
-            else if (game->pilot == PILOT_EMBER) DrawPoly(part, 4, part_radius * 1.16f, 0, shade);
-            else DrawCircleV(part, part_radius, shade);
-        }
+        if (i > 0) ArtBodySegment(game->pilot, part, part_radius, game->direction * 90.0f + 30, shade);
         next = part;
     }
     if (active && game->pilot == PILOT_AEGIS) {
-        DrawPoly(next, 6, radius * 1.66f, 30, Fade(effect, 0.17f));
-        DrawPolyLinesEx(next, 6, radius * 1.66f, 30, fmaxf(1.2f, radius * 0.12f), effect);
-    } else if (active && game->pilot == PILOT_EMBER) {
-        float angle = app->clock * 260;
-        DrawRing(next, radius * 1.23f, radius * 1.54f, angle, angle + 194, 18, Fade(AMBER, 0.77f));
+        DrawCircleGradient((int)next.x, (int)next.y, radius * 2.25f, Fade(LILAC, 0.65f), Fade(LILAC, 0));
+        float angle = game->direction * 90.0f - 118;
+        DrawRing(next, radius * 1.38f, radius * 1.77f, angle, angle + 57, 24, Fade(WHITE, 0.87f));
+    } else if (light) {
+        ArtLightTrail(next, game->direction, board.cell, app->clock);
+    } else if (game->recoil_left > 0) {
+        DrawRing(next, radius * 1.25f, radius * 1.36f, 0, 360, 20, Fade(LILAC, 0.71f));
     } else if (boosted) {
         DrawRing(next, radius * 1.21f, radius * 1.31f, 0, 360, 24, Fade(effect, 0.68f));
     }
-    ArtPilotHead(game->pilot, game->direction, next, radius, tip);
+    ArtPilotHead(app->pilot_art, game->pilot, game->direction, next, radius, tip);
 }
 
 static Color BossAccent(int index)
@@ -402,12 +424,11 @@ static void DrawBoss(const App *app, BoardView board, int index)
     }
     for (int i = BOSS_LENGTH - 1; i > 0; --i) {
         DrawLineEx(parts[i], parts[i - 1], size * 0.25f, armor);
-        DrawPoly(parts[i], 6, size * 0.27f, 30, armor);
-        DrawPolyLinesEx(parts[i], 6, size * 0.27f, 30, fmaxf(1, size * 0.029f), trim);
+        ArtBossScale(index, parts[i], size * 0.36f, trim, app->clock);
     }
     const BossAttack *attack = &app->game.attacks[index];
     Direction facing = index == BOSS_IRON && attack->windup > 0 ? attack->direction : boss->direction;
-    ArtBossHead(facing, parts[0], size * 0.33f, trim);
+    ArtBossHead(app->boss_art, index, facing, parts[0], size * 0.33f, trim);
 }
 
 static Color FlashColor(Flash flash)
@@ -415,8 +436,12 @@ static Color FlashColor(Flash flash)
     switch (flash) {
         case FLASH_IMPACT: return CORAL;
         case FLASH_PULSE: return ICE;
-        case FLASH_DASH: return (Color){255, 121, 72, 255};
-        case FLASH_GUARD: return LILAC;
+        case FLASH_LIGHT: return (Color){255, 223, 120, 255};
+        case FLASH_BREAK: return (Color){197, 170, 235, 255};
+        case FLASH_SPEED: return ArtBoosterColor(BOOST_SPEED);
+        case FLASH_TRIM: return ArtBoosterColor(BOOST_SHRINK);
+        case FLASH_LIFE: return ArtBoosterColor(BOOST_LIFE);
+        case FLASH_RAM: return LILAC;
         case FLASH_SECTOR: return AMBER;
         case FLASH_GATE: return LILAC;
         case FLASH_CARGO: case FLASH_NONE: return MINT;
@@ -462,33 +487,65 @@ static void DrawGateRoute(BoardView board, const GateArrow *arrow)
 
 static void DrawIceAge(const App *app, BoardView board, const Ultimate *ice)
 {
-    float clock = app->clock;
-    Color cold = {151, 220, 255, 255};
+    const Color cold = {138, 223, 255, 255}, frost = {219, 247, 255, 255};
     bool frozen = ice->life > 0;
-    float spread = frozen ? 1 : (3 - ice->windup + app->phase) / 3;
-    DrawRectangleRec(board.rect, Fade(cold, (frozen ? 0.18f : 0.09f) * spread));
-    Vector2 source = CenterCell(board, app->game.bosses[BOSS_FROST].body[0]);
-    if (!frozen || ice->life >= ICE_AGE_STEPS - 1) {
-        float sweep = hypotf(board.rect.width, board.rect.height) *
-                      (frozen ? fminf(1.0f, app->phase + ICE_AGE_STEPS - ice->life) : spread * 0.44f);
-        for (int i = 0; i < 3; ++i) {
-            float radius = sweep - i * board.cell * 0.75f;
-            if (radius > 0) DrawRing(source, radius, radius + 3, 0, 360, 42, Fade(cold, 0.40f - 0.10f * i));
+    float windup = (3 - ice->windup + app->phase) / 3;
+    float age = ICE_AGE_STEPS - ice->life + app->phase;
+    float strength = frozen ? fminf(1, (ice->life + 1 - app->phase) / 2.2f) : 0.42f * windup;
+    float diagonal = hypotf(board.rect.width, board.rect.height);
+    float reach = diagonal * (frozen ? fminf(1.13f, (age + 0.2f) / 1.8f) : windup * 0.22f);
+    float clock = app->clock;
+    Vector2 source = CenterCell(board, ice->source);
+    if (frozen && IsTextureValid(app->glacial_art)) {
+        const Texture2D texture = app->glacial_art;
+        for (int y = 0; y < 7; ++y) {
+            for (int x = 0; x < 10; ++x) {
+                Rectangle patch = {board.rect.x + board.rect.width * x / 10,
+                                   board.rect.y + board.rect.height * y / 7,
+                                   board.rect.width / 10 + 0.15f, board.rect.height / 7 + 0.15f};
+                Vector2 center = {patch.x + patch.width / 2, patch.y + patch.height / 2};
+                float distance = hypotf(center.x - source.x, center.y - source.y);
+                float frozen_alpha = fmaxf(0, fminf(1, (reach + 48 - distance) / 115));
+                if (frozen_alpha <= 0) continue;
+                Rectangle sample = {texture.width * x / 10.0f, texture.height * y / 7.0f,
+                                    texture.width / 10.0f, texture.height / 7.0f};
+                DrawTexturePro(texture, sample, patch, (Vector2){0, 0}, 0,
+                               Fade(WHITE, frozen_alpha * strength * 0.65f));
+            }
         }
     }
-    for (int i = 0; i < 27; ++i) {
-        float x = fmodf((float)(i * 173) + clock * 24, board.rect.width);
-        float y = fmodf((float)(i * 59) + clock * 9, board.rect.height);
-        DrawLineEx((Vector2){board.rect.x + x, board.rect.y + y},
-                   (Vector2){board.rect.x + x + 9, board.rect.y + y + 4}, 1.3f, Fade(cold, 0.38f * spread));
+    DrawRectangleRec(board.rect, Fade(cold, strength * 0.13f));
+    if (!frozen || age < 2.5f) {
+        DrawCircleGradient((int)source.x, (int)source.y, board.cell * (1.6f + 0.6f * windup),
+                           Fade(frost, strength * 0.84f), Fade(cold, 0));
+        for (int i = 0; i < 17; ++i) {
+            float offset = i * 21.18f + i * sinf(clock * 2.1f);
+            float arc = fmaxf(0, reach - (i % 4) * 10);
+            DrawRing(source, arc, arc + 1.5f + i % 3, offset, offset + 10 + i % 9, 9,
+                     Fade(i % 3 ? cold : frost, (frozen ? 0.79f : 0.55f) * strength));
+        }
+    }
+    for (int i = 0; i < 55; ++i) {
+        float x = fmodf((float)(i * 173) + clock * (30 + i % 5 * 9), board.rect.width);
+        float y = fmodf((float)(i * 59) + clock * (13 + i % 4 * 4), board.rect.height);
+        Vector2 point = {board.rect.x + x, board.rect.y + y};
+        float glint = (0.42f + 0.40f * sinf(clock * 8.3f + i)) * strength;
+        if (i % 8 == 0) {
+            DrawCircleGradient((int)point.x, (int)point.y, 26 + i % 5 * 6, Fade(frost, glint * 0.20f), Fade(cold, 0));
+        } else {
+            DrawLineEx(point, (Vector2){point.x + 2 + i % 7, point.y + 2}, i % 3 ? 0.9f : 1.6f, Fade(frost, glint));
+        }
     }
     if (!frozen) return;
     for (int y = 0; y < app->game.height; ++y) {
         for (int x = 0; x < app->game.width; ++x) {
-            if (app->game.map[y][x] == FLOOR && (x * 19 + y * 37) % 29 == 0) {
-                ArtElement(app->elemental_art, ELEMENT_CRYSTAL, CenterCell(board, (Cell){x, y}),
-                           board.cell * 0.83f, Fade(WHITE, 0.56f));
-            }
+            if ((x * 19 + y * 37) % 21 != 0 || app->game.map[y][x] != FLOOR) continue;
+            Vector2 center = CenterCell(board, (Cell){x, y});
+            float distance = hypotf(center.x - source.x, center.y - source.y);
+            if (distance > reach) continue;
+            float fade = fminf(1, (reach - distance) / fmaxf(1, board.cell));
+            float size = board.cell * (0.71f + (x + y) % 3 * 0.09f);
+            ArtElement(app->elemental_art, ELEMENT_CRYSTAL, center, size, Fade(WHITE, 0.57f * fade * strength));
         }
     }
 }
@@ -524,23 +581,71 @@ static void DrawMeteorVolcano(const App *app, BoardView board, const Ultimate *m
     }
 }
 
+static void DrawBoosterReveal(const App *app, BoardView board)
+{
+    if (app->booster_left <= 0) return;
+    Vector2 origin = CenterCell(board, app->booster_cell);
+    Booster booster = app->booster_feedback;
+    Color color = ArtBoosterColor(booster);
+    float time = 1.55f - app->booster_left;
+    float alpha = fminf(1, app->booster_left / 0.38f);
+    float radius = board.cell * (0.52f + 0.9f * time);
+    if (booster == BOOST_SHRINK) {
+        for (int i = 0; i < 4; ++i) {
+            float angle = 0.7854f + i * 1.5708f;
+            float reach = fmaxf(0.32f, 1.29f - time) * board.cell;
+            Vector2 point = {origin.x + cosf(angle) * reach, origin.y + sinf(angle) * reach};
+            DrawLineEx(point, (Vector2){origin.x + (point.x-origin.x) * 0.51f, origin.y + (point.y-origin.y) * 0.51f},
+                       2.5f, Fade(color, alpha));
+            DrawPoly(point, 4, fmaxf(2.5f, board.cell * 0.10f), 45, Fade(WHITE, alpha));
+        }
+    } else if (booster == BOOST_LIFE) {
+        float wave = 0.82f + 0.11f * sinf(time * 11);
+        DrawPolyLinesEx(origin, 6, radius * wave, 30, 2.4f, Fade(color, alpha));
+        DrawPolyLinesEx(origin, 6, radius * (wave + 0.14f), 30, 1.1f, Fade(WHITE, alpha * 0.50f));
+    } else {
+        for (int i = 0; i < 3; ++i) {
+            float angle = time * 125 + i * 120;
+            DrawRing(origin, radius, radius + 2.5f, angle, angle + 43, 12, Fade(color, alpha));
+        }
+    }
+    Vector2 emblem = {origin.x, origin.y - board.cell * (0.45f + time * 0.38f)};
+    emblem.y = fmaxf(board.rect.y + board.cell * 0.45f, emblem.y);
+    ArtBooster(app->pilot_art, booster, emblem, fmaxf(25, board.cell * 0.86f), app->clock, alpha);
+}
+
 static void DrawBoard(const App *app, const GateArrow *route)
 {
     const Game *game = &app->game;
     BoardView board = MakeBoard(game);
     Rectangle panel = {48, 122, 724, 532};
-    Box(panel, 0.035f, DEEP, EDGE);
+    MetalPanel(app, panel, (Color){73, 99, 112, 255});
     Camera2D camera = FitCamera();
     Vector2 origin = GetWorldToScreen2D((Vector2){panel.x + 2, panel.y + 2}, camera);
     BeginScissorMode((int)origin.x, (int)origin.y,
                      (int)((panel.width - 4) * camera.zoom), (int)((panel.height - 4) * camera.zoom));
-    for (int y = 0; y < game->height; ++y) {
-        for (int x = 0; x < game->width; ++x) DrawTile(app, board, x, y, game->map[y][x]);
-    }
+    ArtArenaFloor(app->arena_art, board.rect, board.cell, game->stage == CAMPAIGN_STAGES);
     if (game->stage == CAMPAIGN_STAGES) {
         const Ultimate *ice = &game->ultimates[BOSS_FROST];
-        const Ultimate *magma = &game->ultimates[BOSS_IRON];
         if (ice->windup > 0 || ice->life > 0) DrawIceAge(app, board, ice);
+    }
+    Color grid = Fade((Color){149, 177, 197, 255}, 0.12f);
+    for (int x = 1; x < game->width; ++x) {
+        float grid_x = board.rect.x + x * board.cell;
+        Line(grid_x, board.rect.y, grid_x, board.rect.y + board.rect.height, 0.8f, grid);
+    }
+    for (int y = 1; y < game->height; ++y) {
+        float grid_y = board.rect.y + y * board.cell;
+        Line(board.rect.x, grid_y, board.rect.x + board.rect.width, grid_y, 0.8f, grid);
+    }
+    for (int y = 0; y < game->height; ++y) {
+        for (int x = 0; x < game->width; ++x) {
+            Tile tile = game->map[y][x];
+            if (tile != FLOOR) DrawTile(app, board, x, y, tile);
+        }
+    }
+    if (game->stage == CAMPAIGN_STAGES) {
+        const Ultimate *magma = &game->ultimates[BOSS_IRON];
         if (magma->windup > 0 || magma->life > 0) DrawMeteorVolcano(app, board, magma);
         for (int i = 0; i < BOSS_COUNT; ++i) {
             const BossAttack *attack = &game->attacks[i];
@@ -559,6 +664,11 @@ static void DrawBoard(const App *app, const GateArrow *route)
         for (int i = 0; i < BOSS_COUNT; ++i) DrawBoss(app, board, i);
     }
     DrawSnake(app, board);
+    if (app->wall_feedback_left > 0) {
+        ArtWallFeedback(CenterCell(board, app->wall_feedback_cell), app->wall_heading, board.cell,
+                        1 - app->wall_feedback_left / 0.72f, app->wall_feedback == WALL_BROKEN);
+    }
+    DrawBoosterReveal(app, board);
     if (ShowingCountdown(app)) {
         Direction heading = app->turn_count > 0 ? app->turns[0] : game->direction;
         const Vector2 forward[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
@@ -594,7 +704,7 @@ static void DrawBossSidebar(const App *app)
         const Boss *boss = &game->bosses[i];
         float y = 275 + i * 85;
         Color accent = BossAccent(i);
-        ArtBossHead(WEST, (Vector2){858, y + 9}, 32, accent);
+        ArtBossHead(app->boss_art, i, WEST, (Vector2){858, y + 9}, 27, accent);
         Text(app, i == 0 ? Local(app, "Iron Viper", "鐵牙蝰蛇") : Local(app, "Frost Viper", "霜牙蝰蛇"),
              912, y - 14, 22, INK);
         const BossAttack *attack = &game->attacks[i];
@@ -624,9 +734,10 @@ static void DrawBossSidebar(const App *app)
     Color energy = ArtPilotColor(game->pilot);
     Mono(app, TextFormat(Local(app, "ENERGY %d", "能量 %d"), game->pulse_charges), 955, 442, 16, energy);
     if (game->pulse_left > 0) DrawMeter(813, 473, 240, game->pulse_left / GameAbilityDuration(game->pilot), energy);
+    else if (game->recoil_left > 0) DrawMeter(813, 473, 240, game->recoil_left / 1.6f, LILAC);
 
     Box((Rectangle){810, 493, 246, 142}, 0.15f, DEEP, EDGE);
-    ArtExitDoor((Vector2){835, 524}, 27, app->clock);
+    ArtExitDoor(app->ui_art, (Vector2){835, 524}, 27, app->clock);
     Text(app, Local(app, "Reach the gold door", "穿過金色終點門"), 855, 510, 21, AMBER);
     Text(app, Local(app, "Marks show their next moves.", "驚嘆號標示雙蛇下一步。"), 823, 551, 17, INK);
     Text(app, TextFormat(Local(app, "Space: %s", "空白鍵：%s"), AbilityName(app, game->pilot)), 823, 578, 18, energy);
@@ -637,7 +748,7 @@ static void DrawSidebar(const App *app)
 {
     const Game *game = &app->game;
     Color accent = StageColor(game->stage);
-    Box((Rectangle){794, 122, 278, 532}, 0.06f, PANEL, EDGE);
+    MetalPanel(app, (Rectangle){794, 122, 278, 532}, (Color){74, 100, 116, 255});
     Mono(app, TextFormat(Local(app, "STAGE  %d / %d", "第 %d / %d 關"), game->stage, CAMPAIGN_STAGES),
          813, 141, 18, accent);
     Text(app, StageName(app), 812, 166, 34, INK);
@@ -667,6 +778,9 @@ static void DrawSidebar(const App *app)
     }
     if (game->pulse_left > 0) {
         DrawMeter(813, 443, 240, game->pulse_left / GameAbilityDuration(game->pilot), energy);
+    } else if (game->recoil_left > 0) {
+        Mono(app, Local(app, "RECOIL", "破牆減速"), 813, 432, 15, LILAC);
+        DrawMeter(906, 443, 147, game->recoil_left / 1.6f, LILAC);
     } else if (game->pilot == PILOT_AEGIS && game->terrain_steps > 0) {
         Text(app, TextFormat(Local(app, "Terrain charge  %d / %d", "地形蓄能  %d / %d"),
                              game->terrain_steps, TERRAIN_CHARGE_STEPS), 813, 432, 17, energy);
@@ -697,7 +811,11 @@ static void DrawSidebar(const App *app)
         title = Local(app, app->notice.english, app->notice.chinese);
         detail = Local(app, app->detail.english, app->detail.chinese);
     }
-    Text(app, title, 824, 542, 23, app->notice_left <= 0 && game->gates_open ? LILAC : INK);
+    Text(app, title, 824, 542, 22, app->notice_left <= 0 && game->gates_open ? LILAC : INK);
+    if (app->booster_left > 0) {
+        ArtBooster(app->pilot_art, app->booster_feedback, (Vector2){1030, 553}, 29,
+                   app->clock, fminf(1, app->booster_left / 0.32f));
+    }
     Text(app, detail, 824, 572, 17, MUTED);
     if (game->speed_left > 0) {
         Mono(app, TextFormat(Local(app, "SPEED  %.1fs", "加速 %.1f 秒"), game->speed_left), 824, 599, 16, AMBER);
@@ -773,7 +891,7 @@ static void DrawRun(const App *app)
 static void DrawResult(const App *app)
 {
     DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(NIGHT, 0.82f));
-    Box((Rectangle){312, 205, 496, 349}, 0.11f, PANEL, EDGE);
+    MetalPanel(app, (Rectangle){312, 205, 496, 349}, (Color){115, 140, 157, 255});
     Center(app, app->won ? Local(app, "Outran both Vipers", "成功甩開雙蛇") :
            Local(app, "Signal lost", "訊號中斷"), 244, 49, app->won ? MINT : CORAL);
     Center(app, app->won ? Local(app, "All five stages cleared", "五關全數通過") :
@@ -792,7 +910,7 @@ void ViewDraw(const App *app)
     BeginDrawing();
     ClearBackground(NIGHT);
     BeginMode2D(FitCamera());
-    Background();
+    Background(app);
     if (app->screen == SETUP) {
         DrawSetup(app);
     } else if (app->screen == CLOSED) {

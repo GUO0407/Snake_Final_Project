@@ -3,8 +3,8 @@
 ## Build and upload
 
 1. Build the Web target with Emscripten, then serve `dist/web` over localhost as described in the README. Start a 5 × 7 run, pause it, resume it, and confirm that the result screen gives both choices.
-2. Sign in to itch.io and open the [new project form](https://itch.io/game/new). Use **Wiggle Express** as the title and **HTML** as the kind of project.
-3. Upload `dist/SignalCoil-HTML5.zip` as the browser-playable build. The ZIP root contains `index.html`, `index.js`, `index.wasm`, `index.data`, and a copy of the Raylib license. Use the ZIP directly. [Official HTML5 upload guide](https://itch.io/docs/creators/html5)
+2. Sign in to itch.io and open the [new project form](https://itch.io/game/new). Use **Hiss & Run** as the title and **HTML** as the kind of project.
+3. Upload `dist/HissAndRun-HTML5.zip` as the browser-playable build. The ZIP root contains `index.html`, `index.js`, `index.wasm`, `index.data`, and a copy of the Raylib license. Use the ZIP directly. [Official HTML5 upload guide](https://itch.io/docs/creators/html5)
 4. Use an embed size of **1120 × 768** to accommodate the game's display controls and enable fullscreen. Preview the game through itch.io. Click the canvas, edit both dimensions, launch, and verify movement, sound and pause. Check the in-game **Full screen (F)** button and the separate-tab fallback if the embed blocks full screen.
 5. After the hosted build works, publish the page with visibility suitable for TA review. Join the class jam through the link announced on Moodle and select the uploaded game. Update the playable-game link in the root README.
 
@@ -16,11 +16,11 @@ Collect cargo, steer through four exits, and escape the Twin Vipers in a five-st
 
 **Description**
 
-Choose Coil, Ember, or Aegis and collect cargo to unlock each stage's gold door. Amber cargo may speed you up, trim your tail, or grant a shield. Chain three quick deliveries to refill your ability. In the 30 × 20 finale, dodge magma streams, meteor pools, and ice walls to reach the randomly placed finish. Select **Rematch the Vipers** after victory to play a fresh arena.
+Choose Coil, Glint, or Aegis and collect cargo to unlock each stage's gold door. Amber cargo may speed you up, trim your tail, or grant a shield. Chain three quick deliveries to refill your ability. In the 30 × 20 finale, dodge magma streams, meteor pools, and ice walls to reach the randomly placed finish. Select **Rematch the Vipers** after victory to play a fresh arena.
 
 Type your grid width and length for the first four stages. Use WASD or the arrow keys to steer, Space for your pilot ability, P to pause, M to toggle sound, and F for full screen. Press L to switch between English and Traditional Chinese.
 
-Coil brakes and delays the Vipers. Ember dashes through debris. Aegis can absorb one hit and return to the launch lane with regular shields intact.
+Coil brakes and delays the Vipers. Glint turns into light and phases through interior walls. Aegis smashes one wall and slows down briefly from recoil.
 
 The game launches in Classic mode with self-collisions enabled. Select Body overlap to cross your own trail. When approaching a violet gate, follow the dashed connection and the gold arrow to see which way the snake will face on exit.
 

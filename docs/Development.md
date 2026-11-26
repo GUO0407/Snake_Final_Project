@@ -36,6 +36,19 @@ Codex helped generate and revise C11 code for the game model and collisions, hea
 | Fire and ice rematch | Expanded the final arena to 30 × 20, added timed fire and ice attacks with sound and previews, and added a victory rematch. Portal placement now preserves a minimum 22-move finish route. | `src/game.c`, `src/app.c`, `src/art.c`, `src/view.c`, and the attack and rematch tests. |
 | Default body rule | Made Classic the launch default and kept Body overlap available on the setup screen. | `AppInit` in `src/app.c` and browser launch checks. |
 | Elemental ultimates | Reworked Aegis to charge on pace strips. Added Ice Age, Meteor Volcano, extended ice walls, and original offline Japanese spell calls and elemental sounds. | `src/game.c`, `src/view.c`, `assets/elemental-atlas.png`, `assets/audio/`, and `scripts/make_element_audio.py`. |
+| Title, arena and pilot refresh | Renamed the game Hiss & Run / 溜之大吉. Added realistic portraits, animated booster reveals, arena and interface materials, a spreading Ice Age effect, Stonebreaker and Light Phase. | `assets/`, `src/game.c`, `src/view.c`, `src/art.c`, `src/audio.c` and the wall ability tests. |
+
+## Hiss & Run art prompts
+
+The built-in image tool produced the following original textures. The game uses packed PNG atlases and renders animated light, ice, dust and booster effects over them.
+
+| Asset | Prompt summary |
+| --- | --- |
+| `assets/pilots-and-boosters.png` | Top-down mint viper, gold-veined light snake and armoured violet basalt snake heads. An amber turbine, an emerald compression clamp and a caged ruby heart. Transparent 3 × 2 atlas. |
+| `assets/arena-tiles.png` | Broken basalt wall, violet tungsten portal rim, slate floor, pink fast lanes, blue frosted slow lanes and burgundy volcanic floor. Photoreal materials in a 3 × 2 atlas. |
+| `assets/glacial-ice.png` | Straight-down Arctic lake ice with branching white fractures, deep blue facets and clear, translucent areas. |
+| `assets/interior-surfaces.png` | Dark service concourse, brushed titanium panel, amber-reflected gunmetal button finish and a glowing gold escape hatch. Four texture quadrants. |
+| `assets/vipers.png` | Overhead black basalt and translucent glacier vipers with molten veins and sharp ice crests. Transparent two-column atlas. |
 
 ## Elemental atlas
 

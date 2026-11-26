@@ -44,12 +44,12 @@ try {
             & mingw32-make -C $raylib PLATFORM=PLATFORM_DESKTOP RAYLIB_LIBTYPE=STATIC -j 4
             if ($LASTEXITCODE -ne 0) { throw 'Desktop Raylib build failed.' }
         }
-        $exe = Join-Path $out 'SignalCoil.exe'
+        $exe = Join-Path $out 'HissAndRun.exe'
         & gcc @warnings -O2 -I $raylib @gameSources $lib -lopengl32 -lgdi32 -lwinmm -limm32 -static-libgcc -mwindows -o $exe
         if ($LASTEXITCODE -ne 0) { throw 'Windows game build failed.' }
         Copy-Item -LiteralPath assets -Destination $out -Recurse -Force
         $packageFiles = @($exe, (Join-Path $out 'assets'))
-        $package = Join-Path $root 'dist/SignalCoil-Windows.zip'
+        $package = Join-Path $root 'dist/HissAndRun-Windows.zip'
     } else {
         if (!(Get-Command emcc -ErrorAction SilentlyContinue)) {
             $activate = Join-Path $tools 'emsdk/emsdk_env.ps1'
@@ -80,7 +80,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'HTML5 game link failed.' }
         $packageFiles = @('index.html', 'index.wasm', 'index.js', 'index.data' |
             ForEach-Object { Join-Path $out $_ })
-        $package = Join-Path $root 'dist/SignalCoil-HTML5.zip'
+        $package = Join-Path $root 'dist/HissAndRun-HTML5.zip'
     }
     $license = Join-Path $out 'raylib-LICENSE.txt'
     Copy-Item -LiteralPath (Join-Path $raylibRoot 'LICENSE') -Destination $license -Force

@@ -11,12 +11,12 @@ This check maps the course rubric to source files, local test results, and submi
 | Advanced Part | 15% | Five-stage campaign, randomized launch positions and terrain, minimum-distance finish placement, two pursuers with timed fire and ice, rematches, full-step interpolation, three pilot abilities, bilingual UI, warp previews, and scalable display. | Implemented. Explain the algorithms and tools during the walkthrough. |
 | Architecture and comments | 5% | Comments explain ownership, random sampling, the tail exception, fractional tick timing, and audio generation. | Source reviewed and compiled with strict warnings. |
 | GitHub repository | 5% | Private repository with staged commits, English README, solo contribution table, build commands and supporting docs. | Pushed. Hosted links and TA access remain submission steps. |
-| Gameplay through itch.io | 5% | `dist/SignalCoil-HTML5.zip` has a root `index.html` and self-contained release files. | Local browser build checked. Hosted preview and class jam entry pending. |
+| Gameplay through itch.io | 5% | `dist/HissAndRun-HTML5.zip` has a root `index.html` and self-contained release files. | Local browser build checked. Hosted preview and class jam entry pending. |
 | 1-minute showcase quality | 5% | [Timed shot list and script](Showcase.md). | Script ready. Recording, editing and upload pending. |
 
 ## Core rules
 
-All fifteen core suites passed with GCC and with WebAssembly under Node. The model checks 320 seeded layouts, both collision modes, boosters, recovery, winning, gate placement and heading, pace timing, and the pilot abilities. Targeted cases verify Aegis's two speed-strip rewards, Ice Age's arena-wide slowdown, separated meteor zones, and a guarded magma impact.
+All fifteen core suites passed with GCC and with WebAssembly under Node. The model checks 320 seeded layouts, both collision modes, boosters, recovery, winning, gate placement and heading, pace timing, and the pilot abilities. Targeted cases verify Aegis's two speed-strip rewards, Ice Age's arena-wide slowdown, separated meteor zones, and shield consumption on a magma impact.
 
 The campaign suite verifies 80 seeded layout and rule combinations. It checks starting headings, safe launch cells, varied exits and warp positions, and allocation reuse on the 30 × 20 chase board. Its shortest-path check includes teleports and allows debris crossing to verify a conservative 22-move minimum. The chase suite covers victory, retry, and a fresh rematch. The attack suite checks two-step windups, brake delay, fire and ice collisions, and ice expiration. An earlier native routing check completed the first four stages in 200 generated campaigns without replacing cargo.
 
@@ -59,6 +59,12 @@ For the pilot update, Chrome activated all three abilities with Space and checke
 The rematch release was played from Stage 1 to victory in Chrome. Both bosses displayed warnings before their attacks activated, and the game was paused to capture the fire line and ice wall. Clicking the Traditional Chinese rematch button opened a 30 × 20 arena with different terrain and start positions while retaining all four cargo stages. The new finish was at least 22 moves away. Both archives matched the rebuilt files, and the packaged Windows executable launched and closed normally.
 
 The elemental release was played from Stage 1 to victory in Chrome. Both ultimates progressed from warning to active effects. The runtime loaded the bundled atlas, both Japanese voice files and both ultimate effects, and the Web Audio check observed non-silent buffers. The captured Traditional Chinese screens are `dist/evidence/elements-01-ice-age.png` and `dist/evidence/elements-02-meteor-volcano.png`. Both archives matched the rebuilt files, and the packaged Windows executable launched and closed normally.
+
+## Hiss & Run art and abilities
+
+All 16 core suites passed in the Windows build and in WebAssembly under Node. The targeted tests check ordinary basalt barriers and Frost Viper's ice walls. Glint keeps the barrier intact, while Stonebreaker destroys one cell and applies recoil for 1.6 seconds. The outer boundary and magma still use the normal collision rules.
+
+A Windows rendering fixture loaded the bundled art and bilingual typefaces and exercised the arena styles and Ice Age. The runtime created distinct Light Phase and crossing cues. Screenshots are in `dist/evidence/hiss-and-run-01-setup.png`, `dist/evidence/hiss-and-run-02-arena.png`, and `dist/evidence/hiss-and-run-03-ice-age.png`.
 
 ## Live-change rehearsal
 

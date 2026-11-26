@@ -16,7 +16,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 0:00–0:40 · What the player does
 
-“This is Wiggle Express. I collect cargo and drive through the gold exit in each of the first four stages. In the final stage, I have to reach the gold door while two Vipers chase me. Coil has a brake, Ember dashes through debris, and Aegis can absorb one collision. I will choose Coil and Classic on an eleven by seven field. WASD steers, amber cargo awards a random booster, and Space activates the selected pilot’s ability.”
+“This is Hiss & Run. I collect cargo and drive through the gold exit in each of the first four stages. In the final stage, I have to reach the gold door while two Vipers chase me. Coil has a brake, Glint phases through walls as light, and Aegis smashes one wall before slowing down. I will choose Coil and Classic on an eleven by seven field. WASD steers, amber cargo awards a random booster, and Space activates the selected pilot’s ability.”
 
 ## 0:40–1:35 · Entry point and structure
 
@@ -40,7 +40,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 4:35–5:55 · Boosters and lives
 
-“Every third cargo is marked `CHARGED`. Its special appearance tells you a booster is coming. The effect is decided at pickup by a random integer covering the three booster values. A normal pickup and a charged pickup both add one segment before effect handling.
+“Every third cargo is marked `CHARGED`. Its special appearance tells you a booster is coming. The effect is decided at pickup by a random integer covering the three booster values. A turbine, an emerald clamp, or a ruby heart reveals the result. A normal pickup and a charged pickup both add one segment before effect handling.
 
 “Speed Booster sets a five-second timer. The campaign multiplies the current movement interval by 0.80, so steps happen more often. Size Reducer removes up to three tail segments and clamps the length at three. It leaves the delivery total intact. Extra Life increments the shield count. On a crash with a shield, the code spends one, places the coil in its protected bay at the starting length, and gives a short countdown. Cargo and stage progress remain. The crash handler reports a loss when there is no shield. R restarts the current stage from that result.”
 
@@ -48,7 +48,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 “Every stage samples a starting position and heading with two free tiles ahead. The first stage has a clear map, and later stages shorten the step interval and add debris. I undo a rock if it disconnects the board or leaves a floor tile with fewer than two exits. After the last pickup, `OpenStageExit` finds a nearby exit. Entering it reuses the five buffers. The chase rebuilds the row pointers for the larger arena and places its finish across from the launch side.
 
-“The violet gates in Stages 3 and 4 are paired shortcuts. `GameGatePreview` uses up to two queued turns to predict the entry and exit. The renderer joins the gates and displays a large direction arrow. In `GamePulse`, the chosen pilot determines the duration, and the movement and collision functions apply the corresponding effect. Coil recharges on a warp. Ember recharges by crossing debris. Aegis recharges by moving through three consecutive tiles of the same pace type.
+“The violet gates in Stages 3 and 4 are paired shortcuts. `GameGatePreview` uses up to two queued turns to predict the entry and exit. The renderer joins the gates and displays a large direction arrow. In `GamePulse`, the chosen pilot determines the duration, and the movement and collision functions apply the corresponding effect. Coil recharges on a warp. Glint recharges on the first wall it crosses as light. Aegis can destroy an interior basalt or ice wall. Stonebreaker consumes the armed window and lengthens the step interval for a short recoil. The pilot recharges on three consecutive tiles of the same pace type.
 
 “In Stage 5, Iron Viper projects a magma stream and Frost Viper raises ice walls. `PlanUltimates` warns the player before Ice Age slows the whole arena or Meteor Volcano forms lava pools at separated landing zones. `GameInterval` applies the slowdown and `GameMeteorTile` identifies hazardous floor. `ChaseRouteLongEnough` rejects portal pairs that would put the finish under twenty-two moves. `GameRematch` reuses the buffers for a fresh arena.”
 
@@ -70,7 +70,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
    ```powershell
    & ./scripts/build.ps1 Windows
-   & ./dist/windows/SignalCoil.exe
+   & ./dist/windows/HissAndRun.exe
    ```
 
 4. Launch **Coil** on **16 × 12** again. Watch the first two cells after the countdown, then turn. Say, “The interval rose from 0.36 to 0.48 seconds. The coil takes about a third longer to advance one cell.” Do the before-and-after at the start of the run with no speed or brake active.

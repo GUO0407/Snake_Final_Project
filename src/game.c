@@ -292,7 +292,7 @@ static Cell PickGate(const Game *game, Cell partner)
     return chosen;
 }
 
-/* Permit every heading and debris crossing to bound even Ember's quickest route. */
+/* Permit every heading and debris crossing to bound even Glint's quickest route. */
 static bool ChaseRouteLongEnough(Game *game, Cell gate_a, Cell gate_b)
 {
     Cell start = game->spawn.head;
@@ -474,7 +474,7 @@ static int StartingShields(const Game *game)
 
 static int StartingCharges(Pilot pilot)
 {
-    return pilot == PILOT_EMBER ? 2 : 1;
+    return pilot == PILOT_GLINT ? 2 : 1;
 }
 
 static bool StartGame(Game *game, int width, int height, Pilot pilot, BodyRule body_rule, int stage)
@@ -592,12 +592,12 @@ static Step Crash(Game *game, Cell attempted, Impact impact)
     game->impact = attempted;
     game->last_impact = impact;
     game->smooth_step = false;
-    bool guarded = game->pilot == PILOT_AEGIS && game->pulse_left > 0;
-    if (!guarded && game->lives == 0) {
+    if (game->lives == 0) {
         game->ended = true;
         return STEP_LOST;
     }
-    if (!guarded) --game->lives;
+    --game->lives;
+    game->recoil_left = 0;
     game->speed_left = 0;
     game->pulse_left = 0;
     game->chain_count = 0;
@@ -607,7 +607,39 @@ static Step Crash(Game *game, Cell attempted, Impact impact)
     /* The protected lane guarantees a playable restart on any map. */
     if (game->stage == CAMPAIGN_STAGES) ResetChase(game);
     else PlaceSnake(game);
-    return guarded ? STEP_GUARDED : STEP_RESCUED;
+    return STEP_RESCUED;
+}
+
+static bool CanCrossWall(const Game *game)
+{
+    return game->pulse_left > 0 && (game->pilot == PILOT_GLINT || game->pilot == PILOT_AEGIS);
+}
+
+/* The outer boundary is never a wall tile. Resolve a breach only after other hazards are checked. */
+static void CrossWall(Game *game, Cell cell, bool ice)
+{
+    game->wall_cell = cell;
+    if (game->pilot == PILOT_GLINT) {
+        game->wall_action = WALL_PHASED;
+        RechargePilot(game);
+        return;
+    }
+    if (ice) {
+        BossAttack *wall = &game->attacks[BOSS_FROST];
+        for (int i = 0; i < wall->count; ++i) {
+            if (GameSameCell(cell, wall->cells[i])) {
+                wall->cells[i] = wall->cells[--wall->count];
+                break;
+            }
+        }
+        if (wall->count == 0) wall->life = 0;
+    } else {
+        game->map[cell.y][cell.x] = FLOOR;
+        --game->rocks;
+    }
+    game->wall_action = WALL_BROKEN;
+    game->pulse_left = 0;
+    game->recoil_left = 1.6f;
 }
 
 static void RegisterDelivery(Game *game)
@@ -863,6 +895,7 @@ static void PlanUltimates(Game *game)
             ScatterMeteors(game, GameSegment(game, 0));
             if (game->meteor_count == 0) continue;
         }
+        ultimate->source = game->bosses[i].body[0];
         ultimate->windup = i == BOSS_IRON ? 4 : 3;
         ultimate->cooldown = i == BOSS_IRON ? 32 : 29;
     }
@@ -937,18 +970,17 @@ static void PlanChaseMoves(Game *game)
     for (int i = 0; i < BOSS_COUNT; ++i) PlanChaseMove(game, (first + i) % BOSS_COUNT);
 }
 
-static Step ChaseStep(Game *game, Cell head, Direction direction, Step move)
+static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, bool rock)
 {
     AdvanceBossAttacks(game);
     if (game->ultimates[BOSS_IRON].life > 0 && GameMeteorTile(game, head)) {
         return Crash(game, head, IMPACT_FIRE);
     }
-    for (int i = 0; i < BOSS_COUNT; ++i) {
-        const BossAttack *attack = &game->attacks[i];
-        if (attack->life > 0 && AttackCovers(attack, head)) {
-            return Crash(game, head, i == BOSS_IRON ? IMPACT_FIRE : IMPACT_ICE);
-        }
-    }
+    const BossAttack *magma = &game->attacks[BOSS_IRON];
+    if (magma->life > 0 && AttackCovers(magma, head)) return Crash(game, head, IMPACT_FIRE);
+    const BossAttack *frost = &game->attacks[BOSS_FROST];
+    bool ice = frost->life > 0 && AttackCovers(frost, head);
+    if (ice && !CanCrossWall(game)) return Crash(game, head, IMPACT_ICE);
     for (int i = 0; i < BOSS_COUNT; ++i) {
         const Boss *boss = &game->bosses[i];
         if (GameSameCell(head, boss->next)) return Crash(game, head, IMPACT_BOSS);
@@ -956,6 +988,7 @@ static Step ChaseStep(Game *game, Cell head, Direction direction, Step move)
             if (GameSameCell(head, boss->body[j])) return Crash(game, head, IMPACT_BOSS);
         }
     }
+    if (rock || ice) CrossWall(game, head, ice);
     MoveHead(game, head, direction);
     if (GameSameCell(head, game->exit)) {
         game->ended = true;
@@ -992,6 +1025,7 @@ Step GameStep(Game *game, Direction direction)
     Cell head = NextCell(GameSegment(game, 0), direction);
     game->last_booster = BOOST_NONE;
     game->last_impact = IMPACT_NONE;
+    game->wall_action = WALL_NONE;
     game->chain_reward = false;
     game->passive_triggered = false;
     if (!InMap(game, head)) return Crash(game, head, IMPACT_WALL);
@@ -999,12 +1033,11 @@ Step GameStep(Game *game, Direction direction)
     Tile *tile = &game->map[head.y][head.x];
     bool grow = *tile == CARGO || *tile == CHARGED;
     /* The tail vacates on a non-growth step, so it is legal to enter it. */
-    bool phasing = *tile == ROCK && game->pilot == PILOT_EMBER && game->pulse_left > 0;
-    if (*tile == ROCK && !phasing) return Crash(game, head, IMPACT_ROCK);
+    bool rock = *tile == ROCK;
+    if (rock && !CanCrossWall(game)) return Crash(game, head, IMPACT_ROCK);
     if (HitsBody(game, head, grow)) {
         return Crash(game, head, IMPACT_BODY);
     }
-    if (phasing) RechargePilot(game);
     if (*tile == EXIT_DOOR && game->stage != CAMPAIGN_STAGES) {
         EnterStage(game, game->stage + 1, game->cleared_cargo + game->delivered, true);
         return STEP_STAGE;
@@ -1023,7 +1056,8 @@ Step GameStep(Game *game, Direction direction)
         }
     }
 
-    if (game->stage == CAMPAIGN_STAGES) return ChaseStep(game, head, direction, move);
+    if (game->stage == CAMPAIGN_STAGES) return ChaseStep(game, head, direction, move, rock);
+    if (rock) CrossWall(game, head, false);
     MoveHead(game, head, direction);
     if (!grow) {
         if (game->chain_left > 0 && --game->chain_left == 0) game->chain_count = 0;
@@ -1081,11 +1115,12 @@ float GameInterval(const Game *game)
     if (game->speed_left > 0) interval *= game->stage > 0 ? 0.80f : 0.66f;
     if (game->pulse_left > 0) {
         if (game->pilot == PILOT_COIL) interval *= 1.7f;
-        if (game->pilot == PILOT_EMBER && interval > 0.16f) {
+        if (game->pilot == PILOT_GLINT && interval > 0.16f) {
             interval *= 0.74f;
             if (interval < 0.16f) interval = 0.16f;
         }
     }
+    if (game->recoil_left > 0) interval *= 1.55f;
     return interval;
 }
 
@@ -1093,13 +1128,14 @@ void GameAdvanceTimers(Game *game, float seconds)
 {
     game->speed_left = game->speed_left > seconds ? game->speed_left - seconds : 0;
     game->pulse_left = game->pulse_left > seconds ? game->pulse_left - seconds : 0;
+    game->recoil_left = game->recoil_left > seconds ? game->recoil_left - seconds : 0;
 }
 
 float GameAbilityDuration(Pilot pilot)
 {
     switch (pilot) {
         case PILOT_COIL: return 2.5f;
-        case PILOT_EMBER: return 1.8f;
+        case PILOT_GLINT: return 1.8f;
         case PILOT_AEGIS: return 4.0f;
         case PILOT_COUNT: return 0;
     }

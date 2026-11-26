@@ -16,15 +16,16 @@ enum {
 typedef struct { int x, y; } Cell;
 typedef enum { NORTH, EAST, SOUTH, WEST } Direction;
 typedef struct { Cell head; Direction direction; } Spawn;
-typedef enum { PILOT_COIL, PILOT_EMBER, PILOT_AEGIS, PILOT_COUNT } Pilot;
+typedef enum { PILOT_COIL, PILOT_GLINT, PILOT_AEGIS, PILOT_COUNT } Pilot;
 typedef enum { RULE_OVERLAP, RULE_CLASSIC } BodyRule;
 typedef enum { FLOOR, ROCK, CARGO, CHARGED, GATE, SLOW_ZONE, FAST_ZONE, EXIT_DOOR } Tile;
 typedef enum { BOOST_NONE, BOOST_SPEED, BOOST_SHRINK, BOOST_LIFE } Booster;
 typedef enum { IMPACT_NONE, IMPACT_WALL, IMPACT_ROCK, IMPACT_BODY, IMPACT_BOSS, IMPACT_FIRE, IMPACT_ICE } Impact;
 typedef enum {
     STEP_MOVED, STEP_ATE, STEP_WARPED, STEP_GATE_BLOCKED, STEP_RESCUED, STEP_LOST, STEP_WON,
-    STEP_EXIT_OPEN, STEP_STAGE, STEP_GUARDED
+    STEP_EXIT_OPEN, STEP_STAGE
 } Step;
+typedef enum { WALL_NONE, WALL_PHASED, WALL_BROKEN } WallAction;
 
 typedef struct { Cell entry, exit; Direction direction; bool blocked; } GateArrow;
 typedef struct {
@@ -41,7 +42,7 @@ typedef struct {
     Direction direction;
 } BossAttack;
 
-typedef struct { int windup, life, cooldown; } Ultimate;
+typedef struct { int windup, life, cooldown; Cell source; } Ultimate;
 
 /* A Game owns its five allocations and must start zero-initialized. */
 typedef struct {
@@ -55,7 +56,7 @@ typedef struct {
     Direction direction;
     Pilot pilot;
     BodyRule body_rule;
-    Cell food, old_tail, impact;
+    Cell food, old_tail, impact, wall_cell;
     Cell gates[2], warp_entry;
     Cell exit;
     Spawn spawn;
@@ -64,7 +65,8 @@ typedef struct {
     int stage, cleared_cargo, chase_delay;
     int chain_count, chain_left;
     int pilot_charge_sector;
-    float speed_left, pulse_left;
+    float speed_left, pulse_left, recoil_left;
+    WallAction wall_action;
     Booster last_booster;
     Impact last_impact;
     bool ended, smooth_step;

@@ -31,6 +31,33 @@ static Sound MakeCue(Tone tone)
     return sound;
 }
 
+/* A Doppler-like pitch lift with airy turbulence and a short, glassy tail. */
+static Sound MakeLightRush(bool crossing)
+{
+    const unsigned rate = 32000;
+    const unsigned count = crossing ? 8000 : 16000;
+    float *samples = malloc(count * sizeof *samples);
+    if (!samples) return (Sound){0};
+    float phase = 0, air = 0;
+    unsigned noise = 0x7ca8a19du;
+    for (unsigned i = 0; i < count; ++i) {
+        float t = (float)i / count;
+        float pitch = 205.0f + (crossing ? 2110.0f : 3020.0f) * t * t;
+        phase += 6.2831853f * pitch / rate;
+        noise = 1664525u * noise + 1013904223u;
+        float grain = ((noise >> 16) & 0xffffu) / 32768.0f - 1.0f;
+        air = air * 0.71f + grain * 0.29f;
+        float envelope = fminf(1, t * 32) * powf(1 - t, 1.6f);
+        float shimmer = sinf(phase * 1.505f) + 0.34f * sinf(phase * 2.72f);
+        samples[i] = envelope * (0.16f * sinf(phase) + 0.12f * shimmer + 0.26f * air);
+    }
+    Wave wave = {.frameCount = count, .sampleRate = rate, .sampleSize = 32,
+                 .channels = 1, .data = samples};
+    Sound sound = LoadSoundFromWave(wave);
+    free(samples);
+    return sound;
+}
+
 static const char *ElementCue(Cue cue)
 {
     switch (cue) {
@@ -54,12 +81,13 @@ void AudioStart(App *app)
     app->audio_ready = true;
     const Tone tones[NOTE_DIGIT_FIRST] = {
         [NOTE_CARGO]        = {630, 880, 0.14f, 0.14f, 0.00f, 8200},
-        [NOTE_BOOST]        = {430, 1210, 0.34f, 0.32f, 0.06f, 9000},
+        [NOTE_BOOST]        = {430, 1550, 0.36f, 0.32f, 0.06f, 9000},
+        [NOTE_TRIM]         = {1160, 280, 0.30f, 0.23f, 0.13f, 8200},
+        [NOTE_LIFE]         = {365, 720, 0.60f, 0.58f, 0.00f, 8300},
         [NOTE_SECTOR]       = {300, 900, 0.42f, 0.27f, 0.00f, 8300},
         [NOTE_PULSE]        = {490, 250, 0.32f, 0.19f, 0.09f, 8600},
-        [NOTE_DASH]         = {330, 1680, 0.32f, 0.43f, 0.19f, 9000},
-        [NOTE_GUARD]        = {286, 470, 0.39f, 0.64f, 0.02f, 8200},
-        [NOTE_GUARD_HIT]    = {865, 168, 0.38f, 0.48f, 0.31f, 9900},
+        [NOTE_RAM]        = {286, 470, 0.39f, 0.64f, 0.02f, 8200},
+        [NOTE_BREACH]       = {260, 42, 0.49f, 0.38f, 1.15f, 14000},
         [NOTE_CHAIN]        = {730, 1420, 0.31f, 0.34f, 0.00f, 8200},
         [NOTE_WIN]          = {440, 1100, 0.62f, 0.37f, 0.00f, 8900},
         [NOTE_WALL]         = {165, 52,  0.35f, 0.06f, 0.66f, 11000},
@@ -78,7 +106,7 @@ void AudioStart(App *app)
         [NOTE_UI_BACKSPACE] = {560, 280, 0.10f, 0.10f, 0.06f, 5800},
         [NOTE_UI_DELETE]    = {315, 155, 0.14f, 0.23f, 0.16f, 6000},
         [NOTE_UI_COIL]      = {470, 790, 0.14f, 0.30f, 0.00f, 6200},
-        [NOTE_UI_EMBER]      = {750, 1350, 0.15f, 0.20f, 0.07f, 6200},
+        [NOTE_UI_GLINT]      = {750, 1350, 0.15f, 0.20f, 0.07f, 6200},
         [NOTE_UI_AEGIS]     = {255, 450, 0.17f, 0.55f, 0.10f, 6400},
         [NOTE_UI_PREVIOUS]  = {695, 475, 0.11f, 0.26f, 0.00f, 5500},
         [NOTE_UI_NEXT]      = {485, 735, 0.11f, 0.26f, 0.00f, 5500},
@@ -102,6 +130,10 @@ void AudioStart(App *app)
         [NOTE_BOSS_IMPACT]  = {220, 58, 0.31f, 0.57f, 0.58f, 9900}
     };
     for (int i = 0; i < NOTE_DIGIT_FIRST; ++i) {
+        if (i == NOTE_LIGHT || i == NOTE_PHASE) {
+            app->sounds[i] = MakeLightRush(i == NOTE_PHASE);
+            continue;
+        }
         const char *file = ElementCue((Cue)i);
         app->sounds[i] = file ? LoadSound(AppPath(file)) : MakeCue(tones[i]);
     }

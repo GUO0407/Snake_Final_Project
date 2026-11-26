@@ -180,7 +180,7 @@ static void ApplyLanguage(const App *app)
 #ifdef __EMSCRIPTEN__
     SetBrowserLanguage(app->chinese);
 #else
-    SetWindowTitle(app->chinese ? "扭扭快遞" : "Wiggle Express");
+    SetWindowTitle(app->chinese ? "溜之大吉" : "Hiss & Run");
 #endif
 }
 
@@ -199,10 +199,17 @@ static void ToggleLanguage(App *app)
 #endif
 }
 
+static Texture2D LoadArt(const char *file)
+{
+    Texture2D texture = LoadTexture(AppPath(file));
+    if (IsTextureValid(texture)) SetTextureFilter(texture, TEXTURE_FILTER_BILINEAR);
+    return texture;
+}
+
 bool AppInit(App *app)
 {
     SetConfigFlags(FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE);
-    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Wiggle Express");
+    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Hiss & Run");
     if (!IsWindowReady()) return false;
     SetExitKey(KEY_NULL);
 #ifndef __EMSCRIPTEN__
@@ -217,8 +224,12 @@ bool AppInit(App *app)
     app->sans = LoadTypeface("assets/SpaceGrotesk.ttf", 66);
     app->mono = LoadTypeface("assets/SpaceMono.ttf", 36);
     app->chinese_font = LoadChineseTypeface();
-    app->elemental_art = LoadTexture(AppPath("assets/elemental-atlas.png"));
-    if (IsTextureValid(app->elemental_art)) SetTextureFilter(app->elemental_art, TEXTURE_FILTER_BILINEAR);
+    app->elemental_art = LoadArt("assets/elemental-atlas.png");
+    app->pilot_art = LoadArt("assets/pilots-and-boosters.png");
+    app->arena_art = LoadArt("assets/arena-tiles.png");
+    app->glacial_art = LoadArt("assets/glacial-ice.png");
+    app->ui_art = LoadArt("assets/interior-surfaces.png");
+    app->boss_art = LoadArt("assets/vipers.png");
     app->chinese = app->chinese_font.texture.id != GetFontDefault().texture.id && ReadLanguage();
     ApplyLanguage(app);
     strcpy(app->dimensions[0], "16");
@@ -233,6 +244,11 @@ void AppDestroy(App *app)
     GameDestroy(&app->game);
     AudioStop(app);
     if (IsTextureValid(app->elemental_art)) UnloadTexture(app->elemental_art);
+    if (IsTextureValid(app->pilot_art)) UnloadTexture(app->pilot_art);
+    if (IsTextureValid(app->arena_art)) UnloadTexture(app->arena_art);
+    if (IsTextureValid(app->glacial_art)) UnloadTexture(app->glacial_art);
+    if (IsTextureValid(app->ui_art)) UnloadTexture(app->ui_art);
+    if (IsTextureValid(app->boss_art)) UnloadTexture(app->boss_art);
     if (app->chinese_font.texture.id != GetFontDefault().texture.id) UnloadFont(app->chinese_font);
     if (app->mono.texture.id != GetFontDefault().texture.id) UnloadFont(app->mono);
     if (app->sans.texture.id != GetFontDefault().texture.id) UnloadFont(app->sans);
@@ -304,6 +320,7 @@ static void BeginRun(App *app, Cue cue, float countdown)
     app->flash_left = 0;
     app->notice_left = 0;
     app->chain_notice_left = 0;
+    app->booster_left = app->wall_feedback_left = 0;
     app->gate_feedback_left = 0;
     memset(app->particles, 0, sizeof app->particles);
 }
@@ -462,20 +479,30 @@ static void AnnounceDelivery(App *app)
         app->chain_notice_left = 2.2f;
         AudioPlay(app, NOTE_CHAIN);
     }
-    Burst(app, head, FLASH_CARGO, 14);
+    if (game->last_booster != BOOST_NONE) {
+        app->booster_feedback = game->last_booster;
+        app->booster_cell = head;
+        app->booster_left = 1.55f;
+    }
     AudioPlay(app, NOTE_CARGO);
-    if (game->last_booster != BOOST_NONE) AudioPlay(app, NOTE_BOOST);
     switch (game->last_booster) {
         case BOOST_SPEED:
+            Burst(app, head, FLASH_SPEED, 28);
+            AudioPlay(app, NOTE_BOOST);
             Announce(app, "Speed Booster", "速度提升", "Faster for 5 seconds.", "加速 5 秒。", 3.4f);
             break;
         case BOOST_SHRINK:
+            Burst(app, head, FLASH_TRIM, 24);
+            AudioPlay(app, NOTE_TRIM);
             Announce(app, "Size Reducer", "身體縮短", "Tail shortened by up to 3.", "尾部最多縮短 3 格。", 3.4f);
             break;
         case BOOST_LIFE:
+            Burst(app, head, FLASH_LIFE, 24);
+            AudioPlay(app, NOTE_LIFE);
             Announce(app, "Extra Life", "額外生命", "One collision shield stored.", "獲得 1 面防撞護盾。", 3.4f);
             break;
         case BOOST_NONE:
+            Burst(app, head, FLASH_CARGO, 14);
             if ((game->cleared_cargo + game->delivered) % 4 == 0 && !game->chain_reward) {
                 Announce(app, "Ability recharge", "技能充能", "One charge restored.", "補回 1 格能量。", 2.4f);
             }
@@ -486,6 +513,8 @@ static void AnnounceDelivery(App *app)
 static void UpdateEffects(App *app, float elapsed)
 {
     app->notice_left = fmaxf(0, app->notice_left - elapsed);
+    app->booster_left = fmaxf(0, app->booster_left - elapsed);
+    app->wall_feedback_left = fmaxf(0, app->wall_feedback_left - elapsed);
     app->flash_left = fmaxf(0, app->flash_left - elapsed);
     app->chain_notice_left = fmaxf(0, app->chain_notice_left - elapsed);
     app->gate_feedback_left = fmaxf(0, app->gate_feedback_left - elapsed);
@@ -527,6 +556,26 @@ static void PlayZoneStep(App *app, Tile previous)
     }
 }
 
+static void PlayWallCrossing(App *app)
+{
+    Game *game = &app->game;
+    app->wall_feedback = game->wall_action;
+    app->wall_feedback_cell = game->wall_cell;
+    app->wall_heading = game->direction;
+    app->wall_feedback_left = 0.72f;
+    if (game->wall_action == WALL_BROKEN) {
+        Burst(app, game->wall_cell, FLASH_BREAK, 34);
+        AudioPlay(app, NOTE_BREACH);
+        Announce(app, "Wall shattered", "牆壁已撞碎", "Recoil slows movement.", "反作用力短暫減速。", 1.6f);
+    } else {
+        Burst(app, game->wall_cell, FLASH_LIGHT, 23);
+        AudioPlay(app, NOTE_PHASE);
+        if (game->passive_triggered) {
+            Announce(app, "Glint recharge", "閃耀充能", "First wall crossed.", "首次穿牆，補回能量。", 2.3f);
+        }
+    }
+}
+
 static void TakeStep(App *app)
 {
     Game *game = &app->game;
@@ -557,14 +606,11 @@ static void TakeStep(App *app)
     switch (result) {
         case STEP_MOVED:
             PlayZoneStep(app, previous_zone);
-            if (game->passive_triggered) {
+            if (game->wall_action != WALL_NONE) PlayWallCrossing(app);
+            if (game->pilot == PILOT_AEGIS && game->passive_triggered) {
                 AudioPlay(app, NOTE_PASSIVE);
-                if (game->pilot == PILOT_AEGIS) {
-                    Burst(app, GameSegment(game, 0), FLASH_GUARD, 14);
-                    Announce(app, "Terrain charge", "地形蓄能", "Three tiles restored a charge.", "沿速度帶走三步，補回能量。", 2.3f);
-                } else {
-                    Announce(app, "Ember recharge", "焰羽充能", "First debris crossed.", "首次穿過障礙，補回能量。", 2.3f);
-                }
+                Burst(app, GameSegment(game, 0), FLASH_RAM, 14);
+                Announce(app, "Terrain charge", "地形蓄能", "Three tiles restored a charge.", "沿速度帶走三步，補回能量。", 2.3f);
             }
             break;
         case STEP_WARPED:
@@ -599,6 +645,7 @@ static void TakeStep(App *app)
             memset(app->particles, 0, sizeof app->particles);
             app->flash_left = 0;
             app->chain_notice_left = 0;
+            app->booster_left = app->wall_feedback_left = 0;
             app->gate_feedback_left = 0;
             app->notice_left = 0;
             AudioPlay(app, game->stage == CAMPAIGN_STAGES ? NOTE_BOSS_INTRO : NOTE_SECTOR);
@@ -609,13 +656,6 @@ static void TakeStep(App *app)
             Burst(app, game->impact, FLASH_IMPACT, 24);
             PlayImpact(app);
             ReadyRound(app, 1.6f, true);
-            break;
-        case STEP_GUARDED:
-            app->gate_feedback_left = 0;
-            Burst(app, game->impact, FLASH_GUARD, 30);
-            AudioPlay(app, NOTE_GUARD_HIT);
-            Announce(app, "Impact absorbed", "已擋下撞擊", "Your shields are intact.", "保留原有護盾。", 3.0f);
-            ReadyRound(app, 1.1f, false);
             break;
         case STEP_LOST:
         case STEP_WON:
@@ -640,6 +680,7 @@ static void AdvanceMotion(App *app, float remaining)
         float slice = fminf(remaining, to_step);
         if (game->speed_left > 0) slice = fminf(slice, game->speed_left);
         if (game->pulse_left > 0) slice = fminf(slice, game->pulse_left);
+        if (game->recoil_left > 0) slice = fminf(slice, game->recoil_left);
         GameAdvanceTimers(game, slice);
         remaining -= slice;
         if (slice >= to_step) {
@@ -660,15 +701,15 @@ static void PlayAbility(App *app)
             Burst(app, head, FLASH_PULSE, 14);
             AudioPlay(app, NOTE_PULSE);
             break;
-        case PILOT_EMBER:
-            Announce(app, "Flare dash", "流焰衝刺", "Dash through debris.", "衝刺時可穿過障礙。", 1.8f);
-            Burst(app, head, FLASH_DASH, 22);
-            AudioPlay(app, NOTE_DASH);
+        case PILOT_GLINT:
+            Announce(app, "Light phase", "閃光穿行", "Phase through walls.", "化為光束穿過場內牆壁。", 1.8f);
+            Burst(app, head, FLASH_LIGHT, 22);
+            AudioPlay(app, NOTE_LIGHT);
             break;
         case PILOT_AEGIS:
-            Announce(app, "Aegis guard", "玄甲護體", "Absorbs one hit for 4s.", "4 秒內擋下一次撞擊。", 4.0f);
-            Burst(app, head, FLASH_GUARD, 18);
-            AudioPlay(app, NOTE_GUARD);
+            Announce(app, "Stonebreaker", "破壁重撞", "Smash a wall, then slow.", "撞碎一面牆後會減速。", 4.0f);
+            Burst(app, head, FLASH_RAM, 18);
+            AudioPlay(app, NOTE_RAM);
             break;
         case PILOT_COUNT: break;
     }

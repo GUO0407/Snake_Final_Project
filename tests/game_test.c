@@ -318,8 +318,8 @@ static void TestPilots(void)
     float normal_interval = GameInterval(&game);
     assert(game.pilot == PILOT_COIL && game.pulse_charges == 1 && game.lives == 0);
 
-    assert(GameStart(&game, 9, 8, PILOT_EMBER, RULE_CLASSIC));
-    assert(game.pilot == PILOT_EMBER && game.pulse_charges == 2 && game.lives == 0);
+    assert(GameStart(&game, 9, 8, PILOT_GLINT, RULE_CLASSIC));
+    assert(game.pilot == PILOT_GLINT && game.pulse_charges == 2 && game.lives == 0);
     assert(GameInterval(&game) == normal_interval);
     assert(GamePulse(&game) && game.pulse_charges == 1);
     assert(GameInterval(&game) < normal_interval && !GamePulse(&game));
@@ -328,16 +328,28 @@ static void TestPilots(void)
     assert(game.pilot == PILOT_AEGIS && game.pulse_charges == 1 && game.lives == 1);
     assert(GamePulse(&game) && GameInterval(&game) == normal_interval);
     game.map[3][2] = ROCK;
-    assert(GameStep(&game, NORTH) == STEP_GUARDED && game.lives == 1 && game.pulse_left == 0);
-    assert(GameStep(&game, NORTH) == STEP_RESCUED);
-    assert(game.pilot == PILOT_AEGIS && game.lives == 0 && game.pulse_charges == 0);
-    assert(GameStep(&game, NORTH) == STEP_LOST);
+    game.map[2][2] = ROCK;
+    game.rocks = 2;
+    assert(GameStep(&game, NORTH) == STEP_MOVED && game.wall_action == WALL_BROKEN);
+    assert(GameSameCell(game.wall_cell, (Cell){2, 3}) && game.map[3][2] == FLOOR && game.rocks == 1);
+    assert(GameSameCell(GameSegment(&game, 0), (Cell){2, 3}) && game.lives == 1 && game.pulse_left == 0);
+    assert(game.recoil_left == 1.6f && GameInterval(&game) > normal_interval);
+    GameAdvanceTimers(&game, 1.6f);
+    assert(game.recoil_left == 0 && GameInterval(&game) == normal_interval);
+    assert(GameStep(&game, NORTH) == STEP_RESCUED && game.wall_action == WALL_NONE);
+    assert(game.map[2][2] == ROCK && game.pilot == PILOT_AEGIS && game.lives == 0 && game.pulse_charges == 0);
+
+    assert(GameStart(&game, 9, 8, PILOT_AEGIS, RULE_CLASSIC));
+    game.body[0] = (Cell){8, 4};
+    assert(GamePulse(&game));
+    assert(GameStep(&game, EAST) == STEP_RESCUED && game.last_impact == IMPACT_WALL);
+    assert(game.lives == 0 && game.wall_action == WALL_NONE);
     assert(!GameStart(&game, 9, 8, PILOT_COUNT, RULE_CLASSIC) && game.pilot == PILOT_AEGIS);
 
     assert(GameStart(&game, 9, 8, PILOT_COIL, RULE_CLASSIC));
     assert(!game.ended && game.pulse_charges == 1 && game.lives == 0);
     GameDestroy(&game);
-    puts("PASS: pilot loadouts, dash speed, temporary guard, ordinary shields and clean restart");
+    puts("PASS: pilot loadouts, light speed, Stonebreaker recoil, solid exterior walls and ordinary shields");
 }
 
 static void TestPaceZones(void)
@@ -426,15 +438,15 @@ static void TestPilotPassives(void)
     assert(GameStep(&game, SOUTH) == STEP_WARPED);
     assert(game.passive_triggered && game.pilot_charge_sector == 3 && game.pulse_charges == MAX_CHARGES);
 
-    assert(GameStart(&game, 9, 8, PILOT_EMBER, RULE_CLASSIC));
+    assert(GameStart(&game, 9, 8, PILOT_GLINT, RULE_CLASSIC));
     game.map[4][3] = ROCK;
     game.map[4][4] = ROCK;
     game.map[4][5] = ROCK;
     assert(GamePulse(&game));
     assert(GameStep(&game, EAST) == STEP_MOVED && game.passive_triggered && game.pulse_charges == 2);
-    assert(game.map[4][3] == ROCK);
+    assert(game.map[4][3] == ROCK && game.wall_action == WALL_PHASED);
     assert(GameStep(&game, EAST) == STEP_MOVED && !game.passive_triggered && game.pulse_charges == 2);
-    GameAdvanceTimers(&game, GameAbilityDuration(PILOT_EMBER));
+    GameAdvanceTimers(&game, GameAbilityDuration(PILOT_GLINT));
     assert(GameStep(&game, EAST) == STEP_LOST && game.last_impact == IMPACT_ROCK);
 
     assert(GameStart(&game, 10, 8, PILOT_AEGIS, RULE_CLASSIC));
@@ -450,7 +462,7 @@ static void TestPilotPassives(void)
     assert(GameStep(&game, EAST) == STEP_MOVED && game.passive_triggered && game.pulse_charges == 2);
     assert(game.terrain_rewards == 3);
     GameDestroy(&game);
-    puts("PASS: warp recharge, dash expiration and Aegis speed-strip energy in both colors");
+    puts("PASS: warp recharge, light phase expiration and Aegis speed-strip energy in both colors");
 }
 
 static void CrossExit(Game *game)
@@ -821,6 +833,32 @@ static void TestBossAttacks(void)
     puts("PASS: two-step fire and ice warnings, brake delay, distinct impacts and ice expiration");
 }
 
+static void TestPilotIceWalls(void)
+{
+    Game game = {0};
+    assert(GameStartCampaign(&game, 8, 7, PILOT_AEGIS, RULE_CLASSIC));
+    PlayToChase(&game, NULL);
+    PrepareAttackFixture(&game, (Spawn){{22, 3}, WEST}, (Spawn){{24, 15}, WEST});
+    PutPlayer(&game, (Spawn){{7, 10}, EAST});
+    const Cell front = {8, 10};
+    const Cell adjacent = {8, 11};
+    BossAttack *wall = &game.attacks[BOSS_FROST];
+    *wall = (BossAttack){.cells = {front, adjacent}, .count = 2, .life = 5, .cooldown = 12};
+    game.pulse_charges = 1;
+    assert(GamePulse(&game) && GameStep(&game, EAST) == STEP_MOVED);
+    assert(game.wall_action == WALL_BROKEN && game.recoil_left > 0);
+    assert(wall->count == 1 && GameSameCell(wall->cells[0], adjacent));
+
+    game.pilot = PILOT_GLINT;
+    game.pulse_charges = 1;
+    PutPlayer(&game, (Spawn){{7, 10}, EAST});
+    *wall = (BossAttack){.cells = {front, adjacent}, .count = 2, .life = 5, .cooldown = 12};
+    assert(GamePulse(&game) && GameStep(&game, EAST) == STEP_MOVED);
+    assert(game.wall_action == WALL_PHASED && wall->count == 2 && game.pulse_left > 0);
+    GameDestroy(&game);
+    puts("PASS: Stonebreaker removes only the impacted ice tile and Glint leaves ice walls intact");
+}
+
 static void TestUltimates(void)
 {
     Game game = {0};
@@ -851,10 +889,11 @@ static void TestUltimates(void)
     PutPlayer(&game, approach);
     int shields = game.lives;
     assert(GamePulse(&game));
-    assert(GameStep(&game, approach.direction) == STEP_GUARDED && game.last_impact == IMPACT_FIRE && game.lives == shields);
+    assert(GameStep(&game, approach.direction) == STEP_RESCUED && game.last_impact == IMPACT_FIRE);
+    assert(game.lives == shields - 1 && game.recoil_left == 0);
     assert(game.meteor_count == 0 && game.ultimates[BOSS_FROST].life == 0);
     GameDestroy(&game);
-    puts("PASS: Ice Age slows the arena, meteor zones are separated, and Aegis can guard the impact");
+    puts("PASS: Ice Age slows the arena, meteor zones are separated, and Stonebreaker is vulnerable to magma");
 }
 
 int main(void)
@@ -873,6 +912,7 @@ int main(void)
     TestCampaign();
     TestChase();
     TestBossAttacks();
+    TestPilotIceWalls();
     TestUltimates();
     return 0;
 }
