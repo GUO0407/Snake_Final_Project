@@ -90,6 +90,12 @@ The chase test enters the locked hatch without winning, then collects a trimming
 
 The native rendering fixture captured the locked and glowing arena hatch, the first-stage gold exit, and each pilot's active ability. It also broke a wall with Onyx Ram and captured the debris and recoil. See `dist/evidence/finale-locked.png`, `dist/evidence/finale-gold-exit.png`, `dist/evidence/gold-exit-stage-one.png` and `dist/evidence/ability-*.png`.
 
+## Viper length, collision, and eye lighting
+
+The model test checks all six segments of each Viper and the marked next step in both body modes. Each contact immediately ends the attempt even with an active Light Phase and available shields. Existing wall, ice, and magma tests still exercise shield recovery. The campaign test verifies that the longer spawn lanes fit and that all body segments follow when the bosses move.
+
+The native fixture captured the orange and blue eye glows at the arena's normal scale and used the HUD portraits to confirm their alignment. It also drove the player into the ice Viper's tail and captured the loss screen while shields were available. See `dist/evidence/viper-eyes-and-bodies.png` and `dist/evidence/viper-tail-collision.png`.
+
 ## Live-change rehearsal
 
 A fresh native link succeeded with the campaign `starting_interval` changed from `0.36f` to `0.48f` in a temporary copy of the model. A diagnostic build printed both expected intervals. The release uses `0.36f` for Stage 1. See the live-change section in the [walkthrough script](Walkthrough.md).

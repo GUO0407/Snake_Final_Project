@@ -24,7 +24,7 @@ void ArtRock(Texture2D atlas, Vector2 center, float size, float clock);
 void ArtGate(Texture2D atlas, Vector2 center, float size, float clock);
 void ArtGateArrow(Vector2 center, float size, Direction direction, bool blocked);
 void ArtExitDoor(Texture2D atlas, Vector2 center, float size, float clock, bool open);
-void ArtBossHead(Texture2D atlas, int boss, Direction direction, Vector2 center, float radius, Color accent);
+void ArtBossHead(Texture2D atlas, int boss, Direction direction, Vector2 center, float radius, Color accent, float clock);
 void ArtBossWarning(Vector2 center, float size, float clock, Color accent);
 typedef enum { ELEMENT_CRYSTAL, ELEMENT_LAVA, ELEMENT_METEOR } ElementSprite;
 void ArtElement(Texture2D atlas, ElementSprite sprite, Vector2 center, float size, Color tint);

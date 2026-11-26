@@ -638,7 +638,7 @@ static Step Crash(Game *game, Cell attempted, Impact impact)
     game->impact = attempted;
     game->last_impact = impact;
     game->smooth_step = false;
-    if (game->lives == 0) {
+    if (impact == IMPACT_BOSS || game->lives == 0) {
         game->ended = true;
         return STEP_LOST;
     }
@@ -1048,6 +1048,18 @@ static void PlanChaseMoves(Game *game)
     for (int i = 0; i < BOSS_COUNT; ++i) PlanChaseMove(game, (first + i) % BOSS_COUNT);
 }
 
+static bool HitsBoss(const Game *game, Cell head)
+{
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        const Boss *boss = &game->bosses[i];
+        if (GameSameCell(head, boss->next)) return true;
+        for (int j = 0; j < BOSS_LENGTH; ++j) {
+            if (GameSameCell(head, boss->body[j])) return true;
+        }
+    }
+    return false;
+}
+
 static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, Tile *tile, Booster booster)
 {
     AdvanceBossAttacks(game);
@@ -1059,13 +1071,6 @@ static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, Til
     const BossAttack *frost = &game->attacks[BOSS_FROST];
     bool ice = frost->life > 0 && AttackCovers(frost, head);
     if (ice && !CanCrossWall(game)) return Crash(game, head, IMPACT_ICE);
-    for (int i = 0; i < BOSS_COUNT; ++i) {
-        const Boss *boss = &game->bosses[i];
-        if (GameSameCell(head, boss->next)) return Crash(game, head, IMPACT_BOSS);
-        for (int j = 0; j < BOSS_LENGTH; ++j) {
-            if (GameSameCell(head, boss->body[j])) return Crash(game, head, IMPACT_BOSS);
-        }
-    }
     if (*tile == ROCK || ice) CrossWall(game, head, ice);
     MoveHead(game, head, direction);
     if (GameExitOpen(game) && GameSameCell(head, game->exit)) {
@@ -1119,6 +1124,7 @@ Step GameStep(Game *game, Direction direction)
     game->chain_reward = false;
     game->passive_triggered = false;
     if (!InMap(game, head)) return Crash(game, head, IMPACT_WALL);
+    if (game->stage == CAMPAIGN_STAGES && HitsBoss(game, head)) return Crash(game, head, IMPACT_BOSS);
 
     Tile *tile = &game->map[head.y][head.x];
     Booster booster = GameTileBooster(*tile);

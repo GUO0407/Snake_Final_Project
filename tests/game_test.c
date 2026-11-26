@@ -673,7 +673,11 @@ static void TestCampaign(void)
 static Boss ChaseFixture(Spawn spawn)
 {
     Boss boss = {.spawn = spawn, .direction = spawn.direction, .next = {-1, -1}};
-    for (int i = 0; i < BOSS_LENGTH; ++i) boss.body[i] = Along(spawn, -i);
+    for (int i = 0; i < BOSS_LENGTH; ++i) {
+        Cell part = Along(spawn, -i);
+        assert(part.x >= 0 && part.x < CHASE_WIDTH && part.y >= 0 && part.y < CHASE_HEIGHT);
+        boss.body[i] = part;
+    }
     return boss;
 }
 
@@ -701,8 +705,14 @@ static void TestChase(void)
         assert(GameDistance(game.bosses[i].body[0], warnings[i]) == 1);
     }
     assert(!GameSameCell(warnings[0], warnings[1]));
+    Boss before[BOSS_COUNT] = {game.bosses[BOSS_IRON], game.bosses[BOSS_FROST]};
     assert(GameStep(&game, game.spawn.direction) == STEP_MOVED);
-    for (int i = 0; i < BOSS_COUNT; ++i) assert(GameSameCell(game.bosses[i].body[0], warnings[i]));
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        assert(GameSameCell(game.bosses[i].body[0], warnings[i]));
+        for (int j = 1; j < BOSS_LENGTH; ++j) {
+            assert(GameSameCell(game.bosses[i].body[j], before[i].body[j - 1]));
+        }
+    }
 
     assert(GamePulse(&game) && game.chase_delay == 2);
     PutPlayer(&game, game.spawn);
@@ -711,7 +721,7 @@ static void TestChase(void)
     for (int i = 0; i < BOSS_COUNT; ++i) assert(GameSameCell(game.bosses[i].body[0], warnings[i]));
 
     for (int i = 0; i < CHASE_WIDTH * CHASE_HEIGHT; ++i) game.tiles[i] = FLOOR;
-    game.bosses[0] = ChaseFixture((Spawn){{4, 2}, EAST});
+    game.bosses[0] = ChaseFixture((Spawn){{5, 2}, EAST});
     game.bosses[1] = ChaseFixture((Spawn){{20, 12}, WEST});
     game.gates[0] = (Cell){6, 7};
     game.gates[1] = (Cell){11, 3};
@@ -728,15 +738,6 @@ static void TestChase(void)
     assert(GamePaceTile(&game) == FAST_ZONE && GameInterval(&game) < 0.32f);
     assert(GameStep(&game, EAST) == STEP_MOVED);
     assert(GamePaceTile(&game) == SLOW_ZONE && GameInterval(&game) > 0.32f);
-
-    for (int i = 0; i < BOSS_COUNT; ++i) {
-        PutPlayer(&game, (Spawn){{2, CHASE_HEIGHT - 2}, EAST});
-        game.bosses[i].next = (Cell){3, CHASE_HEIGHT - 2};
-        int shields = game.lives;
-        assert(GameStep(&game, EAST) == STEP_RESCUED && game.last_impact == IMPACT_BOSS);
-        assert(game.lives == shields - 1 && game.bosses[i].next.x < 0);
-        assert(GameSameCell(GameSegment(&game, 0), game.spawn.head));
-    }
 
     Step lost;
     do {
@@ -757,7 +758,7 @@ static void TestChase(void)
     for (unsigned seed = 0; seed < 48; ++seed) {
         srand(seed);
         PutPlayer(&game, (Spawn){{6, 6}, EAST});
-        game.bosses[0] = ChaseFixture((Spawn){{4, 4}, SOUTH});
+        game.bosses[0] = ChaseFixture((Spawn){{4, 5}, SOUTH});
         game.bosses[1] = ChaseFixture((Spawn){{20, 12}, WEST});
         assert(GameStep(&game, EAST) == STEP_MOVED && game.bosses[0].next.x >= 0);
         turns |= 1u << game.bosses[0].next_direction;
@@ -789,6 +790,36 @@ static void TestChase(void)
     assert(game.delivered == 0 && game.length == START_LENGTH && !GameExitOpen(&game));
     GameDestroy(&game);
     puts("PASS: two pursuers, collisions, brake, warp, escape, retry and a fresh Stage 5 rematch");
+}
+
+static void TestBossBodyCollisions(void)
+{
+    Game game = {0};
+    assert(GameStartCampaign(&game, 8, 7, PILOT_GLINT, RULE_CLASSIC));
+    PlayToChase(&game, NULL);
+    const BodyRule rules[] = {RULE_CLASSIC, RULE_OVERLAP};
+    for (size_t rule = 0; rule < sizeof rules / sizeof rules[0]; ++rule) {
+        for (int index = 0; index < BOSS_COUNT; ++index) {
+            for (int segment = 0; segment <= BOSS_LENGTH; ++segment) {
+                GameRetryStage(&game);
+                game.body_rule = rules[rule];
+                for (int i = 0; i < CHASE_WIDTH * CHASE_HEIGHT; ++i) game.tiles[i] = FLOOR;
+                game.bosses[BOSS_IRON] = ChaseFixture((Spawn){{14, 7}, EAST});
+                game.bosses[BOSS_FROST] = ChaseFixture((Spawn){{17, 12}, WEST});
+                Boss *boss = &game.bosses[index];
+                boss->next = Along(boss->spawn, 1);
+                Cell target = segment < BOSS_LENGTH ? boss->body[segment] : boss->next;
+                int shields = game.lives;
+                PutPlayer(&game, (Spawn){{target.x, target.y + 1}, NORTH});
+                assert(GamePulse(&game) && shields > 0);
+                assert(GameStep(&game, NORTH) == STEP_LOST && game.ended);
+                assert(game.last_impact == IMPACT_BOSS && GameSameCell(game.impact, target));
+                assert(game.lives == shields && GameStep(&game, NORTH) == STEP_LOST);
+            }
+        }
+    }
+    GameDestroy(&game);
+    puts("PASS: both six-segment Vipers and their committed moves are lethal in both body modes");
 }
 
 static void TestChaseLengthGoal(void)
@@ -834,9 +865,9 @@ static void PrepareAttackFixture(Game *game, Spawn iron, Spawn frost)
     for (int i = 0; i < CHASE_WIDTH * CHASE_HEIGHT; ++i) game->tiles[i] = FLOOR;
     game->spawn = (Spawn){{2, 2}, EAST};
     game->bosses[BOSS_IRON] = ChaseFixture(iron);
-    game->bosses[BOSS_IRON].spawn = (Spawn){{2, 3}, EAST};
+    game->bosses[BOSS_IRON].spawn = (Spawn){{5, 3}, EAST};
     game->bosses[BOSS_FROST] = ChaseFixture(frost);
-    game->bosses[BOSS_FROST].spawn = (Spawn){{2, 4}, EAST};
+    game->bosses[BOSS_FROST].spawn = (Spawn){{5, 4}, EAST};
     game->pulse_left = 0;
     game->chase_delay = 0;
     game->ultimate_spacing = 0;
@@ -913,7 +944,7 @@ static void TestUltimates(void)
     assert(GameStartCampaign(&game, 8, 7, PILOT_AEGIS, RULE_OVERLAP));
     PlayToChase(&game, NULL);
     assert(game.ultimates[BOSS_IRON].cooldown - game.ultimates[BOSS_FROST].cooldown == ULTIMATE_GAP_STEPS);
-    PrepareAttackFixture(&game, (Spawn){{28, 1}, WEST}, (Spawn){{28, 18}, WEST});
+    PrepareAttackFixture(&game, (Spawn){{24, 1}, WEST}, (Spawn){{24, 18}, WEST});
     game.exit = (Cell){CHASE_WIDTH - 1, 11};
     game.map[11][CHASE_WIDTH - 1] = EXIT_DOOR;
     game.map[10][25] = GATE;
@@ -950,7 +981,7 @@ static void TestUltimates(void)
     assert(game.lives == shields - 1 && game.recoil_left == 0);
     assert(game.meteor_count == 0 && ice->life == 0 && game.ultimate_spacing == 0);
 
-    PrepareAttackFixture(&game, (Spawn){{28, 1}, WEST}, (Spawn){{28, 18}, WEST});
+    PrepareAttackFixture(&game, (Spawn){{24, 1}, WEST}, (Spawn){{24, 18}, WEST});
     PutPlayer(&game, (Spawn){{7, 10}, EAST});
     ice->cooldown = magma->cooldown = 0;
     assert(GameStep(&game, EAST) == STEP_MOVED);
@@ -974,6 +1005,7 @@ int main(void)
     TestPilotPassives();
     TestCampaign();
     TestChase();
+    TestBossBodyCollisions();
     TestChaseLengthGoal();
     TestBossAttacks();
     TestPilotIceWalls();

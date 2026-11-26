@@ -462,15 +462,16 @@ static void DrawBoss(const App *app, BoardView board, int index)
     }
     const SerpentSkin skin = index == BOSS_IRON ? SKIN_MAGMA : SKIN_FROST;
     const Color scales = index == BOSS_IRON ? (Color){220, 172, 153, 255} : (Color){174, 206, 235, 255};
+    const float taper = 0.42f / (BOSS_LENGTH - 1);
     for (int i = BOSS_LENGTH - 1; i > 0; --i) {
         Vector2 rear = i + 1 < BOSS_LENGTH ? parts[i + 1] : parts[i];
-        float front_width = i == 1 ? 0.54f : (0.90f - (i - 0.5f) * 0.14f);
+        float front_width = i == 1 ? 0.56f : (0.90f - (i - 0.5f) * taper);
         DrawBodyPiece(app, skin, size, rear, parts[i], parts[i - 1],
-                      size * (0.90f - (i + 0.5f) * 0.14f), size * front_width, i == 1, scales);
+                      size * (0.90f - (i + 0.5f) * taper), size * front_width, i == 1, scales);
     }
     const BossAttack *attack = &app->game.attacks[index];
     Direction facing = index == BOSS_IRON && attack->windup > 0 ? attack->direction : boss->direction;
-    ArtBossHead(app->boss_art, index, facing, parts[0], size * 0.39f, trim);
+    ArtBossHead(app->boss_art, index, facing, parts[0], size * 0.39f, trim, app->clock);
 }
 
 static Color FlashColor(Flash flash)
@@ -751,7 +752,7 @@ static void DrawBossSidebar(const App *app, float x, float width)
         const Boss *boss = &game->bosses[i];
         float y = 246 + i * 72;
         Color accent = BossAccent(i);
-        ArtBossHead(app->boss_art, i, WEST, (Vector2){x + 20, y + 10}, 20, accent);
+        ArtBossHead(app->boss_art, i, WEST, (Vector2){x + 20, y + 10}, 20, accent, app->clock);
         DisplayText(app, i == BOSS_IRON ? Local(app, "Magma Tyrant", "熔獄") :
                     Local(app, "Glacier Wraith", "霜魘"), x + 54, y - 8, 21, width - 54, INK);
         const BossAttack *attack = &game->attacks[i];
@@ -813,6 +814,8 @@ static void DrawBossSidebar(const App *app, float x, float width)
             inner, 570, 16, available, MUTED);
     FitText(app, TextFormat(Local(app, "Space: %s", "空白鍵：%s"), AbilityName(app, game->pilot)),
             inner, 599, 17, available, energy);
+    FitText(app, Local(app, "Viper contact is fatal.", "撞上魔王，遊戲結束。"),
+            inner, 623, 16, available, CORAL);
 }
 
 static void DrawSidebar(const App *app)
@@ -981,8 +984,11 @@ static void DrawResult(const App *app)
            Local(app, "Signal lost", "訊號中斷"), 244, 49, app->won ? MINT : CORAL);
     Center(app, app->won ? Local(app, "All five stages cleared", "五關全數通過") :
            TextFormat(Local(app, "Stage %d / %d", "第 %d / %d 關"), app->game.stage, CAMPAIGN_STAGES), 318, 23, INK);
-    Center(app, app->won ? Local(app, "The rematch generates a fresh arena.", "再戰會重新生成整張地圖。") :
-           Local(app, "Retry this stage with a fresh map.", "重新生成地圖，再試這一關。"), 353, 17, MUTED);
+    const char *detail = app->won ? Local(app, "The rematch generates a fresh arena.", "再戰會重新生成整張地圖。") :
+                         app->game.last_impact == IMPACT_BOSS ?
+                         Local(app, "Viper collision. Press R to retry.", "撞上魔王。按 R 重試當關。") :
+                         Local(app, "Retry this stage with a fresh map.", "重新生成地圖，再試這一關。");
+    Center(app, detail, 353, 17, MUTED);
     Button(app, RETRY_RESULT, app->won ? Local(app, "Rematch the Vipers / R", "再戰雙蛇 / R") :
            Local(app, "Retry stage / R", "重試當關 / R"), true);
     Button(app, NEW_RUN, Local(app, "New run", "新任務"), false);

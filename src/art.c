@@ -353,29 +353,38 @@ static Vector2 BossPoint(Vector2 center, Vector2 forward, float radius, float x,
     return FacePoint(center, forward, radius * x, radius * y);
 }
 
-void ArtBossHead(Texture2D atlas, int boss, Direction direction, Vector2 center, float radius, Color edge)
+static void BossEye(Vector2 center, Vector2 forward, float radius, int side, bool magma, float clock)
+{
+    const Color halo = magma ? (Color){255, 73, 12, 255} : (Color){40, 166, 255, 255};
+    const Color iris = magma ? (Color){255, 154, 37, 255} : (Color){106, 231, 255, 255};
+    const Color core = magma ? (Color){255, 227, 145, 255} : (Color){227, 253, 255, 255};
+    float pulse = 0.91f + 0.09f * sinf(clock * 4.6f + (magma ? 0 : 1.3f));
+    LightBloom(center, radius * 0.58f, halo, pulse * 0.86f);
+    Vector2 start = BossPoint(center, forward, radius, -0.19f, side * 0.05f);
+    Vector2 end = BossPoint(center, forward, radius, 0.19f, -side * 0.09f);
+    HotStreak(start, end, fmaxf(1.8f, radius * 0.20f), iris, pulse);
+    DrawCircleV(center, fmaxf(1.05f, radius * 0.105f), core);
+}
+
+void ArtBossHead(Texture2D atlas, int boss, Direction direction, Vector2 center, float radius, Color edge, float clock)
 {
     const Vector2 forward = Forward(direction);
+    bool magma = boss == BOSS_IRON;
     if (IsTextureValid(atlas)) {
         DrawCircleGradient((int)center.x, (int)center.y, radius * 1.61f,
                            Fade(BLACK, 0.70f), Fade(BLACK, 0));
         AtlasSprite(atlas, AtlasCell(atlas, boss, 0, 2, 1), center,
                     radius * 3.42f, direction * 90.0f - 90, WHITE);
-        /* The glints sit on the eyes baked into the two original head sprites. */
-        bool magma = boss == BOSS_IRON;
-        Color glow = magma ? (Color){255, 147, 48, 255} : (Color){130, 229, 255, 255};
-        Color highlight = magma ? (Color){255, 222, 144, 255} : (Color){223, 252, 255, 255};
+        /* Align the light with the painted eye sockets as the head rotates. */
         for (int side = -1; side <= 1; side += 2) {
-            Vector2 eye = BossPoint(center, forward, radius, magma ? 0.62f : 0.48f,
-                                    side * (magma ? 0.49f : 0.35f));
-            DrawCircleGradient((int)eye.x, (int)eye.y, radius * 0.22f, Fade(glow, 0.48f), Fade(glow, 0));
-            DrawCircleV(eye, fmaxf(0.75f, radius * 0.075f), highlight);
+            Vector2 eye = BossPoint(center, forward, radius, magma ? 0.62f : 0.56f,
+                                    side * (magma ? 0.49f : 0.32f));
+            BossEye(eye, forward, radius, side, magma, clock);
         }
         return;
     }
     const Color shadow = {27, 14, 26, 255};
     const Color steel = ColorLerp(shadow, edge, 0.30f);
-    const Color ember = {255, 176, 83, 255};
     float stroke = fmaxf(1, radius * 0.10f);
     float angle = (float)direction * 90 - 90;
     DrawCircleGradient((int)center.x, (int)center.y, radius * 1.7f,
@@ -391,15 +400,13 @@ void ArtBossHead(Texture2D atlas, int boss, Direction direction, Vector2 center,
         DrawLineEx(horn, joint, stroke, edge);
         DrawLineEx(joint, BossPoint(center, forward, radius, -0.14f, side * 0.60f), stroke * 2.0f, edge);
 
-        Vector2 eye = BossPoint(center, forward, radius, 0.28f, side * 0.37f);
-        Vector2 tip = BossPoint(center, forward, radius, 0.60f, side * 0.18f);
-        DrawLineEx(eye, tip, stroke * 2.5f, shadow);
-        DrawLineEx(eye, tip, stroke, ember);
+        Vector2 eye = BossPoint(center, forward, radius, 0.40f, side * 0.37f);
+        BossEye(eye, forward, radius, side, magma, clock);
         DrawLineEx(BossPoint(center, forward, radius, 0.70f, side * 0.36f),
                    BossPoint(center, forward, radius, 1.24f, side * 0.28f), stroke * 1.5f, RAYWHITE);
     }
     DrawPoly(BossPoint(center, forward, radius, -0.42f, 0), 4, radius * 0.26f, angle, edge);
-    DrawPoly(BossPoint(center, forward, radius, -0.42f, 0), 4, radius * 0.14f, angle, ember);
+    DrawPoly(BossPoint(center, forward, radius, -0.42f, 0), 4, radius * 0.14f, angle, RAYWHITE);
 }
 
 void ArtBossWarning(Vector2 center, float size, float clock, Color accent)
