@@ -14,6 +14,7 @@ void ArtSerpentSection(Texture2D atlas, SerpentSkin skin, Vector2 start, Vector2
                        float start_width, float end_width, Color tint);
 Color ArtBoosterColor(Booster booster);
 void ArtBooster(Texture2D atlas, Booster booster, Vector2 center, float size, float clock, float alpha);
+void ArtBoosterPickup(Texture2D atlas, Booster booster, Vector2 center, float size, float clock);
 void ArtCargo(Texture2D atlas, Vector2 center, float size, float clock);
 typedef enum { SURFACE_BACKDROP, SURFACE_PANEL, SURFACE_BUTTON, SURFACE_DOOR } SurfaceArt;
 void ArtSurface(Texture2D atlas, SurfaceArt surface, Rectangle target, Color tint);

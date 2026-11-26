@@ -123,22 +123,44 @@ void ArtCargo(Texture2D atlas, Vector2 center, float size, float clock)
     }
 }
 
+static void LightBloom(Vector2 center, float radius, Color light, float intensity)
+{
+    DrawCircleGradient((int)center.x, (int)center.y, radius, Fade(light, intensity), Fade(light, 0));
+}
+
+static void HotStreak(Vector2 start, Vector2 end, float width, Color light, float intensity)
+{
+    DrawLineEx(start, end, width * 2.8f, Fade(light, intensity * 0.26f));
+    DrawLineEx(start, end, width, Fade(light, intensity));
+}
+
 Color ArtBoosterColor(Booster booster)
 {
     switch (booster) {
         case BOOST_SPEED: return (Color){255, 185, 66, 255};
-        case BOOST_SHRINK: return (Color){66, 249, 180, 255};
+        case BOOST_SHRINK: return (Color){62, 252, 147, 255};
         case BOOST_LIFE: return (Color){255, 90, 125, 255};
         case BOOST_NONE: return WHITE;
     }
     return WHITE;
 }
 
+static float BoosterPower(Booster booster, float clock)
+{
+    if (booster == BOOST_SPEED) return 0.82f + 0.18f * sinf(clock * 8.0f);
+    if (booster == BOOST_SHRINK) return 0.85f + 0.15f * sinf(clock * 3.6f);
+    float phase = fmodf(clock, 1.22f);
+    float first = fmaxf(0, 1 - fabsf(phase - 0.16f) / 0.16f);
+    float second = fmaxf(0, 1 - fabsf(phase - 0.35f) / 0.12f);
+    return 0.66f + 0.30f * first + 0.22f * second;
+}
+
 void ArtBooster(Texture2D atlas, Booster booster, Vector2 center, float size, float clock, float alpha)
 {
     if (booster == BOOST_NONE) return;
     Color accent = ArtBoosterColor(booster);
-    DrawCircleGradient((int)center.x, (int)center.y, size * 0.79f, Fade(accent, alpha * 0.43f), Fade(accent, 0));
+    float power = BoosterPower(booster, clock) * alpha;
+    LightBloom(center, size * 0.82f, accent, power * 0.69f);
     float angle = booster == BOOST_SPEED ? clock * 205 : 0;
     if (IsTextureValid(atlas)) {
         AtlasSprite(atlas, AtlasCell(atlas, booster - BOOST_SPEED, 1, 3, 2), center,
@@ -146,6 +168,48 @@ void ArtBooster(Texture2D atlas, Booster booster, Vector2 center, float size, fl
     } else {
         DrawPoly(center, booster == BOOST_SPEED ? 6 : booster == BOOST_SHRINK ? 4 : 8,
                  size * 0.36f, angle, Fade(accent, alpha));
+    }
+    Color core = ColorLerp(accent, WHITE, 0.62f);
+    LightBloom(center, size * 0.24f, accent, power * 0.62f);
+    LightBloom(center, size * 0.10f, core, power * 0.77f);
+}
+
+void ArtBoosterPickup(Texture2D atlas, Booster booster, Vector2 center, float size, float clock)
+{
+    Color accent = ArtBoosterColor(booster);
+    Color glint = ColorLerp(accent, WHITE, 0.45f);
+    float power = BoosterPower(booster, clock);
+    float edge = fmaxf(0.7f, size * 0.025f);
+    /* Separate the broad floor reflection from the much smaller emissive core. */
+    LightBloom(center, size * 1.46f, accent, power * 0.43f);
+    LightBloom(Offset(center, 0, size * 0.36f), size * 0.98f, accent, power * 0.34f);
+    ArtBooster(atlas, booster, center, size, clock, 1);
+
+    if (booster == BOOST_SPEED) {
+        for (int i = 0; i < 6; ++i) {
+            float angle = clock * 4.0f + i * PI / 3;
+            float radius = size * (0.35f + (i % 2) * 0.18f);
+            Vector2 tip = Offset(center, cosf(angle) * radius, sinf(angle) * radius);
+            Vector2 trail = Offset(tip, sinf(angle) * size * 0.19f, -cosf(angle) * size * 0.19f);
+            HotStreak(trail, tip, edge, glint, power * 0.85f);
+        }
+    } else if (booster == BOOST_SHRINK) {
+        for (int i = 0; i < 4; ++i) {
+            float angle = PI * (0.25f + i * 0.50f);
+            Vector2 a = Offset(center, cosf(angle) * size * 0.39f, sinf(angle) * size * 0.39f);
+            Vector2 b = Offset(center, cosf(angle) * size * 0.67f, sinf(angle) * size * 0.67f);
+            LightBloom(a, size * 0.21f, accent, power * 0.65f);
+            HotStreak(a, b, edge, glint, power * 0.68f);
+        }
+    } else if (booster == BOOST_LIFE) {
+        for (int i = 0; i < 7; ++i) {
+            float age = fmodf(clock * 1.15f + i * 0.381966f, 1);
+            float x = sinf(i * 2.399963f + age) * size * (0.27f + age * 0.34f);
+            Vector2 mote = Offset(center, x, size * (0.25f - age * 0.83f));
+            float intensity = fmaxf(0, sinf(PI * age)) * power;
+            LightBloom(mote, size * 0.15f, accent, intensity * 0.53f);
+            DrawCircleV(mote, edge, Fade(glint, intensity));
+        }
     }
 }
 
@@ -171,17 +235,6 @@ void ArtArenaFloor(Texture2D atlas, Rectangle bounds, float cell, bool chase)
                            (Vector2){0, 0}, 0, (Color){169, 184, 201, 255});
         }
     }
-}
-
-static void LightBloom(Vector2 center, float radius, Color light, float intensity)
-{
-    DrawCircleGradient((int)center.x, (int)center.y, radius, Fade(light, intensity), Fade(light, 0));
-}
-
-static void HotStreak(Vector2 start, Vector2 end, float width, Color light, float intensity)
-{
-    DrawLineEx(start, end, width * 2.8f, Fade(light, intensity * 0.26f));
-    DrawLineEx(start, end, width, Fade(light, intensity));
 }
 
 static void BrakeWake(Vector2 head, Vector2 forward, float cell, float elapsed)

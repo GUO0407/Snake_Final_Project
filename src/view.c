@@ -355,7 +355,7 @@ static void DrawTile(const App *app, BoardView board, int x, int y, Tile tile)
     if (tile == ROCK) {
         ArtRock(app->arena_art, center, size, app->clock + x * 0.29f + y * 0.41f);
     } else if (booster != BOOST_NONE) {
-        ArtBooster(app->prop_art, booster, center, size * 1.16f, app->clock, 1);
+        ArtBoosterPickup(app->prop_art, booster, center, size * 1.16f, app->clock);
     } else if (tile == CARGO) {
         ArtCargo(app->prop_art, center, size, app->clock);
     } else if (tile == GATE) {

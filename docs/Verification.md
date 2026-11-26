@@ -96,6 +96,12 @@ The model test checks all six segments of each Viper and the marked next step in
 
 The native fixture captured the orange and blue eye glows at the arena's normal scale and used the HUD portraits to confirm their alignment. It also drove the player into the ice Viper's tail and captured the loss screen while shields were available. See `dist/evidence/viper-eyes-and-bodies.png` and `dist/evidence/viper-tail-collision.png`.
 
+## Chase pickup spacing and light
+
+The core suite checks 48 seeded chase arenas. In each, the two follow-up pickups spawn 9–14 grid cells from the collected tile and need at least nine moves even in a route search that allows portal shortcuts and ignores debris. The same cases cover all three third-pickup types and verify that shield recovery moves the pending item closer without changing its type.
+
+The native fixture rendered the three boosters at gameplay scale before pickup and sampled the colored reflections beyond their silhouettes. See `dist/evidence/booster-light-amber.png`, `dist/evidence/booster-light-emerald.png`, `dist/evidence/booster-light-ruby.png` and the detail comparison `dist/evidence/booster-light-comparison.png`.
+
 ## Live-change rehearsal
 
 A fresh native link succeeded with the campaign `starting_interval` changed from `0.36f` to `0.48f` in a temporary copy of the model. A diagnostic build printed both expected intervals. The release uses `0.36f` for Stage 1. See the live-change section in the [walkthrough script](Walkthrough.md).

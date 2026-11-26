@@ -345,7 +345,23 @@ static void OpenGates(Game *game)
     }
 }
 
-static Cell PickFoodCell(Game *game)
+static int ChaseCargoPriority(const Game *game, Cell head, Cell cell, bool spread)
+{
+    const int distance = GameDistance(head, cell);
+    if (!spread) return distance >= 2 && distance <= 6;
+    if (distance < CHASE_CARGO_MIN) return 0;
+
+    /* Even a route that can turn freely and ignore walls must travel far enough. */
+    if (game->gates_open) {
+        for (int i = 0; i < 2; ++i) {
+            int via_gate = GameDistance(head, game->gates[i]) + GameDistance(game->gates[1 - i], cell);
+            if (via_gate < CHASE_CARGO_MIN) return 0;
+        }
+    }
+    return distance <= CHASE_CARGO_MAX ? 2 : 1;
+}
+
+static Cell PickFoodCell(Game *game, bool spread)
 {
     /* Mark the body once so the random search remains linear in board area. */
     MarkBody(game);
@@ -367,9 +383,7 @@ static Cell PickFoodCell(Game *game)
             /* Keep the three respawn cells clear even when the bay is empty. */
             if (chase ? InLaunchBay(game, cell) : InSpawn(game->spawn, cell, START_LENGTH, 0)) continue;
             if (game->map[y][x] != FLOOR || game->seen[y * game->width + x]) continue;
-            /* Nearby chase cargo keeps the player moving without a cross-map detour. */
-            int distance = GameDistance(head, cell);
-            int priority = chase && distance >= 2 && distance <= 6;
+            int priority = chase ? ChaseCargoPriority(game, head, cell, spread) : 0;
             if (priority < best) continue;
             if (priority > best) {
                 best = priority;
@@ -383,7 +397,7 @@ static Cell PickFoodCell(Game *game)
 
 static bool PlaceFood(Game *game)
 {
-    Cell chosen = PickFoodCell(game);
+    Cell chosen = PickFoodCell(game, game->stage == CAMPAIGN_STAGES && game->delivered > 0);
     game->food = chosen;
     if (chosen.x < 0) return false;
     const Tile charged[] = {CHARGED_SPEED, CHARGED_SHRINK, CHARGED_LIFE};
@@ -658,7 +672,7 @@ static Step Crash(Game *game, Cell attempted, Impact impact)
             Tile tile = game->map[old.y][old.x];
             if (tile == CARGO || GameTileBooster(tile) != BOOST_NONE) {
                 game->map[old.y][old.x] = FLOOR;
-                Cell near_spawn = PickFoodCell(game);
+                Cell near_spawn = PickFoodCell(game, false);
                 game->food = near_spawn.x >= 0 ? near_spawn : old;
                 game->map[game->food.y][game->food.x] = tile;
             }

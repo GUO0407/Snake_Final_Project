@@ -533,24 +533,25 @@ static void CheckPlayerSpawn(const Game *game)
     }
 }
 
-static int ShortestChaseRoute(const Game *game)
+static int ChaseRouteDistance(const Game *game, Cell start, Cell target)
 {
     int steps[CHASE_WIDTH * CHASE_HEIGHT];
     Cell queue[CHASE_WIDTH * CHASE_HEIGHT];
     for (int i = 0; i < CHASE_WIDTH * CHASE_HEIGHT; ++i) steps[i] = -1;
-    Cell start = game->spawn.head;
     queue[0] = start;
     steps[start.y * CHASE_WIDTH + start.x] = 0;
     int end = 1;
     for (int i = 0; i < end; ++i) {
         Cell cell = queue[i];
         int distance = steps[cell.y * CHASE_WIDTH + cell.x];
-        if (GameSameCell(cell, game->exit)) return distance;
+        if (GameSameCell(cell, target)) return distance;
         for (Direction direction = NORTH; direction <= WEST; ++direction) {
             Cell next = Along((Spawn){cell, direction}, 1);
             if (next.x < 0 || next.x >= CHASE_WIDTH || next.y < 0 || next.y >= CHASE_HEIGHT) continue;
-            if (GameSameCell(next, game->gates[0])) next = game->gates[1];
-            else if (GameSameCell(next, game->gates[1])) next = game->gates[0];
+            if (game->gates_open) {
+                if (GameSameCell(next, game->gates[0])) next = game->gates[1];
+                else if (GameSameCell(next, game->gates[1])) next = game->gates[0];
+            }
             int slot = next.y * CHASE_WIDTH + next.x;
             if (steps[slot] >= 0) continue;
             steps[slot] = distance + 1;
@@ -595,7 +596,7 @@ static void PlayToChase(Game *game, unsigned headings[CAMPAIGN_STAGES])
     int cargo_distance = GameDistance(game->food, game->spawn.head);
     assert(cargo_distance >= 2 && cargo_distance <= 6);
     assert(game->map[game->food.y][game->food.x] == CARGO && game->goal == CHASE_TARGET_LENGTH);
-    assert(game->gates_open && ShortestChaseRoute(game) >= CHASE_MIN_ROUTE);
+    assert(game->gates_open && ChaseRouteDistance(game, game->spawn.head, game->exit) >= CHASE_MIN_ROUTE);
     assert(GameDistance(game->gates[0], game->gates[1]) >= 9);
     assert(game->map[game->exit.y][game->exit.x] == LOCKED_EXIT && !GameExitOpen(game));
     CheckPlayerSpawn(game);
@@ -786,7 +787,8 @@ static void TestChase(void)
     Cell old_exit = game.exit;
     assert(GameRematch(&game));
     assert(game.stage == CAMPAIGN_STAGES && game.cleared_cargo == CAMPAIGN_CARGO && game.map == map);
-    assert(!game.ended && !GameSameCell(game.exit, old_exit) && ShortestChaseRoute(&game) >= CHASE_MIN_ROUTE);
+    assert(!game.ended && !GameSameCell(game.exit, old_exit));
+    assert(ChaseRouteDistance(&game, game.spawn.head, game.exit) >= CHASE_MIN_ROUTE);
     assert(game.delivered == 0 && game.length == START_LENGTH && !GameExitOpen(&game));
     GameDestroy(&game);
     puts("PASS: two pursuers, collisions, brake, warp, escape, retry and a fresh Stage 5 rematch");
@@ -858,6 +860,41 @@ static void TestChaseLengthGoal(void)
     assert(!GameExitOpen(&game) && game.length == START_LENGTH && game.delivered == 0);
     GameDestroy(&game);
     puts("PASS: chase hatch stays locked until six segments, including trimming, rescue and rematch");
+}
+
+static void TestChaseCargoSpacing(void)
+{
+    Game game = {0};
+    assert(GameStartCampaign(&game, 16, 12, PILOT_COIL, RULE_CLASSIC));
+    PlayToChase(&game, NULL);
+    bool found[4] = {false};
+    for (unsigned seed = 0; seed < 48; ++seed) {
+        srand(seed);
+        game.ended = true;
+        GameRetryStage(&game);
+        HoldAttacks(&game);
+        game.chase_delay = 8;
+        for (int i = 1; i <= 2; ++i) {
+            Cell pickup = Along(game.spawn, i);
+            PutCargo(&game, pickup.x, pickup.y, CARGO);
+            assert(GameStep(&game, game.spawn.direction) == STEP_ATE);
+            int direct = GameDistance(pickup, game.food);
+            assert(direct >= CHASE_CARGO_MIN && direct <= CHASE_CARGO_MAX);
+            assert(ChaseRouteDistance(&game, pickup, game.food) >= CHASE_CARGO_MIN);
+        }
+        Tile pending = game.map[game.food.y][game.food.x];
+        Booster booster = GameTileBooster(pending);
+        assert(booster != BOOST_NONE);
+        found[booster] = true;
+        PutPlayer(&game, (Spawn){{CHASE_WIDTH - 1, 10}, EAST});
+        assert(GameStep(&game, EAST) == STEP_RESCUED);
+        int rescue_distance = GameDistance(game.spawn.head, game.food);
+        assert(rescue_distance >= 2 && rescue_distance <= 6);
+        assert(game.map[game.food.y][game.food.x] == pending);
+    }
+    assert(found[BOOST_SPEED] && found[BOOST_SHRINK] && found[BOOST_LIFE]);
+    GameDestroy(&game);
+    puts("PASS: 48 chase layouts spread follow-up cargo, account for warps and keep the rescue booster");
 }
 
 static void PrepareAttackFixture(Game *game, Spawn iron, Spawn frost)
@@ -1007,6 +1044,7 @@ int main(void)
     TestChase();
     TestBossBodyCollisions();
     TestChaseLengthGoal();
+    TestChaseCargoSpacing();
     TestBossAttacks();
     TestPilotIceWalls();
     TestUltimates();
