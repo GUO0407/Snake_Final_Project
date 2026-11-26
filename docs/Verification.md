@@ -98,7 +98,7 @@ The native fixture captured the orange and blue eye glows at the arena's normal 
 
 ## Chase pickup spacing and light
 
-The core suite checks 48 seeded chase arenas. In each, the two follow-up pickups spawn 9–14 grid cells from the collected tile and need at least nine moves even in a route search that allows portal shortcuts and ignores debris. The same cases cover all three third-pickup types and verify that shield recovery moves the pending item closer without changing its type.
+The core suite checks 48 seeded chase arenas. In each, the first three pickups occupy three distinct quadrants. Each follow-up is 17–25 grid cells from the collected tile and at least 17 moves away in a route search that allows portal shortcuts and ignores debris. The same cases cover all three third-pickup types and verify that shield recovery preserves the pending item's type and its minimum travel distance from the launch bay.
 
 The native fixture rendered the three boosters at gameplay scale before pickup and sampled the colored reflections beyond their silhouettes. See `dist/evidence/booster-light-amber.png`, `dist/evidence/booster-light-emerald.png`, `dist/evidence/booster-light-ruby.png` and the detail comparison `dist/evidence/booster-light-comparison.png`.
 

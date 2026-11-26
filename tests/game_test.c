@@ -790,6 +790,7 @@ static void TestChase(void)
     assert(!game.ended && !GameSameCell(game.exit, old_exit));
     assert(ChaseRouteDistance(&game, game.spawn.head, game.exit) >= CHASE_MIN_ROUTE);
     assert(game.delivered == 0 && game.length == START_LENGTH && !GameExitOpen(&game));
+    assert(game.chase_cargo_regions == 0);
     GameDestroy(&game);
     puts("PASS: two pursuers, collisions, brake, warp, escape, retry and a fresh Stage 5 rematch");
 }
@@ -874,10 +875,20 @@ static void TestChaseCargoSpacing(void)
         GameRetryStage(&game);
         HoldAttacks(&game);
         game.chase_delay = 8;
-        for (int i = 1; i <= 2; ++i) {
-            Cell pickup = Along(game.spawn, i);
-            PutCargo(&game, pickup.x, pickup.y, CARGO);
-            assert(GameStep(&game, game.spawn.direction) == STEP_ATE);
+        unsigned visited = 0;
+        for (int i = 0; i < 2; ++i) {
+            Cell pickup = game.food;
+            Direction facing = pickup.x >= game.length ? EAST : WEST;
+            Spawn approach = {Along((Spawn){pickup, facing}, -1), facing};
+            PutPlayer(&game, approach);
+            for (int part = START_LENGTH; part < game.length; ++part) {
+                game.body[part] = Along(approach, -part);
+            }
+            assert(GameStep(&game, facing) == STEP_ATE);
+            unsigned region = (pickup.x >= CHASE_WIDTH / 2) + 2u * (pickup.y >= CHASE_HEIGHT / 2);
+            unsigned next_region = (game.food.x >= CHASE_WIDTH / 2) + 2u * (game.food.y >= CHASE_HEIGHT / 2);
+            visited |= 1u << region;
+            assert((visited & (1u << next_region)) == 0 && game.chase_cargo_regions == visited);
             int direct = GameDistance(pickup, game.food);
             assert(direct >= CHASE_CARGO_MIN && direct <= CHASE_CARGO_MAX);
             assert(ChaseRouteDistance(&game, pickup, game.food) >= CHASE_CARGO_MIN);
@@ -888,13 +899,13 @@ static void TestChaseCargoSpacing(void)
         found[booster] = true;
         PutPlayer(&game, (Spawn){{CHASE_WIDTH - 1, 10}, EAST});
         assert(GameStep(&game, EAST) == STEP_RESCUED);
-        int rescue_distance = GameDistance(game.spawn.head, game.food);
-        assert(rescue_distance >= 2 && rescue_distance <= 6);
+        assert(ChaseRouteDistance(&game, game.spawn.head, game.food) >= CHASE_CARGO_MIN);
         assert(game.map[game.food.y][game.food.x] == pending);
+        assert(game.chase_cargo_regions == visited);
     }
     assert(found[BOOST_SPEED] && found[BOOST_SHRINK] && found[BOOST_LIFE]);
     GameDestroy(&game);
-    puts("PASS: 48 chase layouts spread follow-up cargo, account for warps and keep the rescue booster");
+    puts("PASS: 48 chase layouts spread pickups across new quadrants, including after a shield rescue");
 }
 
 static void PrepareAttackFixture(Game *game, Spawn iron, Spawn frost)
