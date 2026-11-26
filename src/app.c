@@ -214,6 +214,12 @@ bool AppInit(App *app)
     SetExitKey(KEY_NULL);
 #ifndef __EMSCRIPTEN__
     DisableWindowIme(GetWindowHandle());
+    StyleGameWindow(GetWindowHandle());
+    Image icon = LoadImage(AppPath("assets/window-icon.png"));
+    if (IsImageValid(icon)) {
+        SetWindowIcon(icon);
+        UnloadImage(icon);
+    }
     SetWindowMinSize(720, 460);
     SetTargetFPS(60);
 #endif
@@ -230,6 +236,8 @@ bool AppInit(App *app)
     app->glacial_art = LoadArt("assets/glacial-ice.png");
     app->ui_art = LoadArt("assets/interior-surfaces.png");
     app->boss_art = LoadArt("assets/vipers.png");
+    app->serpent_art = LoadArt("assets/serpent-scales.png");
+    app->prop_art = LoadArt("assets/reactor-props.png");
     app->chinese = app->chinese_font.texture.id != GetFontDefault().texture.id && ReadLanguage();
     ApplyLanguage(app);
     strcpy(app->dimensions[0], "16");
@@ -249,6 +257,8 @@ void AppDestroy(App *app)
     if (IsTextureValid(app->glacial_art)) UnloadTexture(app->glacial_art);
     if (IsTextureValid(app->ui_art)) UnloadTexture(app->ui_art);
     if (IsTextureValid(app->boss_art)) UnloadTexture(app->boss_art);
+    if (IsTextureValid(app->serpent_art)) UnloadTexture(app->serpent_art);
+    if (IsTextureValid(app->prop_art)) UnloadTexture(app->prop_art);
     if (app->chinese_font.texture.id != GetFontDefault().texture.id) UnloadFont(app->chinese_font);
     if (app->mono.texture.id != GetFontDefault().texture.id) UnloadFont(app->mono);
     if (app->sans.texture.id != GetFontDefault().texture.id) UnloadFont(app->sans);

@@ -70,6 +70,10 @@ A Windows rendering fixture loaded the bundled art and bilingual typefaces and e
 
 The native audio fixture exercised the game's existing cue dispatch for control clicks, an outer-wall collision, all three booster reveals, both terrain entries and steps, Stonebreaker with recoil, the exit hatch, stage clear, and final victory. All 15 action WAVs contain distinct non-silent PCM and leave headroom below full scale. The release sounds can be regenerated with `python scripts/make_action_audio.py`.
 
+## Serpent bodies and local boss voices
+
+The Windows fixture rendered the curved and tapered player and Viper bodies, a visible portal under the exit-direction arrow, the new cargo pods, and the metal setup panels. Windows accepted the caption color. The audio loader resolved both optional local boss voice files and Raylib entered playback for each. Screenshots are in `dist/evidence/realism-setup.png`, `dist/evidence/realism-arena.png`, and `dist/evidence/realism-vipers.png`.
+
 ## Live-change rehearsal
 
 A fresh native link succeeded with the campaign `starting_interval` changed from `0.36f` to `0.48f` in a temporary copy of the model. A diagnostic build printed both expected intervals. The release uses `0.36f` for Stage 1. See the live-change section in the [walkthrough script](Walkthrough.md).

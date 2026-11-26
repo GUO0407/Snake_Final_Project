@@ -110,8 +110,10 @@ static void MetalPanel(const App *app, Rectangle rect, Color outline)
     DrawRectangleRec((Rectangle){rect.x + 4, rect.y + 7, rect.width, rect.height}, Fade(BLACK, 0.48f));
     Box(rect, 0.06f, DEEP, outline);
     Rectangle inset = {rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 8};
-    ArtSurface(app->ui_art, SURFACE_PANEL, inset, Fade(WHITE, 0.25f));
+    ArtSurface(app->ui_art, SURFACE_PANEL, inset, Fade(WHITE, 0.38f));
     Line(rect.x + 11, rect.y + 2, rect.x + rect.width - 11, rect.y + 2, 1, Fade(outline, 0.77f));
+    Line(rect.x + 12, rect.y + rect.height - 3, rect.x + rect.width - 12, rect.y + rect.height - 3,
+         2, Fade(BLACK, 0.64f));
     for (int side = 0; side < 2; ++side) {
         float x = rect.x + (side ? rect.width - 8 : 8);
         DrawCircleV((Vector2){x, rect.y + 8}, 1.4f, Fade(INK, 0.42f));
@@ -126,7 +128,8 @@ static void Button(const App *app, Control control, const char *label, bool prim
     Box((Rectangle){rect.x, rect.y + 3, rect.width, rect.height}, 0.19f, Fade(BLACK, 0.68f), Fade(BLACK, 0));
     Box(rect, 0.18f, primary ? (Color){22, 65, 59, 255} : DEEP, Fade(signal, hover ? 1.0f : 0.70f));
     Rectangle inset = {rect.x + 4, rect.y + 4, rect.width - 8, rect.height - 8};
-    ArtSurface(app->ui_art, SURFACE_BUTTON, inset, Fade(signal, primary ? 0.73f : 0.50f));
+    ArtSurface(app->ui_art, SURFACE_BUTTON, inset,
+               Fade(primary ? ColorLerp(INK, signal, 0.36f) : INK, primary ? 0.81f : 0.62f));
     Line(rect.x + 8, rect.y + 3, rect.x + rect.width - 8, rect.y + 3, 1, Fade(signal, 0.50f));
     Line(rect.x + 9, rect.y + rect.height - 4, rect.x + rect.width - 9, rect.y + rect.height - 4,
          primary ? 2.1f : 1, Fade(signal, primary ? 0.86f : 0.36f));
@@ -159,9 +162,10 @@ static void Background(const App *app)
 {
     Rectangle scene = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
     DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, PANEL, NIGHT);
-    ArtSurface(app->ui_art, SURFACE_BACKDROP, scene, Fade(WHITE, 0.71f));
-    DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(NIGHT, 0.28f), Fade(NIGHT, 0.67f));
+    ArtSurface(app->ui_art, SURFACE_BACKDROP, scene, Fade(WHITE, 0.88f));
+    DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(NIGHT, 0.21f), Fade(NIGHT, 0.62f));
     DrawRectangleRec((Rectangle){0, 0, SCREEN_WIDTH, 90}, Fade(NIGHT, 0.92f));
+    ArtSurface(app->ui_art, SURFACE_PANEL, (Rectangle){0, 0, SCREEN_WIDTH, 90}, Fade(WHITE, 0.45f));
     DrawRectangleRec((Rectangle){0, 666, SCREEN_WIDTH, 54}, Fade(NIGHT, 0.94f));
     Line(48, 91, 1072, 91, 1, Fade(ICE, 0.29f));
     Line(48, 667, 1072, 667, 1, Fade(ICE, 0.27f));
@@ -333,15 +337,9 @@ static void DrawTile(const App *app, BoardView board, int x, int y, Tile tile)
     if (tile == ROCK) {
         ArtRock(app->arena_art, center, size, app->clock + x * 0.29f + y * 0.41f);
     } else if (tile == CARGO || tile == CHARGED) {
-        float glow = size * (0.30f + 0.05f * sinf(app->clock * 5));
-        Color color = tile == CHARGED ? AMBER : MINT;
-        DrawCircleGradient((int)center.x, (int)center.y, size * 0.60f,
-                           Fade(color, 0.28f), Fade(color, 0));
-        DrawRing(center, glow, glow + 1.15f, 0, 360, 24, Fade(color, 0.65f));
-        Diamond(center, size * 0.23f, color);
-        if (tile == CHARGED) Diamond(center, size * 0.10f, DEEP);
+        ArtCargo(app->prop_art, tile == CHARGED, center, size, app->clock);
     } else if (tile == GATE) {
-        ArtGate(app->arena_art, center, size, app->clock);
+        ArtGate(app->prop_art, center, size, app->clock);
     } else if (tile == EXIT_DOOR) {
         ArtExitDoor(app->ui_art, center, size, app->clock);
     } else if (tile == SLOW_ZONE || tile == FAST_ZONE) {
@@ -363,6 +361,32 @@ static Vector2 DrawPosition(const App *app, BoardView board, int index)
                      previous.y + (next.y - previous.y) * progress};
 }
 
+static bool AdjacentBodyPoint(Vector2 a, Vector2 b, float cell)
+{
+    float dx = b.x - a.x, dy = b.y - a.y;
+    float distance_squared = dx * dx + dy * dy;
+    return distance_squared > 0.01f && distance_squared <= cell * cell * 2.25f;
+}
+
+static Vector2 Between(Vector2 a, Vector2 b, float amount)
+{
+    return (Vector2){a.x + (b.x - a.x) * amount, a.y + (b.y - a.y) * amount};
+}
+
+static void DrawBodyPiece(const App *app, SerpentSkin skin, float cell, Vector2 rear, Vector2 center,
+                          Vector2 front, float rear_width, float front_width, bool neck, Color tint)
+{
+    /* Two halves meet at the midpoint of each valid link, leaving a gap at portals. */
+    bool has_rear = AdjacentBodyPoint(center, rear, cell);
+    bool has_front = AdjacentBodyPoint(center, front, cell);
+    if (!has_rear && !has_front) return;
+    Vector2 start = has_rear ? Between(center, rear, 0.5f) : Between(center, front, -0.32f);
+    Vector2 end = has_front ? Between(center, front, neck ? 1.0f : 0.5f) : Between(center, rear, -0.29f);
+    ArtSerpentSection(app->serpent_art, skin, start, center, end,
+                      has_rear ? rear_width : rear_width * 0.18f,
+                      has_front ? front_width : front_width * 0.36f, tint);
+}
+
 static void DrawSnake(const App *app, BoardView board)
 {
     const Game *game = &app->game;
@@ -373,20 +397,20 @@ static void DrawSnake(const App *app, BoardView board)
     if (boosted) tip = ColorLerp(tip, effect, 0.34f);
     float radius = board.cell * 0.30f;
     bool light = active && game->pilot == PILOT_GLINT;
-    Vector2 next = DrawPosition(app, board, game->length - 1);
-    for (int i = game->length - 1; i >= 0; --i) {
-        Vector2 part = DrawPosition(app, board, i);
-        float age = (float)i / (float)game->length;
-        Color shade = ColorLerp(tip, DEEP, age * 0.67f);
-        float part_radius = radius * (1 - 0.28f * age);
-        /* A gate can leave a temporary gap between consecutive body cells. */
-        float dx = part.x - next.x, dy = part.y - next.y;
-        if (dx * dx + dy * dy <= board.cell * board.cell * 2.25f) {
-            DrawLineEx(part, next, part_radius * 1.71f, ColorLerp(shade, BLACK, 0.42f));
-            DrawLineEx(part, next, part_radius * 1.25f, light ? Fade(tip, 0.76f) : shade);
-        }
-        if (i > 0) ArtBodySegment(game->pilot, part, part_radius, game->direction * 90.0f + 30, shade);
-        next = part;
+    Vector2 rear = DrawPosition(app, board, game->length - 1);
+    Vector2 next = rear;
+    const Color shade = {127, 149, 161, 255};
+    for (int i = game->length - 1; i > 0; --i) {
+        Vector2 front = DrawPosition(app, board, i - 1);
+        float age = (float)i / game->length;
+        float rear_width = board.cell * (0.72f - 0.22f * (i + 0.5f) / game->length);
+        float front_width = board.cell * (0.72f - 0.22f * (i - 0.5f) / game->length);
+        Color tint = ColorLerp(WHITE, shade, age * 0.42f);
+        if (light) tint = ColorLerp(tint, (Color){255, 240, 175, 255}, 0.36f);
+        DrawBodyPiece(app, (SerpentSkin)game->pilot, board.cell, rear, next, front,
+                      rear_width, front_width, i == 1, tint);
+        rear = next;
+        next = front;
     }
     if (active && game->pilot == PILOT_AEGIS) {
         DrawCircleGradient((int)next.x, (int)next.y, radius * 2.25f, Fade(LILAC, 0.65f), Fade(LILAC, 0));
@@ -411,7 +435,6 @@ static void DrawBoss(const App *app, BoardView board, int index)
 {
     const Boss *boss = &app->game.bosses[index];
     const Color trim = BossAccent(index);
-    const Color armor = ColorLerp(DEEP, trim, 0.36f);
     bool moving = boss->moved && app->game.smooth_step && app->screen != RESULT;
     float size = board.cell;
     Vector2 parts[BOSS_LENGTH];
@@ -422,9 +445,12 @@ static void DrawBoss(const App *app, BoardView board, int index)
         parts[i] = moving ? (Vector2){prev.x + (next.x - prev.x) * app->phase,
                                      prev.y + (next.y - prev.y) * app->phase} : next;
     }
+    const SerpentSkin skin = index == BOSS_IRON ? SKIN_MAGMA : SKIN_FROST;
     for (int i = BOSS_LENGTH - 1; i > 0; --i) {
-        DrawLineEx(parts[i], parts[i - 1], size * 0.25f, armor);
-        ArtBossScale(index, parts[i], size * 0.36f, trim, app->clock);
+        Vector2 rear = i + 1 < BOSS_LENGTH ? parts[i + 1] : parts[i];
+        DrawBodyPiece(app, skin, size, rear, parts[i], parts[i - 1],
+                      size * (0.90f - (i + 0.5f) * 0.14f), size * (0.90f - (i - 0.5f) * 0.14f),
+                      i == 1, WHITE);
     }
     const BossAttack *attack = &app->game.attacks[index];
     Direction facing = index == BOSS_IRON && attack->windup > 0 ? attack->direction : boss->direction;
@@ -479,10 +505,12 @@ static void DrawGateRoute(BoardView board, const GateArrow *arrow)
         DrawLineEx((Vector2){entry.x + gap.x * start, entry.y + gap.y * start},
                    (Vector2){entry.x + gap.x * end, entry.y + gap.y * end}, 2, Fade(LILAC, 0.62f));
     }
-    DrawRing(entry, size * 0.42f, size * 0.50f, 0, 360, 28, LILAC);
-    DrawCircleV(exit, size * 0.48f, Fade(DEEP, 0.93f));
-    DrawRing(exit, size * 0.45f, size * 0.52f, 0, 360, 28, signal);
-    ArtGateArrow(exit, size, arrow->direction, arrow->blocked);
+    DrawRing(entry, size * 0.54f, size * 0.59f, 0, 360, 28, Fade(LILAC, 0.86f));
+    DrawRing(exit, size * 0.53f, size * 0.61f, 0, 360, 28, Fade(signal, 0.9f));
+    const Vector2 forward[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    Vector2 heading = forward[arrow->direction];
+    Vector2 marker = {exit.x + heading.x * size * 0.19f, exit.y + heading.y * size * 0.19f};
+    ArtGateArrow(marker, size * 0.90f, arrow->direction, arrow->blocked);
 }
 
 static void DrawIceAge(const App *app, BoardView board, const Ultimate *ice)
@@ -611,7 +639,7 @@ static void DrawBoosterReveal(const App *app, BoardView board)
     }
     Vector2 emblem = {origin.x, origin.y - board.cell * (0.45f + time * 0.38f)};
     emblem.y = fmaxf(board.rect.y + board.cell * 0.45f, emblem.y);
-    ArtBooster(app->pilot_art, booster, emblem, fmaxf(25, board.cell * 0.86f), app->clock, alpha);
+    ArtBooster(app->prop_art, booster, emblem, fmaxf(29, board.cell * 0.96f), app->clock, alpha);
 }
 
 static void DrawBoard(const App *app, const GateArrow *route)
@@ -813,7 +841,7 @@ static void DrawSidebar(const App *app)
     }
     Text(app, title, 824, 542, 22, app->notice_left <= 0 && game->gates_open ? LILAC : INK);
     if (app->booster_left > 0) {
-        ArtBooster(app->pilot_art, app->booster_feedback, (Vector2){1030, 553}, 29,
+        ArtBooster(app->prop_art, app->booster_feedback, (Vector2){1030, 553}, 29,
                    app->clock, fminf(1, app->booster_left / 0.32f));
     }
     Text(app, detail, 824, 572, 17, MUTED);

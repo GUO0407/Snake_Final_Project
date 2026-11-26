@@ -38,6 +38,7 @@ Codex helped generate and revise C11 code for the game model and collisions, hea
 | Elemental ultimates | Reworked Aegis to charge on pace strips. Added Ice Age, Meteor Volcano, extended ice walls, and original offline Japanese spell calls and elemental sounds. | `src/game.c`, `src/view.c`, `assets/elemental-atlas.png`, `assets/audio/`, and `scripts/make_element_audio.py`. |
 | Title, arena and pilot refresh | Renamed the game Hiss & Run / 溜之大吉. Added realistic portraits, animated booster reveals, arena and interface materials, a spreading Ice Age effect, Stonebreaker and Light Phase. | `assets/`, `src/game.c`, `src/view.c`, `src/art.c`, `src/audio.c` and the wall ability tests. |
 | Action and control audio | Built separate material impacts, door and victory cues, three booster signatures, separate terrain entries and steps, and a layered Stonebreaker recoil. Control clicks use mechanical contact and release transients. | `scripts/make_action_audio.py`, `assets/audio/action/`, `src/audio.c` and `src/app.c`. |
+| Serpent, portal and window finish | Added textured curved bodies for all three pilots and both Vipers. Replaced the portal, two cargo pods and all three booster props. Styled the Win32 window frame and added local voice loading for the two boss callouts. | `src/art.c`, `src/view.c`, `src/desktop_input.c`, `src/audio.c` and the new sprite atlases. |
 
 ## Hiss & Run art prompts
 
@@ -50,6 +51,22 @@ The built-in image tool produced the following original textures. The game uses 
 | `assets/glacial-ice.png` | Straight-down Arctic lake ice with branching white fractures, deep blue facets and clear, translucent areas. |
 | `assets/interior-surfaces.png` | Dark service concourse, brushed titanium panel, amber-reflected gunmetal button finish and a glowing gold escape hatch. Four texture quadrants. |
 | `assets/vipers.png` | Overhead black basalt and translucent glacier vipers with molten veins and sharp ice crests. Transparent two-column atlas. |
+
+## Serpent and reactor art prompts
+
+The built-in image tool generated the three atlases below. The game uses the scale textures on curved body sections. The window icon combines the new gate frame and the Coil portrait.
+
+### serpent-scales.png
+
+> Use case: stylized-concept. ONE landscape sprite atlas, genuine transparent alpha. EXACTLY five well-separated, photoreal overhead snake BODY MIDSECTION sprites in a 3 equal column by 2 equal row grid with empty lower right cell. Each sprite is a cropped lateral, horizontal, straight cylindrical snake trunk section, roughly 1.9:1 length to thickness, showing hard broad overlapping scale relief and a rounded silhouette. Ends horizontally continue the body and are cropped cleanly without any face, eyes, head, tongue, tail, coils, or pointing tip. Large pad between all cells. Top-left emerald green viper scales with wet darker jade flanks and minted highlights; top-middle ivory-gold viper with luminous white-gold veins and dark honey flanks; top-right dark basalt violet armored reptile body with jagged seams and purple crystal face; bottom-left dark obsidian lava viper trunk with deep orange glowing fissures and charcoal edges; bottom-middle arctic viper trunk of icy transparent cyan and silver overlapping fracture scales, sapphire blue shaded edges. Crisply readable micro detail at 18-40 pixels, top-down physical realism, rich material contrast, no background, floor, text, labels, decorative noise outside any sprite.
+
+### reactor-props.png
+
+> Use case: stylized-concept. One 3-column x 2-row photoreal top-down GAME ASSET atlas with true transparent alpha in the background, exactly one discrete compact object centered in every equal square region with generous transparency between objects. Top left plain mint-white cargo pod: a real industrial storage canister made of metal and luminous mint glass; top center charged booster mystery pod: a gold hazard-striped plasma core in a steel locking mechanism with an amber white glowing bulb and six guard ribs; top right circular intricate dark titanium sci-fi teleportation ring with violet neon rim and small cool-white lights, large dark hollow central opening for a portal vortex composited at runtime. Lower left amber turbine speed booster with explicit blades and bright electric-blue core; lower center emerald compression device with four inward steel jaws and square silhouette; lower right ruby red crystal heart with rounded heart silhouette, thin gold safety cage and bright pink core. Top down orthographic, bright dazzling glow confined inside each cell, polished convincing metals, no text, terrain or ground plane, no grey backdrop or cast shadows on the background.
+
+### interior-surfaces.png
+
+> Use case: ui-mockup. Realistic dark industrial game interface material atlas. Landscape, strictly equal quadrants. Upper-left is a real cinematic armored engineering station interior with asymmetric cool cyan and amber practical lights, thick pipes, dark wet steel, low contrast and dark center for legible text. Upper-right is dark low-contrast layered steel-alloy cabinet fascia with horizontal brushed grain and machined inset cuts. Lower-left is close-up dark warm gunmetal push-button surface with horizontal bevel, refined reflection and warmer upper edge. Lower-right is a dark transparent-center, golden-metal ESCAPE HATCH device on a pure black isolated backdrop, thick rectangular housing, open luminous green-white slit. Four clean quadrants from edge to edge, no gaps, letters, symbols, watermarks, visible UI, controls, or labels.
 
 ## Elemental atlas
 

@@ -18,6 +18,8 @@ Collect cargo, steer through four exits, and escape the Twin Vipers in a five-st
 
 Choose Coil, Glint, or Aegis and collect cargo to unlock each stage's gold door. Amber cargo may speed you up, trim your tail, or grant a shield. Chain three quick deliveries to refill your ability. In the 30 × 20 finale, dodge magma streams, meteor pools, and ice walls to reach the randomly placed finish. Select **Rematch the Vipers** after victory to play a fresh arena.
 
+The Windows game can load two personal voice overrides named `ice-age-call.wav` and `meteor-call.wav` from a `local-voices` folder beside the executable. Both distributed ZIPs use the bundled project voices. The local folder stays outside the release archives.
+
 Type your grid width and length for the first four stages. Use WASD or the arrow keys to steer, Space for your pilot ability, P to pause, M to toggle sound, and F for full screen. Press L to switch between English and Traditional Chinese.
 
 Coil brakes and delays the Vipers. Glint turns into light and phases through interior walls. Aegis smashes one wall and slows down briefly from recoil.

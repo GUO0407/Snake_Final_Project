@@ -1,4 +1,5 @@
 #include "art.h"
+#include "rlgl.h"
 
 #include <math.h>
 
@@ -61,24 +62,70 @@ void ArtPilotHead(Texture2D atlas, Pilot pilot, Direction direction, Vector2 cen
     }
 }
 
-void ArtBodySegment(Pilot pilot, Vector2 center, float radius, float angle, Color color)
+typedef struct { Vector2 left, right; } BodyEdges;
+
+static BodyEdges BodyCrossSection(Vector2 start, Vector2 center, Vector2 end, float t, float width)
 {
-    Color shadow = ColorLerp(color, (Color){8, 14, 23, 255}, 0.54f);
-    Color ridge = ColorLerp(color, WHITE, 0.20f);
-    DrawCircleV(Offset(center, 0, radius * 0.19f), radius * 1.06f, Fade(BLACK, 0.53f));
-    if (pilot == PILOT_AEGIS) {
-        DrawPoly(center, 6, radius * 1.09f, angle, shadow);
-        DrawPoly(center, 6, radius * 0.88f, angle, color);
-        DrawPolyLinesEx(center, 6, radius * 0.86f, angle, fmaxf(0.8f, radius * 0.095f), ridge);
+    Vector2 a = Offset(start, (center.x - start.x) * t, (center.y - start.y) * t);
+    Vector2 b = Offset(center, (end.x - center.x) * t, (end.y - center.y) * t);
+    Vector2 point = Offset(a, (b.x - a.x) * t, (b.y - a.y) * t);
+    float dx = b.x - a.x, dy = b.y - a.y;
+    float radius = width * 0.5f / fmaxf(0.001f, hypotf(dx, dy));
+    return (BodyEdges){Offset(point, dy * radius, -dx * radius),
+                      Offset(point, -dy * radius, dx * radius)};
+}
+
+void ArtSerpentSection(Texture2D atlas, SerpentSkin skin, Vector2 start, Vector2 center, Vector2 end,
+                       float start_width, float end_width, Color tint)
+{
+    if (!IsTextureValid(atlas)) {
+        DrawLineEx(start, center, start_width, tint);
+        DrawLineEx(center, end, end_width, tint);
+        return;
+    }
+    Rectangle source = AtlasCell(atlas, skin % 3, skin / 3, 3, 2);
+    float y0 = source.y / atlas.height, y1 = (source.y + source.height) / atlas.height;
+    BodyEdges previous = BodyCrossSection(start, center, end, 0, start_width);
+    enum { CURVE_STEPS = 8 };
+    rlCheckRenderBatchLimit(CURVE_STEPS * 4);
+    rlSetTexture(atlas.id);
+    rlBegin(RL_QUADS);
+    rlColor4ub(tint.r, tint.g, tint.b, tint.a);
+    for (int i = 1; i <= CURVE_STEPS; ++i) {
+        float t = (float)i / CURVE_STEPS;
+        BodyEdges next = BodyCrossSection(start, center, end, t, start_width + (end_width - start_width) * t);
+        float u0 = (source.x + source.width * (i - 1) / CURVE_STEPS) / atlas.width;
+        float u1 = (source.x + source.width * t) / atlas.width;
+        rlTexCoord2f(u0, y0); rlVertex2f(previous.left.x, previous.left.y);
+        rlTexCoord2f(u0, y1); rlVertex2f(previous.right.x, previous.right.y);
+        rlTexCoord2f(u1, y1); rlVertex2f(next.right.x, next.right.y);
+        rlTexCoord2f(u1, y0); rlVertex2f(next.left.x, next.left.y);
+        previous = next;
+    }
+    rlEnd();
+    rlSetTexture(0);
+}
+
+void ArtCargo(Texture2D atlas, bool charged, Vector2 center, float size, float clock)
+{
+    Color glow = charged ? (Color){255, 186, 69, 255} : (Color){106, 255, 211, 255};
+    const float pulse = 0.57f + 0.43f * sinf(clock * (charged ? 5.8f : 3.4f));
+    DrawCircleGradient((int)center.x, (int)(center.y + size * 0.15f), size * 0.56f,
+                       Fade(BLACK, 0.74f), Fade(BLACK, 0));
+    DrawCircleGradient((int)center.x, (int)center.y, size * 0.70f,
+                       Fade(glow, 0.28f + 0.29f * pulse), Fade(glow, 0));
+    if (IsTextureValid(atlas)) {
+        AtlasSprite(atlas, AtlasCell(atlas, charged, 0, 3, 2),
+                    Offset(center, 0, -size * 0.047f * sinf(clock * 4.2f)), size * (charged ? 1.02f : 0.94f),
+                    (charged ? 6 : 11) * sinf(clock * 1.83f), WHITE);
     } else {
-        DrawCircleV(center, radius, shadow);
-        DrawCircleGradient((int)center.x, (int)(center.y - radius * 0.22f), radius * 0.74f,
-                           ridge, color);
-        for (int i = -1; i <= 1; ++i) {
-            Vector2 scale = Offset(center, i * radius * 0.45f, i == 0 ? -radius * 0.16f : radius * 0.2f);
-            DrawPolyLinesEx(scale, 4, radius * 0.34f, 45, fmaxf(0.55f, radius * 0.065f),
-                            Fade(pilot == PILOT_GLINT ? ridge : shadow, 0.78f));
-        }
+        DrawPoly(center, charged ? 6 : 8, size * 0.28f, 30, glow);
+    }
+    if (!charged) return;
+    for (int i = 0; i < 5; ++i) {
+        float angle = clock * 3.1f + i * (2 * PI / 5);
+        Vector2 point = Offset(center, cosf(angle) * size * 0.47f, sinf(angle) * size * 0.47f);
+        DrawCircleV(point, fmaxf(0.7f, size * 0.032f), Fade(WHITE, 0.37f + pulse * 0.51f));
     }
 }
 
@@ -254,26 +301,6 @@ void ArtBossHead(Texture2D atlas, int boss, Direction direction, Vector2 center,
     DrawPoly(BossPoint(center, forward, radius, -0.42f, 0), 4, radius * 0.14f, angle, ember);
 }
 
-void ArtBossScale(int boss, Vector2 center, float size, Color accent, float clock)
-{
-    bool ice = boss == BOSS_FROST;
-    Color base = ice ? (Color){36, 77, 106, 255} : (Color){34, 24, 23, 255};
-    Color face = ice ? (Color){71, 151, 188, 255} : (Color){63, 39, 37, 255};
-    DrawCircleGradient((int)center.x, (int)center.y, size * 1.67f, Fade(accent, 0.40f), Fade(accent, 0));
-    DrawPoly(Offset(center, 0, size * 0.15f), 6, size * 1.03f, 30, (Color){12, 15, 20, 255});
-    DrawPoly(center, 6, size * 0.96f, 30, base);
-    DrawPoly(Offset(center, -size * 0.08f, -size * 0.16f), 5, size * 0.69f, 32, face);
-    float light = 0.61f + 0.35f * sinf(clock * 5.8f + center.y * 0.08f);
-    for (int i = 0; i < 3; ++i) {
-        float angle = i * 2.0944f + 1.3f;
-        Vector2 tip = Offset(center, cosf(angle) * size * 0.89f, sinf(angle) * size * 0.76f);
-        Vector2 bend = Offset(center, cosf(angle + 0.62f) * size * 0.34f, sinf(angle + 0.62f) * size * 0.36f);
-        DrawLineEx(center, bend, fmaxf(0.75f, size * (ice ? 0.10f : 0.17f)), Fade(accent, light));
-        DrawLineEx(bend, tip, fmaxf(0.75f, size * 0.12f), Fade(accent, light));
-        if (ice) DrawCircleV(tip, fmaxf(0.55f, size * 0.10f), Fade(WHITE, 0.82f));
-    }
-}
-
 void ArtBossWarning(Vector2 center, float size, float clock, Color accent)
 {
     float pulse = 0.76f + 0.20f * sinf(clock * 9);
@@ -384,24 +411,31 @@ void ArtRock(Texture2D atlas, Vector2 center, float size, float clock)
 
 void ArtGate(Texture2D atlas, Vector2 center, float size, float clock)
 {
-    const Color orchid = {210, 164, 255, 255};
-    const Color cyan = {154, 228, 255, 255};
-    const float phase = fmodf(clock * 112, 360);
-    DrawCircleGradient((int)center.x, (int)center.y, size * 0.53f,
-                       Fade(orchid, 0.58f), Fade(orchid, 0));
-    DrawCircleV(center, size * 0.36f, (Color){40, 29, 75, 255});
-    DrawRing(center, size * 0.35f, size * 0.43f, phase, phase + 116, 24, orchid);
-    DrawRing(center, size * 0.35f, size * 0.43f, phase + 180, phase + 296, 24, cyan);
-    for (int i = 0; i < 3; ++i) {
-        const float radius = size * (0.12f + (float)i * 0.067f);
-        const float start = 300 - phase + (float)i * 84;
-        DrawRing(center, radius, radius + size * 0.043f, start, start + 164, 18,
-                 ColorLerp(cyan, orchid, (float)i * 0.42f));
+    const Color violet = {192, 121, 255, 255}, cyan = {136, 232, 255, 255};
+    float phase = fmodf(clock * 124.0f, 360.0f);
+    float pulse = 0.55f + 0.20f * sinf(clock * 6.6f);
+    DrawCircleGradient((int)center.x, (int)center.y, size * 0.79f,
+                       Fade(violet, pulse * 0.79f), Fade(violet, 0));
+    DrawCircleV(center, size * 0.43f, (Color){24, 13, 51, 255});
+    DrawCircleGradient((int)center.x, (int)center.y, size * 0.37f,
+                       Fade(cyan, pulse * 0.91f), Fade(violet, 0.05f));
+    for (int i = 0; i < 5; ++i) {
+        float radius = size * (0.047f + i * 0.059f);
+        float start = 340 - phase * (1.50f - 0.17f * i) + i * 60;
+        DrawRing(center, radius, radius + fmaxf(0.9f, size * 0.038f), start, start + 132, 14,
+                 Fade(ColorLerp(cyan, violet, i * 0.23f), 0.89f - i * 0.075f));
     }
-    DrawCircleV(center, size * (0.058f + 0.013f * sinf(clock * 7)), RAYWHITE);
     if (IsTextureValid(atlas)) {
-        AtlasSprite(atlas, AtlasCell(atlas, 1, 0, 3, 2), center, size * 1.01f, 0, WHITE);
-        DrawRing(center, size * 0.42f, size * 0.46f, phase, phase + 54, 14, Fade(orchid, 0.86f));
+        AtlasSprite(atlas, AtlasCell(atlas, 2, 0, 3, 2), center, size * 1.19f, 0, WHITE);
+    } else {
+        DrawRing(center, size * 0.42f, size * 0.50f, 0, 360, 32, violet);
+    }
+    for (int i = 0; i < 9; ++i) {
+        float angle = clock * 4.4f + i * 2.39996f;
+        float radius = size * (0.55f + (i % 3) * 0.063f);
+        Vector2 light = Offset(center, cosf(angle) * radius, sinf(angle) * radius);
+        Vector2 tail = Offset(center, cosf(angle - 0.13f) * radius, sinf(angle - 0.13f) * radius);
+        DrawLineEx(light, tail, fmaxf(0.6f, size * 0.034f), Fade(i % 3 ? violet : cyan, pulse));
     }
 }
 

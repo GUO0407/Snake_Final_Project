@@ -43,6 +43,7 @@ typedef struct {
     Screen screen, before_pause;
     Font sans, mono, chinese_font;
     Texture2D elemental_art, pilot_art, arena_art, glacial_art, ui_art, boss_art;
+    Texture2D serpent_art, prop_art;
     Sound sounds[NOTE_COUNT];
     bool audio_ready, muted, exit_requested, won, recovery, invalid;
     bool was_maximized, chinese;

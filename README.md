@@ -110,7 +110,7 @@ English is the first-launch default. Choose Traditional Chinese in the header to
 - GCC and MinGW Make for native Windows builds. Emscripten and WebGL for the browser build.
 - Space Grotesk and Space Mono distributed under the SIL Open Font License. [Font files and licenses](assets/)
 - Signal Coil TC is a bundled glyph subset derived from Noto Sans TC under the SIL Open Font License. [Upstream font and license](https://github.com/google/fonts/tree/main/ofl/notosanstc)
-- The elemental atlas uses original generated art. Open JTalk and the licensed NIT ATR503 M001 voice produced the two offline Japanese calls. [Art prompt and development record](docs/Development.md) · [Audio attribution](assets/audio/NOTICE.txt)
+- The pilots and Vipers use textured body curves, with custom hardware for the gates and five pickups. Open JTalk and the licensed NIT ATR503 M001 voice produced the two bundled Japanese calls. [Art prompts and development record](docs/Development.md) · [Audio attribution](assets/audio/NOTICE.txt)
 
 ## Use of Generative AI  (required)
 

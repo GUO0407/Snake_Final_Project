@@ -123,6 +123,23 @@ static const char *CueFile(Cue cue)
     }
 }
 
+static Sound LoadCueFile(Cue cue, const char *file)
+{
+#ifdef _WIN32
+    /* Local voice overrides live beside the executable, outside release archives. */
+    if (cue == NOTE_METEOR_VOICE || cue == NOTE_ICE_AGE_VOICE) {
+        const char *private_path = TextFormat("%slocal-voices/%s", GetApplicationDirectory(), GetFileName(file));
+        if (FileExists(private_path)) {
+            Sound voice = LoadSound(private_path);
+            if (IsSoundValid(voice)) return voice;
+        }
+    }
+#else
+    (void)cue;
+#endif
+    return LoadSound(AppPath(file));
+}
+
 void AudioStart(App *app)
 {
     if (app->audio_ready || app->muted) return;
@@ -167,7 +184,7 @@ void AudioStart(App *app)
     for (int i = 0; i < NOTE_DIGIT_FIRST; ++i) {
         const char *file = CueFile((Cue)i);
         if (file) {
-            app->sounds[i] = LoadSound(AppPath(file));
+            app->sounds[i] = LoadCueFile((Cue)i, file);
         } else if (i == NOTE_LIGHT || i == NOTE_PHASE) {
             app->sounds[i] = MakeLightRush(i == NOTE_PHASE);
         } else if (i >= NOTE_UI_WIDTH && i <= NOTE_TURN_WEST) {
