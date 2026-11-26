@@ -592,9 +592,12 @@ static void PlayToChase(Game *game, unsigned headings[CAMPAIGN_STAGES])
     assert(game->stage == CAMPAIGN_STAGES && game->cleared_cargo == CAMPAIGN_CARGO);
     assert(game->width == CHASE_WIDTH && game->height == CHASE_HEIGHT);
     if (headings) headings[CAMPAIGN_STAGES - 1] |= 1u << game->direction;
-    assert(game->food.x == -1 && game->gates_open && ShortestChaseRoute(game) >= CHASE_MIN_ROUTE);
+    int cargo_distance = GameDistance(game->food, game->spawn.head);
+    assert(cargo_distance >= 2 && cargo_distance <= 6);
+    assert(game->map[game->food.y][game->food.x] == CARGO && game->goal == CHASE_TARGET_LENGTH);
+    assert(game->gates_open && ShortestChaseRoute(game) >= CHASE_MIN_ROUTE);
     assert(GameDistance(game->gates[0], game->gates[1]) >= 9);
-    assert(game->map[game->exit.y][game->exit.x] == EXIT_DOOR);
+    assert(game->map[game->exit.y][game->exit.x] == LOCKED_EXIT && !GameExitOpen(game));
     CheckPlayerSpawn(game);
     for (int i = 0; i < BOSS_COUNT; ++i) {
         const Boss *boss = &game->bosses[i];
@@ -745,6 +748,7 @@ static void TestChase(void)
     GameRetryStage(&game);
     assert(!game.ended && game.stage == CAMPAIGN_STAGES && game.cleared_cargo == CAMPAIGN_CARGO);
     assert(game.lives == 2 && game.pulse_charges == 1);
+    assert(game.delivered == 0 && !GameExitOpen(&game));
 
     unsigned turns = 0;
     bool direct = false, intercept = false;
@@ -782,8 +786,47 @@ static void TestChase(void)
     assert(GameRematch(&game));
     assert(game.stage == CAMPAIGN_STAGES && game.cleared_cargo == CAMPAIGN_CARGO && game.map == map);
     assert(!game.ended && !GameSameCell(game.exit, old_exit) && ShortestChaseRoute(&game) >= CHASE_MIN_ROUTE);
+    assert(game.delivered == 0 && game.length == START_LENGTH && !GameExitOpen(&game));
     GameDestroy(&game);
     puts("PASS: two pursuers, collisions, brake, warp, escape, retry and a fresh Stage 5 rematch");
+}
+
+static void TestChaseLengthGoal(void)
+{
+    Game game = {0};
+    assert(GameStartCampaign(&game, 5, 5, PILOT_COIL, RULE_CLASSIC));
+    PlayToChase(&game, NULL);
+    HoldAttacks(&game);
+    for (int i = 0; i < CHASE_WIDTH * CHASE_HEIGHT; ++i) game.tiles[i] = FLOOR;
+    game.exit = (Cell){5, 10};
+    game.map[10][5] = LOCKED_EXIT;
+    game.food = (Cell){6, 10};
+    game.map[10][6] = CARGO;
+    game.chase_delay = 100;
+    game.bosses[BOSS_IRON] = ChaseFixture((Spawn){{19, 5}, EAST});
+    game.bosses[BOSS_FROST] = ChaseFixture((Spawn){{21, 15}, WEST});
+    PutPlayer(&game, (Spawn){{4, 10}, EAST});
+    assert(GameStep(&game, EAST) == STEP_MOVED && !game.ended && !GameExitOpen(&game));
+
+    const int lengths[] = {4, 5, 3, 4, 5, 6};
+    for (int pickup = 0; pickup < 6; ++pickup) {
+        Tile tile = pickup == 2 ? CHARGED_SHRINK : CARGO;
+        if (pickup == 5) assert(game.map[game.food.y][game.food.x] == CARGO);
+        PutCargo(&game, 6 + pickup, 10, tile);
+        Step step = GameStep(&game, EAST);
+        assert(game.delivered == pickup + 1 && game.length == lengths[pickup]);
+        assert(step == (pickup == 5 ? STEP_EXIT_OPEN : STEP_ATE));
+        assert(GameExitOpen(&game) == (pickup == 5));
+    }
+    assert(game.food.x == -1 && game.cleared_cargo == CAMPAIGN_CARGO);
+    PutPlayer(&game, (Spawn){{CHASE_WIDTH - 1, 10}, EAST});
+    assert(GameStep(&game, EAST) == STEP_RESCUED && GameExitOpen(&game));
+    assert(game.length == START_LENGTH && game.delivered == 6);
+    PutPlayer(&game, (Spawn){{4, 10}, EAST});
+    assert(GameStep(&game, EAST) == STEP_WON && GameRematch(&game));
+    assert(!GameExitOpen(&game) && game.length == START_LENGTH && game.delivered == 0);
+    GameDestroy(&game);
+    puts("PASS: chase hatch stays locked until six segments, including trimming, rescue and rematch");
 }
 
 static void PrepareAttackFixture(Game *game, Spawn iron, Spawn frost)
@@ -931,6 +974,7 @@ int main(void)
     TestPilotPassives();
     TestCampaign();
     TestChase();
+    TestChaseLengthGoal();
     TestBossAttacks();
     TestPilotIceWalls();
     TestUltimates();

@@ -8,7 +8,7 @@ enum {
     MAX_CHARGES = 3, CHAIN_TARGET = 3, CHAIN_WINDOW = 12,
     CAMPAIGN_STAGES = 5, CAMPAIGN_CARGO = (CAMPAIGN_STAGES - 1) * (CAMPAIGN_STAGES + 2) / 2,
     BOSS_IRON = 0, BOSS_FROST = 1, BOSS_COUNT = 2, BOSS_LENGTH = 3,
-    CHASE_WIDTH = 30, CHASE_HEIGHT = 20, CHASE_MIN_ROUTE = 22,
+    CHASE_WIDTH = 30, CHASE_HEIGHT = 20, CHASE_MIN_ROUTE = 22, CHASE_TARGET_LENGTH = 6,
     ATTACK_CELLS = 5, ATTACK_WINDUP = 2, METEOR_COUNT = 3,
     ICE_WALL_STEPS = 8, ICE_AGE_STEPS = 11, MAGMA_STEPS = 6, ULTIMATE_GAP_STEPS = 6,
     TERRAIN_CHARGE_STEPS = 3
@@ -21,7 +21,7 @@ typedef enum { PILOT_COIL, PILOT_GLINT, PILOT_AEGIS, PILOT_COUNT } Pilot;
 typedef enum { RULE_OVERLAP, RULE_CLASSIC } BodyRule;
 typedef enum {
     FLOOR, ROCK, CARGO, GATE, SLOW_ZONE, FAST_ZONE, EXIT_DOOR,
-    CHARGED_SPEED, CHARGED_SHRINK, CHARGED_LIFE
+    CHARGED_SPEED, CHARGED_SHRINK, CHARGED_LIFE, LOCKED_EXIT
 } Tile;
 typedef enum { BOOST_NONE, BOOST_SPEED, BOOST_SHRINK, BOOST_LIFE } Booster;
 typedef enum { IMPACT_NONE, IMPACT_WALL, IMPACT_ROCK, IMPACT_BODY, IMPACT_BOSS, IMPACT_FIRE, IMPACT_ICE } Impact;
@@ -95,6 +95,7 @@ int GameDistance(Cell a, Cell b);
 bool GameCanTurn(Direction current, Direction next);
 bool GameGateAhead(const Game *game, Direction direction, GateArrow *arrow);
 bool GameGatePreview(const Game *game, Direction first, Direction second, GateArrow *arrow);
+bool GameExitOpen(const Game *game);
 Step GameStep(Game *game, Direction direction);
 Booster GameTileBooster(Tile tile);
 Tile GamePaceTile(const Game *game);

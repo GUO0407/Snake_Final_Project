@@ -19,11 +19,11 @@ typedef enum { SURFACE_BACKDROP, SURFACE_PANEL, SURFACE_BUTTON, SURFACE_DOOR } S
 void ArtSurface(Texture2D atlas, SurfaceArt surface, Rectangle target, Color tint);
 void ArtArenaFloor(Texture2D atlas, Rectangle bounds, float cell, bool chase);
 void ArtWallFeedback(Vector2 center, Direction facing, float cell, float progress, bool shattered);
-void ArtLightTrail(Vector2 head, Direction facing, float size, float clock);
+void ArtPilotAbility(Pilot pilot, Vector2 head, Direction facing, float cell, float elapsed);
 void ArtRock(Texture2D atlas, Vector2 center, float size, float clock);
 void ArtGate(Texture2D atlas, Vector2 center, float size, float clock);
 void ArtGateArrow(Vector2 center, float size, Direction direction, bool blocked);
-void ArtExitDoor(Texture2D atlas, Vector2 center, float size, float clock);
+void ArtExitDoor(Texture2D atlas, Vector2 center, float size, float clock, bool open);
 void ArtBossHead(Texture2D atlas, int boss, Direction direction, Vector2 center, float radius, Color accent);
 void ArtBossWarning(Vector2 center, float size, float clock, Color accent);
 typedef enum { ELEMENT_CRYSTAL, ELEMENT_LAVA, ELEMENT_METEOR } ElementSprite;

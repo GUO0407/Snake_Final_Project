@@ -9,7 +9,7 @@ Record at 1120 × 720 or larger with the whole HUD visible. Use the full-screen 
 | 0:15–0:25 | Show Solar Flash streaming through a basalt wall, then show the dashed warp line and gold heading arrow at the receiving gate. | “Phase through walls as light, then read the arrow before you warp.” |
 | 0:25–0:34 | Show a turn around debris in Stage 4, then cut to the fifth-stage entrance. | “The lanes get busier and the pace picks up.” |
 | 0:34–0:44 | Keep the Japanese calls audible. Cut from the Ice Age frost wave to falling meteors and their lava pools. | “Ice Age freezes the arena. Meteor Volcano leaves pockets of lava.” |
-| 0:44–0:55 | Enter the gold door, show the victory screen, and click **Rematch the Vipers** to reveal a fresh arena. | “Escape through the gold door, then try a fresh arena in a rematch.” |
+| 0:44–0:55 | Show the sixth segment completing the length gauge, cut to the glowing exit, then show victory and the rematch button. | “Grow to six segments while both Vipers hunt you. The hatch turns gold, and you still have to reach it.” |
 | 0:55–1:00 | Hold the result and finish with the title and the published itch.io address. | “Play Hiss & Run on itch.io.” |
 
 Use one audio level for the trailer. If narration competes with the game cues, lower the game audio. Before upload, play the export once with captions visible, confirm it fits one minute, and verify that the published link opens for a TA.

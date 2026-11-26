@@ -84,6 +84,12 @@ The compact HUD increases the default 16 × 12 tile side from about 40.7 to 45.5
 
 The core suite spawns boosters from 100 seeds, records the visible tile type, changes the random seed, then verifies that pickup applies the originally displayed effect. It covers all three types, the five-second speed timer, tail interpolation after shortening, shield storage and recovery, and a final-cargo booster.
 
+## Finale length goal and ability effects
+
+The chase test enters the locked hatch without winning, then collects a trimming booster on the third pickup. The hatch opens only when the actual body reaches six segments. A shield rescue after that point keeps it open, crossing it wins, and rematching restores a locked hatch and three-segment snake on a freshly generated map.
+
+The native rendering fixture captured the locked and glowing arena hatch, the first-stage gold exit, and each pilot's active ability. It also broke a wall with Onyx Ram and captured the debris and recoil. See `dist/evidence/finale-locked.png`, `dist/evidence/finale-gold-exit.png`, `dist/evidence/gold-exit-stage-one.png` and `dist/evidence/ability-*.png`.
+
 ## Live-change rehearsal
 
 A fresh native link succeeded with the campaign `starting_interval` changed from `0.36f` to `0.48f` in a temporary copy of the model. A diagnostic build printed both expected intervals. The release uses `0.36f` for Stage 1. See the live-change section in the [walkthrough script](Walkthrough.md).

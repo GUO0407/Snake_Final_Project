@@ -122,7 +122,8 @@ static int ReadBest(void)
 
 static void SaveBest(App *app)
 {
-    int score = app->game.cleared_cargo + app->game.delivered;
+    int score = app->game.cleared_cargo;
+    if (app->game.stage != CAMPAIGN_STAGES) score += app->game.delivered;
     if (score <= app->best) return;
     app->best = score;
 #ifdef __EMSCRIPTEN__
@@ -661,10 +662,12 @@ static void TakeStep(App *app)
             Announce(app, "Gate blocked", "傳送門受阻", "Your body blocks the exit.", "蛇身擋住了出口。", 2.2f);
             break;
         case STEP_ATE:
+            if (game->wall_action != WALL_NONE) PlayWallCrossing(app);
             AnnounceDelivery(app);
             SaveBest(app);
             break;
         case STEP_EXIT_OPEN:
+            if (game->wall_action != WALL_NONE) PlayWallCrossing(app);
             AnnounceDelivery(app);
             if (!game->gates_open) app->gate_feedback_left = 0;
             Burst(app, game->exit, FLASH_SECTOR, 22);

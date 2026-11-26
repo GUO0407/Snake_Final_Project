@@ -345,25 +345,52 @@ static void OpenGates(Game *game)
     }
 }
 
-static bool PlaceFood(Game *game)
+static Cell PickFoodCell(Game *game)
 {
     /* Mark the body once so the random search remains linear in board area. */
     MarkBody(game);
-    Cell chosen = {-1, -1};
-    int eligible = 0;
-    for (int y = 0; y < game->height; ++y) {
-        for (int x = 0; x < game->width; ++x) {
-            /* Keep the three respawn cells clear even when the bay is empty. */
-            if (InSpawn(game->spawn, (Cell){x, y}, START_LENGTH, 0)) continue;
-            if (game->map[y][x] != FLOOR || game->seen[y * game->width + x]) continue;
-            /* Reservoir sampling gives each eligible cell the same chance. */
-            if (RandomBelow(++eligible) == 0) chosen = (Cell){x, y};
+    const bool chase = game->stage == CAMPAIGN_STAGES;
+    Cell head = GameSegment(game, 0);
+    if (chase) {
+        for (int i = 0; i < BOSS_COUNT; ++i) {
+            for (int j = 0; j < BOSS_LENGTH; ++j) {
+                Cell cell = game->bosses[i].body[j];
+                game->seen[cell.y * game->width + cell.x] = true;
+            }
         }
     }
+    Cell chosen = {-1, -1};
+    int eligible = 0, best = -1;
+    for (int y = 0; y < game->height; ++y) {
+        for (int x = 0; x < game->width; ++x) {
+            Cell cell = {x, y};
+            /* Keep the three respawn cells clear even when the bay is empty. */
+            if (chase ? InLaunchBay(game, cell) : InSpawn(game->spawn, cell, START_LENGTH, 0)) continue;
+            if (game->map[y][x] != FLOOR || game->seen[y * game->width + x]) continue;
+            /* Nearby chase cargo keeps the player moving without a cross-map detour. */
+            int distance = GameDistance(head, cell);
+            int priority = chase && distance >= 2 && distance <= 6;
+            if (priority < best) continue;
+            if (priority > best) {
+                best = priority;
+                eligible = 0;
+            }
+            if (RandomBelow(++eligible) == 0) chosen = cell;
+        }
+    }
+    return chosen;
+}
+
+static bool PlaceFood(Game *game)
+{
+    Cell chosen = PickFoodCell(game);
     game->food = chosen;
-    if (eligible == 0) return false;
+    if (chosen.x < 0) return false;
     const Tile charged[] = {CHARGED_SPEED, CHARGED_SHRINK, CHARGED_LIFE};
-    game->map[chosen.y][chosen.x] = (game->delivered + 1) % 3 == 0 ? charged[RandomBelow(3)] : CARGO;
+    /* After the third chase pickup, ordinary cargo can always rebuild lost length. */
+    bool boost = (game->delivered + 1) % 3 == 0 &&
+                 (game->stage != CAMPAIGN_STAGES || game->delivered == 2);
+    game->map[chosen.y][chosen.x] = boost ? charged[RandomBelow(3)] : CARGO;
     return true;
 }
 
@@ -428,8 +455,9 @@ static void SpawnMap(Game *game)
     game->exit = (Cell){-1, -1};
     game->spawn = PickPlayerSpawn(game);
     if (game->stage == CAMPAIGN_STAGES) {
+        game->goal = CHASE_TARGET_LENGTH;
         game->exit = PickChaseExit(game);
-        game->map[game->exit.y][game->exit.x] = EXIT_DOOR;
+        game->map[game->exit.y][game->exit.x] = LOCKED_EXIT;
         for (int i = 0; i < BOSS_COUNT; ++i) game->bosses[i].spawn.head.x = -1;
         for (int i = 0; i < BOSS_COUNT; ++i) game->bosses[i].spawn = PickBossSpawn(game, i);
         ResetChase(game);
@@ -439,6 +467,7 @@ static void SpawnMap(Game *game)
             AddStrip(game, SLOW_ZONE, 3);
             AddStrip(game, FAST_ZONE, 3);
         }
+        PlaceFood(game);
         return;
     }
 
@@ -550,9 +579,14 @@ void GameRetryStage(Game *game)
     if (game->stage > 0 && game->ended) EnterStage(game, game->stage, game->cleared_cargo, false);
 }
 
+bool GameExitOpen(const Game *game)
+{
+    return game->map && game->exit.x >= 0 && game->map[game->exit.y][game->exit.x] == EXIT_DOOR;
+}
+
 bool GameRematch(Game *game)
 {
-    if (game->stage != CAMPAIGN_STAGES || !game->ended ||
+    if (game->stage != CAMPAIGN_STAGES || !game->ended || !GameExitOpen(game) ||
         !GameSameCell(GameSegment(game, 0), game->exit)) return false;
     EnterStage(game, CAMPAIGN_STAGES, game->cleared_cargo, false);
     return true;
@@ -617,8 +651,19 @@ static Step Crash(Game *game, Cell attempted, Impact impact)
     game->terrain_steps = 0;
     game->terrain_last = FLOOR;
     /* The protected lane guarantees a playable restart on any map. */
-    if (game->stage == CAMPAIGN_STAGES) ResetChase(game);
-    else PlaceSnake(game);
+    if (game->stage == CAMPAIGN_STAGES) {
+        ResetChase(game);
+        if (game->food.x >= 0) {
+            Cell old = game->food;
+            Tile tile = game->map[old.y][old.x];
+            if (tile == CARGO || GameTileBooster(tile) != BOOST_NONE) {
+                game->map[old.y][old.x] = FLOOR;
+                Cell near_spawn = PickFoodCell(game);
+                game->food = near_spawn.x >= 0 ? near_spawn : old;
+                game->map[game->food.y][game->food.x] = tile;
+            }
+        }
+    } else PlaceSnake(game);
     return STEP_RESCUED;
 }
 
@@ -670,6 +715,22 @@ static void RegisterDelivery(Game *game)
     } else {
         game->chain_left = CHAIN_WINDOW;
     }
+}
+
+static void CollectCargo(Game *game, Tile *tile, Booster booster)
+{
+    ++game->length;
+    RegisterDelivery(game);
+    ApplyBooster(game, booster);
+    /* The tail slides from its own old cell when the booster removes segments. */
+    if (booster == BOOST_SHRINK) game->old_tail = GameSegment(game, game->length);
+    *tile = FLOOR;
+    game->food = (Cell){-1, -1};
+}
+
+static void TickChain(Game *game)
+{
+    if (game->chain_left > 0 && --game->chain_left == 0) game->chain_count = 0;
 }
 
 static Step OpenStageExit(Game *game)
@@ -769,7 +830,7 @@ static bool AttackTile(const Game *game, Cell cell, int index)
 {
     if (!InMap(game, cell) || InLaunchBay(game, cell)) return false;
     Tile tile = game->map[cell.y][cell.x];
-    if (tile == ROCK || tile == GATE || tile == EXIT_DOOR) return false;
+    if (tile == ROCK || tile == GATE || tile == EXIT_DOOR || tile == LOCKED_EXIT) return false;
     const BossAttack *other = &game->attacks[1 - index];
     if ((other->windup > 0 || other->life > 0) && AttackCovers(other, cell)) return false;
     if (index == BOSS_FROST) {
@@ -859,7 +920,8 @@ static bool MeteorGround(const Game *game, Cell cell)
 {
     if (!InMap(game, cell) || InLaunchBay(game, cell)) return false;
     Tile tile = game->map[cell.y][cell.x];
-    return tile == FLOOR || tile == SLOW_ZONE || tile == FAST_ZONE;
+    return tile == FLOOR || tile == SLOW_ZONE || tile == FAST_ZONE ||
+           tile == CARGO || GameTileBooster(tile) != BOOST_NONE;
 }
 
 bool GameMeteorTile(const Game *game, Cell cell)
@@ -921,7 +983,7 @@ static bool BossCanEnter(const Game *game, int index, Cell cell)
 {
     if (!InMap(game, cell)) return false;
     Tile tile = game->map[cell.y][cell.x];
-    if (tile == ROCK || tile == GATE || tile == EXIT_DOOR) return false;
+    if (tile == ROCK || tile == GATE || tile == EXIT_DOOR || tile == LOCKED_EXIT) return false;
     const BossAttack *ice = &game->attacks[BOSS_FROST];
     if ((ice->windup > 0 || ice->life > 0) && AttackCovers(ice, cell)) return false;
     for (int i = 0; i < BOSS_COUNT; ++i) {
@@ -986,7 +1048,7 @@ static void PlanChaseMoves(Game *game)
     for (int i = 0; i < BOSS_COUNT; ++i) PlanChaseMove(game, (first + i) % BOSS_COUNT);
 }
 
-static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, bool rock)
+static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, Tile *tile, Booster booster)
 {
     AdvanceBossAttacks(game);
     if (game->ultimates[BOSS_IRON].life > 0 && GameMeteorTile(game, head)) {
@@ -1004,9 +1066,9 @@ static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, boo
             if (GameSameCell(head, boss->body[j])) return Crash(game, head, IMPACT_BOSS);
         }
     }
-    if (rock || ice) CrossWall(game, head, ice);
+    if (*tile == ROCK || ice) CrossWall(game, head, ice);
     MoveHead(game, head, direction);
-    if (GameSameCell(head, game->exit)) {
+    if (GameExitOpen(game) && GameSameCell(head, game->exit)) {
         game->ended = true;
         game->smooth_step = false;
         return STEP_WON;
@@ -1024,6 +1086,18 @@ static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, boo
         boss->cadence = (boss->cadence + 1) % (i == 0 ? 5 : 4);
     }
     if (game->chase_delay > 0) --game->chase_delay;
+    if (*tile == CARGO || booster != BOOST_NONE) {
+        CollectCargo(game, tile, booster);
+        if (game->length >= game->goal) {
+            game->map[game->exit.y][game->exit.x] = EXIT_DOOR;
+            move = STEP_EXIT_OPEN;
+        } else {
+            PlaceFood(game);
+            move = STEP_ATE;
+        }
+    } else {
+        TickChain(game);
+    }
     PlanBossAttacks(game);
     PlanUltimates(game);
     PlanChaseMoves(game);
@@ -1033,7 +1107,7 @@ static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, boo
 Step GameStep(Game *game, Direction direction)
 {
     if (game->ended) {
-        bool won = game->stage == CAMPAIGN_STAGES ? GameSameCell(GameSegment(game, 0), game->exit) :
+        bool won = game->stage == CAMPAIGN_STAGES ? GameExitOpen(game) && GameSameCell(GameSegment(game, 0), game->exit) :
                    game->stage == 0 && game->delivered >= game->goal;
         return won ? STEP_WON : STEP_LOST;
     }
@@ -1073,26 +1147,20 @@ Step GameStep(Game *game, Direction direction)
         }
     }
 
-    if (game->stage == CAMPAIGN_STAGES) return ChaseStep(game, head, direction, move, rock);
+    if (game->stage == CAMPAIGN_STAGES) return ChaseStep(game, head, direction, move, tile, booster);
     if (rock) CrossWall(game, head, false);
     MoveHead(game, head, direction);
     if (!grow) {
-        if (game->chain_left > 0 && --game->chain_left == 0) game->chain_count = 0;
+        TickChain(game);
         return move;
     }
 
-    ++game->length;
-    RegisterDelivery(game);
-    ApplyBooster(game, booster);
-    /* The kept tail slides from its own old cell even when the booster removes segments. */
-    if (game->last_booster == BOOST_SHRINK) game->old_tail = GameSegment(game, game->length);
-    *tile = FLOOR;
+    CollectCargo(game, tile, booster);
     if (game->stage > 0) {
         if (game->delivered >= game->goal || !PlaceFood(game)) return OpenStageExit(game);
         return STEP_ATE;
     }
     if (game->delivered >= game->goal) {
-        game->food = (Cell){-1, -1};
         game->ended = true;
         return STEP_WON;
     }

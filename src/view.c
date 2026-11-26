@@ -360,8 +360,6 @@ static void DrawTile(const App *app, BoardView board, int x, int y, Tile tile)
         ArtCargo(app->prop_art, center, size, app->clock);
     } else if (tile == GATE) {
         ArtGate(app->prop_art, center, size, app->clock);
-    } else if (tile == EXIT_DOOR) {
-        ArtExitDoor(app->ui_art, center, size, app->clock);
     } else if (tile == SLOW_ZONE || tile == FAST_ZONE) {
         ArtZone(app->arena_art, center, size, tile, app->clock + x * 0.08f + y * 0.09f);
     }
@@ -413,7 +411,7 @@ static void DrawSnake(const App *app, BoardView board)
     Color tip = ArtPilotColor(game->pilot);
     bool active = game->pulse_left > 0;
     Color effect = active ? (game->pilot == PILOT_COIL ? ICE : tip) : AMBER;
-    bool boosted = game->pulse_left > 0 || game->speed_left > 0;
+    bool boosted = active || game->speed_left > 0;
     if (boosted) tip = ColorLerp(tip, effect, 0.34f);
     float radius = board.cell * 0.30f;
     bool light = active && game->pilot == PILOT_GLINT;
@@ -426,18 +424,15 @@ static void DrawSnake(const App *app, BoardView board)
         float rear_width = board.cell * (0.72f - 0.22f * (i + 0.5f) / game->length);
         float front_width = board.cell * (0.72f - 0.22f * (i - 0.5f) / game->length);
         Color tint = ColorLerp(WHITE, shade, age * 0.42f);
-        if (light) tint = ColorLerp(tint, (Color){255, 240, 175, 255}, 0.36f);
+        if (active) tint = ColorLerp(tint, effect, light ? 0.48f : 0.25f);
         DrawBodyPiece(app, (SerpentSkin)game->pilot, board.cell, rear, next, front,
                       rear_width, front_width, i == 1, tint);
         rear = next;
         next = front;
     }
-    if (active && game->pilot == PILOT_AEGIS) {
-        DrawCircleGradient((int)next.x, (int)next.y, radius * 2.25f, Fade(LILAC, 0.65f), Fade(LILAC, 0));
-        float angle = game->direction * 90.0f - 118;
-        DrawRing(next, radius * 1.38f, radius * 1.77f, angle, angle + 57, 24, Fade(WHITE, 0.87f));
-    } else if (light) {
-        ArtLightTrail(next, game->direction, board.cell, app->clock);
+    if (active) {
+        float elapsed = GameAbilityDuration(game->pilot) - game->pulse_left;
+        ArtPilotAbility(game->pilot, next, game->direction, board.cell, elapsed);
     } else if (game->recoil_left > 0) {
         DrawRing(next, radius * 1.25f, radius * 1.36f, 0, 360, 20, Fade(LILAC, 0.71f));
     } else if (boosted) {
@@ -693,6 +688,9 @@ static void DrawBoard(const App *app, const GateArrow *route)
             if (tile != FLOOR) DrawTile(app, board, x, y, tile);
         }
     }
+    if (game->exit.x >= 0) {
+        ArtExitDoor(app->ui_art, CenterCell(board, game->exit), board.cell * 1.08f, app->clock, GameExitOpen(game));
+    }
     if (game->stage == CAMPAIGN_STAGES) {
         const Ultimate *magma = &game->ultimates[BOSS_IRON];
         if (magma->windup > 0 || magma->life > 0) DrawMeteorVolcano(app, board, magma);
@@ -785,15 +783,36 @@ static void DrawBossSidebar(const App *app, float x, float width)
     if (game->pulse_left > 0) DrawMeter(x, 428, width, game->pulse_left / GameAbilityDuration(game->pilot), energy);
     else if (game->recoil_left > 0) DrawMeter(x, 428, width, game->recoil_left / 1.6f, LILAC);
 
-    Box((Rectangle){x, 456, width, 156}, 0.15f, DEEP, EDGE);
-    ArtExitDoor(app->ui_art, (Vector2){x + 24, 482}, 25, app->clock);
-    FitText(app, Local(app, "Reach the gold door", "穿過金色終點門"), x + 43, 472, 18, width - 53, AMBER);
+    bool open = GameExitOpen(game);
+    float inner = x + 10, available = width - 20;
+    Box((Rectangle){x, 450, width, 194}, 0.15f, DEEP, EDGE);
+    ArtExitDoor(app->ui_art, (Vector2){x + 24, 474}, 23, app->clock, open);
+    FitText(app, open ? Local(app, "Exit unlocked", "出口已開啟") : Local(app, "Exit locked", "出口鎖定"),
+            x + 43, 464, 19, width - 53, open ? AMBER : MUTED);
+    if (open) {
+        FitText(app, Local(app, "Enter the gold door.", "穿過金色終點門。"),
+                inner, 497, 17, available, AMBER);
+    } else {
+        Mono(app, TextFormat(Local(app, "LENGTH %d / %d", "蛇身長度 %d / %d"), game->length, game->goal),
+             inner, 497, 17, INK);
+    }
+    DrawMeter(inner, 524, available, open ? 1 : (float)game->length / game->goal, open ? AMBER : MINT);
+    Booster badge = app->booster_left > 0 ? app->booster_feedback : BOOST_NONE;
+    if (badge == BOOST_NONE && game->food.x >= 0) {
+        badge = GameTileBooster(game->map[game->food.y][game->food.x]);
+    }
+    if (badge != BOOST_NONE) {
+        BoosterCopy copy = BoosterText(badge);
+        FitText(app, Local(app, copy.name.english, copy.name.chinese), inner, 541, 16,
+                available - 27, ArtBoosterColor(badge));
+        ArtBooster(app->prop_art, badge, (Vector2){inner + available - 11, 550}, 22, app->clock, 1);
+    } else if (!open) {
+        FitText(app, Local(app, "Collect cargo to grow.", "取貨可加長蛇身。"), inner, 541, 16, available, INK);
+    }
     FitText(app, Local(app, "Marks show their next moves.", "驚嘆號標示雙蛇下一步。"),
-            x + 10, 518, 16, width - 20, INK);
+            inner, 570, 16, available, MUTED);
     FitText(app, TextFormat(Local(app, "Space: %s", "空白鍵：%s"), AbilityName(app, game->pilot)),
-            x + 10, 546, 17, width - 20, energy);
-    FitText(app, Local(app, "Stripes warn of magma or ice.", "斜線格預告岩漿或冰牆。"),
-            x + 10, 574, 16, width - 20, MUTED);
+            inner, 599, 17, available, energy);
 }
 
 static void DrawSidebar(const App *app)
@@ -944,7 +963,7 @@ static void DrawRun(const App *app)
          50, 686, 16, MUTED);
     Mono(app, Local(app, "WASD / ARROWS  STEER", "WASD / 方向鍵移動"), 222, 686, 16, MUTED);
     Mono(app, Local(app, "P  PAUSE", "P 暫停"), 486, 686, 16, MUTED);
-    if (game->stage != CAMPAIGN_STAGES && game->exit.x >= 0) {
+    if (GameExitOpen(game)) {
         Mono(app, Local(app, "EXIT OPEN", "出口已開啟"), 650, 686, 16, AMBER);
     } else {
         Mono(app, TextFormat(Local(app, "SPACE  %s", "空白鍵：%s"), AbilityName(app, game->pilot)),

@@ -16,7 +16,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 0:00–0:40 · What the player does
 
-“This is Hiss & Run. I collect cargo and drive through the gold exit in each of the first four stages. In the final stage, I have to reach the gold door while two Vipers chase me. Jade Lock has a brake, Solar Flash phases through walls as light, and Onyx Ram smashes one wall before slowing down. I will choose Jade Lock and Classic on an eleven by seven field. WASD steers, every third cargo spawns as a random booster, and Space activates the selected pilot’s ability.”
+“This is Hiss & Run. I collect cargo and drive through the gold exit in each of the first four stages. In the finale, I grow to six segments and reach the newly unlocked hatch while two Vipers chase me. Jade Lock has a brake, Solar Flash phases through walls as light, and Onyx Ram smashes one wall before slowing down. I will choose Jade Lock and Classic on an eleven by seven field. WASD steers, every third cargo in the early stages spawns as a random booster, and Space activates the selected pilot’s ability.”
 
 ## 0:40–1:35 · Entry point and structure
 
@@ -40,7 +40,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 4:35–5:55 · Boosters and lives
 
-“When every third cargo spawns, `PlaceFood` uses `rand()` through `RandomBelow` to choose one of three charged tile values. `GameTileBooster` reads that value for both the renderer and the movement code. The amber turbine, emerald compressor, or ruby heart on the map tells me which effect I will get. A normal pickup and a charged pickup both add one segment before effect handling.
+“On a booster pickup's spawn, `PlaceFood` uses `rand()` through `RandomBelow` to choose one of three charged tile values. `GameTileBooster` reads that value for both the renderer and the movement code. The amber turbine, emerald compressor, or ruby heart on the map tells me which effect I will get. A normal pickup and a charged pickup both add one segment before effect handling.
 
 “Speed Booster sets a five-second timer. The campaign multiplies the current movement interval by 0.80, so steps happen more often. Size Reducer removes up to three tail segments and clamps the length at three. It leaves the delivery total intact. Extra Life increments the shield count. On a crash with a shield, the code spends one, places the coil in its protected bay at the starting length, and gives a short countdown. Cargo and stage progress remain. The crash handler reports a loss when there is no shield. R restarts the current stage from that result.”
 
@@ -50,7 +50,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 “The violet gates in Stages 3 and 4 are paired shortcuts. `GameGatePreview` uses up to two queued turns to predict the entry and exit. The renderer joins the gates and displays a large direction arrow. In `GamePulse`, the chosen pilot determines the duration, and the movement and collision functions apply the corresponding effect. Jade Lock recharges on a warp. Solar Flash recharges on the first wall it crosses as light. Onyx Ram can destroy an interior basalt or ice wall. Stonebreaker consumes the armed window and lengthens the step interval for a short recoil. The pilot recharges on three consecutive tiles of the same pace type.
 
-“In Stage 5, Magma Tyrant projects a magma stream and Glacier Wraith raises ice walls. `PlanUltimates` warns the player before Ice Age slows the whole arena or Meteor Volcano forms lava pools at separated landing zones. `GameInterval` applies the slowdown and `GameMeteorTile` identifies hazardous floor. `ChaseRouteLongEnough` rejects portal pairs that would put the finish under twenty-two moves. `GameRematch` reuses the buffers for a fresh arena.”
+“In Stage 5, Magma Tyrant projects a magma stream and Glacier Wraith raises ice walls. `PlanUltimates` warns the player before Ice Age slows the whole arena or Meteor Volcano forms lava pools at separated landing zones. `GameInterval` applies the slowdown and `GameMeteorTile` identifies hazardous floor. `ChaseRouteLongEnough` rejects portal pairs that put the hatch under twenty-two moves from spawn. `ChaseStep` checks the snake’s actual length after applying the booster. When length reaches six, the door switches from locked to open and projects gold light. `GameRematch` reuses the buffers for a fresh arena.”
 
 ## 7:15–7:50 · Tests and packaging
 

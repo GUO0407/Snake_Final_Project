@@ -173,18 +173,102 @@ void ArtArenaFloor(Texture2D atlas, Rectangle bounds, float cell, bool chase)
     }
 }
 
-void ArtLightTrail(Vector2 head, Direction facing, float size, float clock)
+static void LightBloom(Vector2 center, float radius, Color light, float intensity)
+{
+    DrawCircleGradient((int)center.x, (int)center.y, radius, Fade(light, intensity), Fade(light, 0));
+}
+
+static void HotStreak(Vector2 start, Vector2 end, float width, Color light, float intensity)
+{
+    DrawLineEx(start, end, width * 2.8f, Fade(light, intensity * 0.26f));
+    DrawLineEx(start, end, width, Fade(light, intensity));
+}
+
+static void BrakeWake(Vector2 head, Vector2 forward, float cell, float elapsed)
+{
+    const Color vapor = {134, 220, 247, 255};
+    const Color white = {225, 253, 255, 255};
+    LightBloom(head, cell * 1.35f, vapor, 0.33f);
+    for (int band = 0; band < 3; ++band) {
+        float phase = fmodf(elapsed * 1.6f + band / 3.0f, 1);
+        float radius = cell * (0.38f + 0.72f * phase);
+        float alpha = (1 - phase) * 0.76f;
+        Vector2 center = FacePoint(head, forward, -cell * (0.10f + 0.9f * phase), 0);
+        LightBloom(center, radius * 1.05f, vapor, alpha * 0.28f);
+        for (int i = -7; i < 7; ++i) {
+            float a = i * 0.19f, b = a + 0.19f;
+            Vector2 start = FacePoint(center, forward, cosf(a) * radius * 0.64f, sinf(a) * radius);
+            Vector2 end = FacePoint(center, forward, cosf(b) * radius * 0.64f, sinf(b) * radius);
+            HotStreak(start, end, fmaxf(0.7f, cell * 0.027f), white, alpha);
+        }
+    }
+    for (int i = 0; i < 14; ++i) {
+        float phase = fmodf(elapsed * 2.1f + i * 0.381966f, 1);
+        float side = (i % 2 ? 1.0f : -1.0f) * cell * (0.30f + (i % 5) * 0.095f + phase * 0.26f);
+        Vector2 a = FacePoint(head, forward, -cell * (1.6f * phase + 0.12f), side);
+        Vector2 b = FacePoint(a, forward, cell * (0.12f + phase * 0.34f), -side * 0.06f);
+        HotStreak(a, b, fmaxf(0.6f, cell * 0.019f), vapor, (1 - phase) * 0.74f);
+    }
+}
+
+static void LightTrail(Vector2 head, Vector2 forward, float cell, float elapsed)
+{
+    const Color gold = {255, 205, 86, 255};
+    const Color core = {255, 250, 209, 255};
+    for (int i = 0; i < 5; ++i) {
+        Vector2 spill = FacePoint(head, forward, -cell * i * 0.48f, 0);
+        LightBloom(spill, cell * (1.12f - 0.10f * i), gold, 0.57f - 0.087f * i);
+    }
+    for (int i = -6; i <= 6; ++i) {
+        float q = (float)i;
+        float phase = fmodf(elapsed * 6.5f + (i + 6) * 0.381966f, 1.0f);
+        float length = cell * (0.95f + 1.7f * phase);
+        Vector2 start = FacePoint(head, forward, -length, q * cell * 0.112f);
+        Vector2 end = FacePoint(head, forward, cell * (0.57f - fabsf(q) * 0.10f), q * cell * 0.043f);
+        HotStreak(start, end, fmaxf(0.65f, cell * (i == 0 ? 0.071f : 0.023f)),
+                  i % 3 == 0 ? core : gold, i == 0 ? 0.96f : 0.48f + 0.34f * phase);
+    }
+    Vector2 focus = FacePoint(head, forward, cell * 0.27f, 0);
+    LightBloom(focus, cell * 0.48f, core, 0.89f);
+    HotStreak(FacePoint(focus, forward, 0, -cell * 0.49f),
+              FacePoint(focus, forward, 0, cell * 0.49f), fmaxf(0.7f, cell * 0.023f), core, 0.85f);
+}
+
+static void RamPlating(Vector2 head, Vector2 forward, float cell, float elapsed)
+{
+    const Color violet = {169, 140, 255, 255};
+    const Color white = {237, 224, 255, 255};
+    Vector2 center = FacePoint(head, forward, cell * 0.20f, 0);
+    LightBloom(center, cell * 1.32f, violet, 0.50f);
+    for (int layer = 0; layer < 3; ++layer) {
+        float phase = fmodf(elapsed * 1.8f + layer / 3.0f, 1.0f);
+        float radius = cell * (0.47f + 0.55f * phase);
+        float alpha = 1 - phase;
+        for (int i = -5; i < 5; ++i) {
+            float a = i * 0.23f, b = a + 0.21f;
+            Vector2 start = FacePoint(center, forward, cosf(a) * radius, sinf(a) * radius);
+            Vector2 end = FacePoint(center, forward, cosf(b) * radius, sinf(b) * radius);
+            DrawLineEx(start, end, fmaxf(1, cell * 0.09f), Fade((Color){35, 24, 56, 255}, alpha * 0.74f));
+            HotStreak(start, end, fmaxf(0.6f, cell * 0.028f), i % 3 == 0 ? white : violet, alpha * 0.93f);
+        }
+    }
+    for (int i = 0; i < 12; ++i) {
+        float phase = fmodf(elapsed * 2.8f + i * 0.381966f, 1.0f);
+        float side = (i % 2 ? 1.0f : -1.0f) * cell * (0.20f + (i % 6) * 0.10f + phase * 0.30f);
+        Vector2 start = FacePoint(center, forward, cell * (0.72f - phase * 1.8f), side);
+        Vector2 end = FacePoint(start, forward, cell * 0.23f, -side * 0.09f);
+        HotStreak(start, end, fmaxf(0.6f, cell * 0.025f), i % 3 ? violet : white, (1 - phase) * 0.93f);
+    }
+}
+
+void ArtPilotAbility(Pilot pilot, Vector2 head, Direction facing, float cell, float elapsed)
 {
     Vector2 forward = Forward(facing);
-    const Color gold = {255, 205, 86, 255};
-    DrawCircleGradient((int)head.x, (int)head.y, size * 0.84f, Fade(gold, 0.47f), Fade(gold, 0));
-    for (int i = -3; i <= 3; ++i) {
-        float q = (float)i;
-        float length = size * (0.54f + 1.16f * fmodf(clock * 4.4f + fabsf(q) * 0.31f, 1.0f));
-        Vector2 start = FacePoint(head, forward, -length, q * size * 0.089f);
-        Vector2 end = FacePoint(head, forward, size * (0.40f - fabsf(q) * 0.065f), q * size * 0.047f);
-        DrawLineEx(start, end, fmaxf(1, size * (i == 0 ? 0.18f : 0.043f)), Fade(gold, 0.68f));
-        if (i == 0) DrawLineEx(start, end, fmaxf(1, size * 0.064f), Fade(WHITE, 0.96f));
+    switch (pilot) {
+        case PILOT_COIL: BrakeWake(head, forward, cell, elapsed); break;
+        case PILOT_GLINT: LightTrail(head, forward, cell, elapsed); break;
+        case PILOT_AEGIS: RamPlating(head, forward, cell, elapsed); break;
+        case PILOT_COUNT: break;
     }
 }
 
@@ -204,51 +288,64 @@ void ArtWallFeedback(Vector2 center, Direction facing, float cell, float progres
         }
         return;
     }
-    Color mineral = {189, 181, 205, 255};
-    float spread = cell * (0.15f + 1.48f * progress);
-    DrawCircleGradient((int)center.x, (int)center.y, cell * (0.58f + 0.76f * progress),
-                       Fade(mineral, 0.52f * (1 - progress)), Fade(mineral, 0));
-    for (int i = 0; i < 16; ++i) {
+    const Color mineral = {183, 162, 201, 255};
+    const Vector2 forward = Forward(facing);
+    float fade = 1 - progress;
+    float spread = cell * (0.18f + 1.68f * progress);
+    LightBloom(center, cell * (0.62f + 0.92f * progress), mineral, 0.65f * fade);
+    for (int i = 0; i < 20; ++i) {
         float angle = i * 2.399963f;
         float travel = spread * (0.36f + (i % 5) * 0.14f);
-        Vector2 rock = Offset(center, cosf(angle) * travel, sinf(angle) * travel);
-        float size = cell * (0.10f + (i % 4) * 0.025f) * (1 - progress * 0.54f);
-        DrawPoly(rock, 3 + i % 2, size, i * 39 + progress * 225,
-                 Fade(i % 3 ? mineral : WHITE, 1 - progress));
+        Vector2 rock = FacePoint(center, forward, cosf(angle) * travel + progress * cell * 0.45f, sinf(angle) * travel);
+        float size = cell * (0.09f + (i % 4) * 0.035f) * (1 - progress * 0.54f);
+        float spin = i * 39 + progress * 225;
+        if (i % 3 == 0) LightBloom(rock, size * 3.6f, mineral, fade * 0.34f);
+        DrawPoly(rock, 3 + i % 2, size, spin, Fade((Color){53, 42, 63, 255}, fade));
+        DrawPolyLinesEx(rock, 3 + i % 2, size, spin, fmaxf(0.6f, cell * 0.016f), Fade(mineral, fade * 0.91f));
+        Vector2 spark = Offset(rock, cosf(angle) * cell * 0.21f, sinf(angle) * cell * 0.21f);
+        if (i % 2 == 0) HotStreak(rock, spark, fmaxf(0.7f, cell * 0.022f), WHITE, fade * fade);
     }
 }
 
-void ArtExitDoor(Texture2D atlas, Vector2 center, float size, float clock)
+void ArtExitDoor(Texture2D atlas, Vector2 center, float size, float clock, bool open)
 {
-    const Color gold = {255, 218, 115, 255};
-    const Color dark = {52, 33, 20, 255};
-    float edge = fmaxf(1, size * 0.038f);
+    const Color gold = {255, 183, 62, 255};
+    const Color core = {255, 248, 187, 255};
+    const Color steel = {96, 111, 127, 255};
+    float edge = fmaxf(1, size * 0.045f);
     Rectangle casing = {center.x - size * 0.39f, center.y - size * 0.41f,
                         size * 0.78f, size * 0.82f};
-    DrawCircleGradient((int)center.x, (int)center.y, size * 0.66f,
-                       Fade(gold, 0.30f), Fade(gold, 0));
+    float pulse = 0.79f + 0.21f * sinf(clock * 4.1f);
+    if (open) {
+        LightBloom(center, size * 1.45f, gold, 0.63f * pulse);
+        LightBloom(Offset(center, 0, size * 0.43f), size * 1.12f, gold, 0.38f * pulse);
+    }
     if (IsTextureValid(atlas)) {
         ArtSurface(atlas, SURFACE_DOOR, (Rectangle){center.x - size * 0.50f, center.y - size * 0.50f,
-                                                   size, size}, WHITE);
-        float pulse = 0.55f + 0.35f * sinf(clock * 5);
-        DrawCircleGradient((int)center.x, (int)center.y, size * 0.27f,
-                           Fade((Color){207, 255, 184, 255}, pulse), Fade(gold, 0));
-        DrawRectangleRoundedLinesEx(casing, 0.16f, 4, edge, Fade(gold, pulse));
+                                                   size, size}, open ? WHITE : steel);
+    } else {
+        DrawRectangleRounded(casing, 0.20f, 6, (Color){41, 38, 35, 255});
+    }
+    DrawRectangleRoundedLinesEx(casing, 0.19f, 6, edge, open ? core : steel);
+    if (!open) {
+        DrawLineEx(Offset(center, -size * 0.27f, 0), Offset(center, size * 0.27f, 0),
+                   edge * 2, (Color){24, 28, 33, 255});
+        LightBloom(center, size * 0.27f, (Color){237, 82, 66, 255}, 0.73f);
+        DrawCircleV(center, fmaxf(1, size * 0.065f), (Color){255, 102, 78, 255});
         return;
     }
-    DrawRectangleRounded(casing, 0.34f, 6, dark);
-    DrawRectangleRoundedLinesEx(casing, 0.34f, 6, edge, gold);
-    float sweep = size * (0.21f + 0.10f * sinf(clock * 5));
-    DrawLineEx(Offset(center, -sweep, -size * 0.30f), Offset(center, sweep, -size * 0.30f),
-               edge * 1.6f, RAYWHITE);
-    for (int i = -1; i <= 1; ++i) {
-        float x = size * (i * 0.18f - 0.065f);
-        Vector2 point = Offset(center, x + size * 0.13f, 0);
-        DrawLineEx(Offset(center, x, -size * 0.15f), point, edge * 1.3f, gold);
-        DrawLineEx(point, Offset(center, x, size * 0.15f), edge * 1.3f, gold);
+    LightBloom(center, size * 0.71f, gold, pulse * 0.88f);
+    LightBloom(center, size * 0.32f, core, 0.92f);
+    HotStreak(Offset(center, -size * 0.34f, 0), Offset(center, size * 0.34f, 0), edge * 1.35f, core, 0.98f);
+    HotStreak(Offset(center, 0, -size * 0.31f), Offset(center, 0, size * 0.31f), edge, core, 0.91f);
+    for (int i = 0; i < 9; ++i) {
+        float age = fmodf(clock * 0.83f + i * 0.381966f, 1);
+        float angle = i * 2.399963f;
+        float reach = size * (0.26f + 0.82f * age);
+        Vector2 spark = Offset(center, cosf(angle) * reach, sinf(angle) * reach);
+        Vector2 trail = Offset(spark, -cosf(angle) * size * 0.10f, -sinf(angle) * size * 0.10f);
+        HotStreak(trail, spark, edge * 0.65f, i % 2 ? gold : core, fmaxf(0, sinf(age * PI)));
     }
-    DrawLineEx(Offset(center, -size * 0.24f, size * 0.29f),
-               Offset(center, size * 0.24f, size * 0.29f), edge, gold);
 }
 
 static Vector2 BossPoint(Vector2 center, Vector2 forward, float radius, float x, float y)
