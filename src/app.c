@@ -117,7 +117,7 @@ static int ReadBest(void)
         fclose(file);
     }
 #endif
-    return score >= 0 && score <= CAMPAIGN_CARGO ? score : 0;
+    return score > 0 ? score : 0;
 }
 
 static void SaveBest(App *app)
@@ -367,7 +367,8 @@ static void ReplayStage(App *app)
         if (GameRematch(&app->game)) BeginRun(app, NOTE_BOSS_INTRO, 2.7f);
     } else {
         GameRetryStage(&app->game);
-        BeginRun(app, NOTE_UI_RETRY, app->game.stage == CAMPAIGN_STAGES ? 2.7f : 1.8f);
+        int stage = app->game.stage;
+        BeginRun(app, NOTE_UI_RETRY, stage == CAMPAIGN_STAGES ? 2.7f : stage >= FROST_STAGE ? 2.1f : 1.8f);
     }
 }
 
@@ -618,8 +619,9 @@ static void TakeStep(App *app)
         previous_ultimate[i] = game->ultimates[i].windup;
     }
     Step result = GameStep(game, PopTurn(app));
-    if (game->stage == CAMPAIGN_STAGES) {
+    if (game->stage >= FROST_STAGE) {
         for (int i = 0; i < BOSS_COUNT; ++i) {
+            if (!GameHasBoss(game, i)) continue;
             const BossAttack *attack = &game->attacks[i];
             if (previous_windup[i] == 0 && attack->windup > 0) {
                 AudioPlay(app, i == BOSS_IRON ? NOTE_FIRE_WARN : NOTE_ICE_WARN);
@@ -682,8 +684,8 @@ static void TakeStep(App *app)
             app->gate_feedback_left = 0;
             app->notice_left = 0;
             AudioPlay(app, NOTE_SECTOR);
-            if (game->stage == CAMPAIGN_STAGES) AudioPlay(app, NOTE_BOSS_INTRO);
-            ReadyRound(app, game->stage == CAMPAIGN_STAGES ? 2.7f : 1.35f, false);
+            if (game->stage >= FROST_STAGE) AudioPlay(app, NOTE_BOSS_INTRO);
+            ReadyRound(app, game->stage == CAMPAIGN_STAGES ? 2.7f : game->stage >= FROST_STAGE ? 2.1f : 1.35f, false);
             break;
         case STEP_RESCUED:
             app->gate_feedback_left = 0;

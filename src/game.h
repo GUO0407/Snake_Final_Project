@@ -6,9 +6,10 @@
 enum {
     MIN_EDGE = 5, MAX_EDGE = 36, START_LENGTH = 3,
     MAX_CHARGES = 3, CHAIN_TARGET = 3, CHAIN_WINDOW = 12,
-    CAMPAIGN_STAGES = 5, CAMPAIGN_CARGO = (CAMPAIGN_STAGES - 1) * (CAMPAIGN_STAGES + 2) / 2,
+    FROST_STAGE = 3, MAGMA_STAGE = 4, CAMPAIGN_STAGES = 5,
     BOSS_IRON = 0, BOSS_FROST = 1, BOSS_COUNT = 2, BOSS_LENGTH = 6,
-    CHASE_WIDTH = 30, CHASE_HEIGHT = 20, CHASE_MIN_ROUTE = 22, CHASE_TARGET_LENGTH = 6,
+    SOLO_MIN_WIDTH = 14, SOLO_MIN_HEIGHT = 10,
+    CHASE_WIDTH = 30, CHASE_HEIGHT = 20, CHASE_MIN_ROUTE = 22, CHASE_TARGET_LENGTH = 7,
     CHASE_CARGO_MIN = 17, CHASE_CARGO_MAX = 25,
     ATTACK_CELLS = 5, ATTACK_WINDUP = 2, METEOR_COUNT = 3,
     ICE_WALL_STEPS = 8, ICE_AGE_STEPS = 11, MAGMA_STEPS = 6, ULTIMATE_GAP_STEPS = 6,
@@ -98,6 +99,7 @@ bool GameCanTurn(Direction current, Direction next);
 bool GameGateAhead(const Game *game, Direction direction, GateArrow *arrow);
 bool GameGatePreview(const Game *game, Direction first, Direction second, GateArrow *arrow);
 bool GameExitOpen(const Game *game);
+bool GameHasBoss(const Game *game, int index);
 Step GameStep(Game *game, Direction direction);
 Booster GameTileBooster(Tile tile);
 Tile GamePaceTile(const Game *game);

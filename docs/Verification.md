@@ -102,6 +102,12 @@ The core suite checks 48 seeded chase arenas. In each, the first three pickups o
 
 The native fixture rendered the three boosters at gameplay scale before pickup and sampled the colored reflections beyond their silhouettes. See `dist/evidence/booster-light-amber.png`, `dist/evidence/booster-light-emerald.png`, `dist/evidence/booster-light-ruby.png` and the detail comparison `dist/evidence/booster-light-comparison.png`.
 
+## Length goals and solo bosses
+
+The campaign checks the targets of 6, 7, 8, 9 and 7 segments, including actual length after a trimming booster. The 80 seeded layouts check both solo spawn lanes and buffer reuse for boards starting at 5 × 5 and up to 36 × 36. The solo tests exercise each boss alone, the normal attacks, both reduced ultimates, and lethal contact.
+
+The native fixture captured the current length and goal in all five stages. The Traditional Chinese solo screens show the correct boss portrait and arena sprite. The English Stage 4 screen confirms the localized target and boss name. See the `dist/evidence/campaign-stage-*.png` captures.
+
 ## Live-change rehearsal
 
 A fresh native link succeeded with the campaign `starting_interval` changed from `0.36f` to `0.48f` in a temporary copy of the model. A diagnostic build printed both expected intervals. The release uses `0.36f` for Stage 1. See the live-change section in the [walkthrough script](Walkthrough.md).

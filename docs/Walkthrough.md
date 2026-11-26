@@ -16,7 +16,7 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 0:00–0:40 · What the player does
 
-“This is Hiss & Run. I collect cargo and drive through the gold exit in each of the first four stages. In the finale, I grow to six segments and reach the newly unlocked hatch while two Vipers chase me. Jade Lock has a brake, Solar Flash phases through walls as light, and Onyx Ram smashes one wall before slowing down. I will choose Jade Lock and Classic on an eleven by seven field. WASD steers, every third cargo in the early stages spawns as a random booster, and Space activates the selected pilot’s ability.”
+“This is Hiss & Run. I grow to the length shown in the HUD and drive through each gold exit. Glacier Wraith hunts in Stage 3 and Magma Tyrant hunts in Stage 4. In the finale, I reach seven segments while both Vipers chase me. I will choose Jade Lock and Classic on an eleven by seven starting field. WASD steers, and Space activates the selected pilot’s ability.”
 
 ## 0:40–1:35 · Entry point and structure
 
@@ -46,11 +46,11 @@ Use the Windows build to record. Open the test terminal and code tabs in advance
 
 ## 5:55–7:15 · Advanced play and feedback
 
-“Every stage samples a starting position and heading with two free tiles ahead. The first stage has a clear map, and later stages shorten the step interval and add debris. I undo a rock if it disconnects the board or leaves a floor tile with fewer than two exits. After the last pickup, `OpenStageExit` finds a nearby exit. Entering it reuses the five buffers. The chase rebuilds the row pointers for the larger arena and places its finish across from the launch side.
+“Every stage samples a starting position and heading with two free tiles ahead. I undo a rock if it disconnects the board or leaves a floor tile with fewer than two exits. Once the snake reaches the goal length, `OpenStageExit` searches for a nearby exit. The solo stages extend small grids to fit the bosses. All stages reuse the five buffers. The finale rebuilds the row pointers for its fixed arena and places its finish across from the launch side.
 
 “The violet gates in Stages 3 and 4 are paired shortcuts. `GameGatePreview` uses up to two queued turns to predict the entry and exit. The renderer joins the gates and displays a large direction arrow. In `GamePulse`, the chosen pilot determines the duration, and the movement and collision functions apply the corresponding effect. Jade Lock recharges on a warp. Solar Flash recharges on the first wall it crosses as light. Onyx Ram can destroy an interior basalt or ice wall. Stonebreaker consumes the armed window and lengthens the step interval for a short recoil. The pilot recharges on three consecutive tiles of the same pace type.
 
-“In Stage 5, Magma Tyrant projects a magma stream and Glacier Wraith raises ice walls. Each boss occupies six cells, and `HitsBoss` checks those cells and its marked next move. A hit ends the attempt in either body mode. `PlanUltimates` warns the player before Ice Age slows the arena or Meteor Volcano forms separated lava pools. `ChaseRouteLongEnough` rejects portal pairs that put the hatch under twenty-two moves from spawn. When the player reaches six segments, `ChaseStep` opens the hatch. `GameRematch` reuses the buffers for a fresh arena.”
+“`GameHasBoss` activates Glacier Wraith in Stage 3, Magma Tyrant in Stage 4 and both in Stage 5. `HitsBoss` checks each active boss’s body and marked next move. `PlanUltimates` warns before Ice Age or Meteor Volcano. The solo fights use slower pursuit and shorter ultimates. `ChaseRouteLongEnough` keeps the finale hatch at least twenty-two moves away. `ChaseStep` opens it at seven segments, and `GameRematch` reuses the buffers for a fresh arena.”
 
 ## 7:15–7:50 · Tests and packaging
 

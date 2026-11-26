@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+enum { CAMPAIGN_CARGO = 18 };
+
 static void CheckLayout(Game *game)
 {
     int cargo = 0, rocks = 0, slow = 0, fast = 0;
@@ -483,6 +485,13 @@ static void CrossExit(Game *game)
         Cell part = GameSegment(game, i);
         occupied[part.y * width + part.x] = game->body_rule == RULE_CLASSIC;
     }
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        if (!GameHasBoss(game, i)) continue;
+        for (int j = 0; j < BOSS_LENGTH; ++j) {
+            Cell part = game->bosses[i].body[j];
+            occupied[part.y * width + part.x] = true;
+        }
+    }
     parent[root] = root;
     queue[0] = root;
     int end = 1;
@@ -569,8 +578,23 @@ static void PlayToChase(Game *game, unsigned headings[CAMPAIGN_STAGES])
     float pace = 1.0f;
     for (int stage = 1; stage < CAMPAIGN_STAGES; ++stage) {
         assert(game->stage == stage && game->cleared_cargo == cargo);
-        assert(game->width == width && game->height == height);
-        assert(game->exit.x == -1 && game->goal == stage + 1);
+        int expected_width = stage >= FROST_STAGE && width < SOLO_MIN_WIDTH ? SOLO_MIN_WIDTH : width;
+        int expected_height = stage >= FROST_STAGE && height < SOLO_MIN_HEIGHT ? SOLO_MIN_HEIGHT : height;
+        assert(game->width == expected_width && game->height == expected_height);
+        assert(game->exit.x == -1 && game->goal == stage + 5);
+        assert(GameHasBoss(game, BOSS_FROST) == (stage == FROST_STAGE));
+        assert(GameHasBoss(game, BOSS_IRON) == (stage == MAGMA_STAGE));
+        if (stage >= FROST_STAGE) {
+            int index = stage == FROST_STAGE ? BOSS_FROST : BOSS_IRON;
+            const Boss *boss = &game->bosses[index];
+            assert(GameDistance(game->spawn.head, boss->spawn.head) >= 10 && game->gates_open);
+            for (int j = 0; j < BOSS_LENGTH; ++j) {
+                Cell part = boss->body[j];
+                assert(part.x >= 0 && part.x < game->width && part.y >= 0 && part.y < game->height);
+                assert(game->map[part.y][part.x] == FLOOR);
+            }
+            game->chase_delay = 20;
+        }
         if (headings) headings[stage - 1] |= 1u << game->direction;
         CheckPlayerSpawn(game);
         assert(GameInterval(game) < pace);
@@ -581,12 +605,18 @@ static void PlayToChase(Game *game, unsigned headings[CAMPAIGN_STAGES])
         assert(GameStep(game, game->spawn.direction) == STEP_ATE && game->exit.x == -1);
         pickup = Along(game->spawn, 2);
         PutCargo(game, pickup.x, pickup.y, CARGO);
-        game->delivered = game->goal - 1;
+        /* Supply the earlier growth so the layout test can focus on the final route. */
+        Cell tail = GameSegment(game, game->length - 1);
+        for (int part = game->length; part < game->goal - 1; ++part) {
+            game->body[(game->first + part) % (game->width * game->height)] = tail;
+        }
+        game->length = game->goal - 1;
+        game->delivered = game->goal - START_LENGTH - 1;
         game->lives = 0;
         assert(GameStep(game, game->spawn.direction) == STEP_EXIT_OPEN);
         assert(game->stage == stage && !game->ended && game->food.x == -1);
         assert(game->map[game->exit.y][game->exit.x] == EXIT_DOOR);
-        cargo += game->goal;
+        cargo += game->goal - START_LENGTH;
         CrossExit(game);
         assert(game->map == map && game->stage == stage + 1 && game->lives > 0);
     }
@@ -657,6 +687,7 @@ static void TestCampaign(void)
     PutPlayer(&game, game.spawn);
     PutCargo(&game, 3, 2, CARGO);
     assert(GameStep(&game, EAST) == STEP_ATE);
+    game.goal = 5;
     PutCargo(&game, 4, 2, CARGO);
     game.gates_open = true;
     game.gates[0] = (Cell){4, 1};
@@ -842,25 +873,44 @@ static void TestChaseLengthGoal(void)
     PutPlayer(&game, (Spawn){{4, 10}, EAST});
     assert(GameStep(&game, EAST) == STEP_MOVED && !game.ended && !GameExitOpen(&game));
 
-    const int lengths[] = {4, 5, 3, 4, 5, 6};
-    for (int pickup = 0; pickup < 6; ++pickup) {
+    const int lengths[] = {4, 5, 3, 4, 5, 6, 7};
+    const int pickup_count = sizeof lengths / sizeof lengths[0];
+    for (int pickup = 0; pickup < pickup_count; ++pickup) {
         Tile tile = pickup == 2 ? CHARGED_SHRINK : CARGO;
-        if (pickup == 5) assert(game.map[game.food.y][game.food.x] == CARGO);
+        if (pickup == pickup_count - 1) assert(game.map[game.food.y][game.food.x] == CARGO);
         PutCargo(&game, 6 + pickup, 10, tile);
         Step step = GameStep(&game, EAST);
         assert(game.delivered == pickup + 1 && game.length == lengths[pickup]);
-        assert(step == (pickup == 5 ? STEP_EXIT_OPEN : STEP_ATE));
-        assert(GameExitOpen(&game) == (pickup == 5));
+        assert(step == (pickup == pickup_count - 1 ? STEP_EXIT_OPEN : STEP_ATE));
+        assert(GameExitOpen(&game) == (pickup == pickup_count - 1));
     }
     assert(game.food.x == -1 && game.cleared_cargo == CAMPAIGN_CARGO);
     PutPlayer(&game, (Spawn){{CHASE_WIDTH - 1, 10}, EAST});
     assert(GameStep(&game, EAST) == STEP_RESCUED && GameExitOpen(&game));
-    assert(game.length == START_LENGTH && game.delivered == 6);
+    assert(game.length == START_LENGTH && game.delivered == pickup_count);
     PutPlayer(&game, (Spawn){{4, 10}, EAST});
     assert(GameStep(&game, EAST) == STEP_WON && GameRematch(&game));
     assert(!GameExitOpen(&game) && game.length == START_LENGTH && game.delivered == 0);
     GameDestroy(&game);
-    puts("PASS: chase hatch stays locked until six segments, including trimming, rescue and rematch");
+    puts("PASS: chase hatch stays locked until seven segments, including trimming, rescue and rematch");
+}
+
+static void TestEarlyLengthGoal(void)
+{
+    Game game = {0};
+    assert(GameStartCampaign(&game, 16, 8, PILOT_COIL, RULE_CLASSIC));
+    PutPlayer(&game, (Spawn){{4, 4}, EAST});
+    const int lengths[] = {4, 5, 3, 4, 5, 6};
+    for (int i = 0; i < 6; ++i) {
+        PutCargo(&game, 5 + i, 4, i == 2 ? CHARGED_SHRINK : CARGO);
+        assert(GameStep(&game, EAST) == (i == 5 ? STEP_EXIT_OPEN : STEP_ATE));
+        assert(game.length == lengths[i] && GameExitOpen(&game) == (i == 5));
+    }
+    assert(game.delivered == 6);
+    CrossExit(&game);
+    assert(game.stage == 2 && game.goal == 7 && game.cleared_cargo == 6);
+    GameDestroy(&game);
+    puts("PASS: early stages check actual length after a trimming pickup and keep delivery totals");
 }
 
 static void TestChaseCargoSpacing(void)
@@ -920,6 +970,45 @@ static void PrepareAttackFixture(Game *game, Spawn iron, Spawn frost)
     game->chase_delay = 0;
     game->ultimate_spacing = 0;
     HoldAttacks(game);
+}
+
+static void TestSoloBosses(void)
+{
+    Game game = {0};
+    for (int index = 0; index < BOSS_COUNT; ++index) {
+        bool ice = index == BOSS_FROST;
+        assert(GameStartCampaign(&game, 18, 12, PILOT_COIL, RULE_OVERLAP));
+        game.stage = ice ? FROST_STAGE : MAGMA_STAGE;
+        game.ended = true;
+        GameRetryStage(&game);
+        assert(GameHasBoss(&game, index) && !GameHasBoss(&game, 1 - index));
+        assert(game.chase_delay == 2 && game.ultimates[index].cooldown > 16);
+        for (int i = 0; i < game.width * game.height; ++i) game.tiles[i] = FLOOR;
+        game.spawn = (Spawn){{2, 2}, EAST};
+        game.chase_delay = 0;
+        game.bosses[index] = ChaseFixture((Spawn){ice ? (Cell){13, 5} : (Cell){7, 7}, EAST});
+        game.bosses[index].spawn = (Spawn){{7, 3}, EAST};
+        game.attacks[index].cooldown = game.ultimates[index].cooldown = 0;
+        PutPlayer(&game, (Spawn){ice ? (Cell){5, 8} : (Cell){9, 7}, EAST});
+        float baseline = GameInterval(&game);
+        assert(GameStep(&game, EAST) == STEP_MOVED);
+        assert(game.attacks[index].windup == ATTACK_WINDUP && game.attacks[index].count > 0);
+        assert(game.ultimates[index].windup > 0 && game.ultimates[1 - index].windup == 0);
+        assert(game.attacks[1 - index].windup == 0 && game.bosses[1 - index].next.x == -1);
+        if (!ice) {
+            assert(game.meteor_count > 0 && game.meteor_count <= 2);
+            assert(GameMeteorTile(&game, game.meteors[0]));
+        }
+        game.attacks[index].windup = game.ultimates[index].windup = 1;
+        assert(GameStep(&game, NORTH) == STEP_MOVED);
+        assert(game.attacks[index].life > 0 && game.ultimates[index].life == (ice ? 6 : 5));
+        assert(fabsf(GameInterval(&game) - baseline * (ice ? 1.50f : 1.0f)) < 0.0001f);
+        Cell tail = game.bosses[index].body[BOSS_LENGTH - 1];
+        PutPlayer(&game, (Spawn){{tail.x, tail.y + 1}, NORTH});
+        assert(GameStep(&game, NORTH) == STEP_LOST && game.last_impact == IMPACT_BOSS);
+    }
+    GameDestroy(&game);
+    puts("PASS: the two solo stages run only their own boss, attacks, ultimate and lethal body");
 }
 
 static void TestBossAttacks(void)
@@ -1052,10 +1141,12 @@ int main(void)
     TestBodyOverlap();
     TestPilotPassives();
     TestCampaign();
+    TestEarlyLengthGoal();
     TestChase();
     TestBossBodyCollisions();
     TestChaseLengthGoal();
     TestChaseCargoSpacing();
+    TestSoloBosses();
     TestBossAttacks();
     TestPilotIceWalls();
     TestUltimates();

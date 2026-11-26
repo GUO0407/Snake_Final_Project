@@ -119,9 +119,9 @@ static bool InSpawn(Spawn spawn, Cell cell, int length, int ahead)
 static bool InLaunchBay(const Game *game, Cell cell)
 {
     if (InSpawn(game->spawn, cell, START_LENGTH, 2)) return true;
-    if (game->stage == CAMPAIGN_STAGES) {
+    if (game->stage >= FROST_STAGE) {
         for (int i = 0; i < BOSS_COUNT; ++i) {
-            if (InSpawn(game->bosses[i].spawn, cell, BOSS_LENGTH, 1)) return true;
+            if (GameHasBoss(game, i) && InSpawn(game->bosses[i].spawn, cell, BOSS_LENGTH, 1)) return true;
         }
     }
     return false;
@@ -168,17 +168,20 @@ static void PlaceSnake(Game *game)
 static void ResetChase(Game *game)
 {
     PlaceSnake(game);
-    game->chase_delay = 0;
+    bool finale = game->stage == CAMPAIGN_STAGES;
+    game->chase_delay = finale ? 0 : 2;
     game->ultimate_spacing = 0;
     for (int i = 0; i < BOSS_COUNT; ++i) {
         Boss *boss = &game->bosses[i];
         Spawn spawn = boss->spawn;
         *boss = (Boss){.spawn = spawn, .direction = spawn.direction, .next = {-1, -1}, .cadence = i * 2};
+        game->attacks[i] = (BossAttack){0};
+        game->ultimates[i] = (Ultimate){0};
+        if (!GameHasBoss(game, i)) continue;
         for (int j = 0; j < BOSS_LENGTH; ++j) boss->body[j] = SpawnCell(spawn, -j);
-        game->attacks[i] = (BossAttack){.cooldown = 5 + i * 2};
+        game->attacks[i].cooldown = (finale ? 5 : 9) + i * 2;
+        game->ultimates[i].cooldown = finale ? (i == BOSS_IRON ? 10 + ULTIMATE_GAP_STEPS : 10) : 23;
     }
-    game->ultimates[BOSS_FROST] = (Ultimate){.cooldown = 10};
-    game->ultimates[BOSS_IRON] = (Ultimate){.cooldown = 10 + ULTIMATE_GAP_STEPS};
     game->meteor_count = 0;
     game->smooth_step = false;
 }
@@ -190,7 +193,7 @@ static bool FloorConnected(Game *game, int blocked)
     Cell start = GameSegment(game, 0);
     memset(game->seen, 0, (size_t)Capacity(game) * sizeof *game->seen);
     game->search[0] = start;
-    game->seen[start.y * game->width] = true;
+    game->seen[start.y * game->width + start.x] = true;
     while (read < end) {
         Cell current = game->search[read++];
         int exits = 0;
@@ -198,7 +201,7 @@ static bool FloorConnected(Game *game, int blocked)
             Cell next = NextCell(current, direction);
             if (!InMap(game, next)) continue;
             Tile tile = game->map[next.y][next.x];
-            if (tile == ROCK || (game->stage == CAMPAIGN_STAGES && tile == GATE)) continue;
+            if (tile == ROCK || (game->stage >= FROST_STAGE && tile == GATE)) continue;
             ++exits;
             int slot = next.y * game->width + next.x;
             if (game->seen[slot]) continue;
@@ -324,8 +327,8 @@ static bool ChaseRouteLongEnough(Game *game, Cell gate_a, Cell gate_b)
 static void OpenGates(Game *game)
 {
     MarkBody(game);
-    bool chase = game->stage == CAMPAIGN_STAGES;
-    for (int attempt = 0; attempt < (chase ? 48 : 1); ++attempt) {
+    bool pursuit = game->stage >= FROST_STAGE;
+    for (int attempt = 0; attempt < (pursuit ? 48 : 1); ++attempt) {
         Cell first = PickGate(game, (Cell){-1, -1});
         if (first.x < 0) return;
         Cell second = PickGate(game, first);
@@ -333,7 +336,8 @@ static void OpenGates(Game *game)
         game->map[first.y][first.x] = GATE;
         game->map[second.y][second.x] = GATE;
         /* The two vortex tiles must leave an ordinary walking route in the chase. */
-        if (!chase || (FloorConnected(game, game->rocks + 2) && ChaseRouteLongEnough(game, first, second))) {
+        if (!pursuit || (FloorConnected(game, game->rocks + 2) &&
+            (game->stage != CAMPAIGN_STAGES || ChaseRouteLongEnough(game, first, second)))) {
             game->gates[0] = first;
             game->gates[1] = second;
             game->gates_open = true;
@@ -375,27 +379,34 @@ static int ChaseCargoPriority(const Game *game, Cell head, Cell cell)
     return priority;
 }
 
+static void MarkBossCells(Game *game)
+{
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        if (!GameHasBoss(game, i)) continue;
+        const Boss *boss = &game->bosses[i];
+        for (int j = 0; j < BOSS_LENGTH; ++j) {
+            Cell cell = boss->body[j];
+            game->seen[cell.y * game->width + cell.x] = true;
+        }
+        if (boss->next.x >= 0) game->seen[boss->next.y * game->width + boss->next.x] = true;
+    }
+}
+
 static Cell PickFoodCell(Game *game)
 {
     /* Mark the body once so the random search remains linear in board area. */
     MarkBody(game);
     const bool chase = game->stage == CAMPAIGN_STAGES;
     Cell head = GameSegment(game, 0);
-    if (chase) {
-        for (int i = 0; i < BOSS_COUNT; ++i) {
-            for (int j = 0; j < BOSS_LENGTH; ++j) {
-                Cell cell = game->bosses[i].body[j];
-                game->seen[cell.y * game->width + cell.x] = true;
-            }
-        }
-    }
+    MarkBossCells(game);
     Cell chosen = {-1, -1};
     int eligible = 0, best = -1;
     for (int y = 0; y < game->height; ++y) {
         for (int x = 0; x < game->width; ++x) {
             Cell cell = {x, y};
             /* Keep the three respawn cells clear even when the bay is empty. */
-            if (chase ? InLaunchBay(game, cell) : InSpawn(game->spawn, cell, START_LENGTH, 0)) continue;
+            if (game->stage >= FROST_STAGE ? InLaunchBay(game, cell) :
+                InSpawn(game->spawn, cell, START_LENGTH, 0)) continue;
             if (game->map[y][x] != FLOOR || game->seen[y * game->width + x]) continue;
             int priority = chase ? ChaseCargoPriority(game, head, cell) : 0;
             if (priority < best) continue;
@@ -456,9 +467,11 @@ static Spawn PickBossSpawn(const Game *game, int index)
         for (int x = 1; x < game->width - 1; ++x) {
             Cell head = {x, y};
             bool high_flank = horizontal ? y >= game->height / 2 : x >= game->width / 2;
-            int score = (high_flank == (index == 1)) + (GameDistance(head, game->spawn.head) >= 10) +
-                        (GameDistance(head, game->exit) >= 7);
-            if (index == 1) score += GameDistance(head, game->bosses[0].spawn.head) >= 8;
+            int score = (high_flank == (index == 1)) + 2 * (GameDistance(head, game->spawn.head) >= 10);
+            if (game->exit.x >= 0) score += GameDistance(head, game->exit) >= 7;
+            if (index == BOSS_FROST && GameHasBoss(game, BOSS_IRON)) {
+                score += GameDistance(head, game->bosses[BOSS_IRON].spawn.head) >= 8;
+            }
             if (score < best) continue;
             for (Direction direction = NORTH; direction <= WEST; ++direction) {
                 Spawn spawn = {head, direction};
@@ -482,13 +495,22 @@ static void SpawnMap(Game *game)
     game->food = (Cell){-1, -1};
     game->exit = (Cell){-1, -1};
     game->spawn = PickPlayerSpawn(game);
-    if (game->stage == CAMPAIGN_STAGES) {
-        game->goal = CHASE_TARGET_LENGTH;
+    bool finale = game->stage == CAMPAIGN_STAGES;
+    if (finale) {
         game->exit = PickChaseExit(game);
         game->map[game->exit.y][game->exit.x] = LOCKED_EXIT;
+    }
+    if (game->stage >= FROST_STAGE) {
         for (int i = 0; i < BOSS_COUNT; ++i) game->bosses[i].spawn.head.x = -1;
-        for (int i = 0; i < BOSS_COUNT; ++i) game->bosses[i].spawn = PickBossSpawn(game, i);
+        for (int i = 0; i < BOSS_COUNT; ++i) {
+            if (GameHasBoss(game, i)) game->bosses[i].spawn = PickBossSpawn(game, i);
+        }
         ResetChase(game);
+    } else {
+        PlaceSnake(game);
+    }
+    if (finale) {
+        game->goal = CHASE_TARGET_LENGTH;
         AddRocks(game, 26);
         OpenGates(game);
         for (int i = 0; i < 2; ++i) {
@@ -499,10 +521,9 @@ static void SpawnMap(Game *game)
         return;
     }
 
-    PlaceSnake(game);
     const int length = area < 80 ? 2 : area < 200 ? 3 : 4;
     if (game->stage > 0) {
-        game->goal = game->stage + 1;
+        game->goal = START_LENGTH + game->stage + 2;
         if (game->stage == 2) AddRocks(game, area / 85 + 1);
         if (game->stage == 3) AddRocks(game, area / 58 + 2);
         if (game->stage == 4) AddRocks(game, area / 40 + 3);
@@ -549,7 +570,7 @@ static bool StartGame(Game *game, int width, int height, Pilot pilot, BodyRule b
     };
     size_t area = (size_t)Capacity(&next);
     size_t rows = (size_t)height;
-    /* A campaign reserves room for the fixed chase even on a smaller cargo map. */
+    /* Widening only a short edge for a solo arena fits within the finale capacity. */
     if (stage > 0) {
         if (area < CHASE_WIDTH * CHASE_HEIGHT) area = CHASE_WIDTH * CHASE_HEIGHT;
         if (rows < CHASE_HEIGHT) rows = CHASE_HEIGHT;
@@ -580,12 +601,19 @@ bool GameStartCampaign(Game *game, int width, int height, Pilot pilot, BodyRule 
     return StartGame(game, width, height, pilot, body_rule, 1);
 }
 
-/* Both board sizes fit the allocations from the start of the campaign. */
+/* Every stage fits the buffers reserved when the campaign starts. */
 static void EnterStage(Game *game, int stage, int cleared_cargo, bool keep_inventory)
 {
+    int width = game->width, height = game->height;
+    if (stage == CAMPAIGN_STAGES) {
+        width = CHASE_WIDTH;
+        height = CHASE_HEIGHT;
+    } else if (stage >= FROST_STAGE) {
+        if (width < SOLO_MIN_WIDTH) width = SOLO_MIN_WIDTH;
+        if (height < SOLO_MIN_HEIGHT) height = SOLO_MIN_HEIGHT;
+    }
     Game next = {
-        .width = stage == CAMPAIGN_STAGES ? CHASE_WIDTH : game->width,
-        .height = stage == CAMPAIGN_STAGES ? CHASE_HEIGHT : game->height,
+        .width = width, .height = height,
         .map = game->map, .tiles = game->tiles, .body = game->body,
         .search = game->search, .seen = game->seen,
         .pilot = game->pilot, .body_rule = game->body_rule,
@@ -610,6 +638,13 @@ void GameRetryStage(Game *game)
 bool GameExitOpen(const Game *game)
 {
     return game->map && game->exit.x >= 0 && game->map[game->exit.y][game->exit.x] == EXIT_DOOR;
+}
+
+bool GameHasBoss(const Game *game, int index)
+{
+    if (index == BOSS_FROST) return game->stage == FROST_STAGE || game->stage == CAMPAIGN_STAGES;
+    if (index == BOSS_IRON) return game->stage == MAGMA_STAGE || game->stage == CAMPAIGN_STAGES;
+    return false;
 }
 
 bool GameRematch(Game *game)
@@ -679,7 +714,7 @@ static Step Crash(Game *game, Cell attempted, Impact impact)
     game->terrain_steps = 0;
     game->terrain_last = FLOOR;
     /* The protected lane guarantees a playable restart on any map. */
-    if (game->stage == CAMPAIGN_STAGES) {
+    if (game->stage >= FROST_STAGE) {
         ResetChase(game);
         if (game->food.x >= 0) {
             Cell old = game->food;
@@ -761,6 +796,29 @@ static void TickChain(Game *game)
     if (game->chain_left > 0 && --game->chain_left == 0) game->chain_count = 0;
 }
 
+static bool HitsBoss(const Game *game, Cell head);
+
+static void MarkExitHazards(Game *game)
+{
+    MarkBossCells(game);
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        const BossAttack *attack = &game->attacks[i];
+        if (!GameHasBoss(game, i) || (attack->windup == 0 && attack->life == 0)) continue;
+        for (int j = 0; j < attack->count; ++j) {
+            Cell cell = attack->cells[j];
+            game->seen[cell.y * game->width + cell.x] = true;
+        }
+    }
+    const Ultimate *magma = &game->ultimates[BOSS_IRON];
+    if (magma->windup > 0 || magma->life > 0) {
+        for (int y = 0; y < game->height; ++y) {
+            for (int x = 0; x < game->width; ++x) {
+                if (GameMeteorTile(game, (Cell){x, y})) game->seen[y * game->width + x] = true;
+            }
+        }
+    }
+}
+
 static Step OpenStageExit(Game *game)
 {
     Cell head = GameSegment(game, 0);
@@ -769,6 +827,7 @@ static Step OpenStageExit(Game *game)
     int end = 1;
     /* Search routes from the last pickup without relying on a warp or reversing. */
     memset(game->seen, 0, (size_t)Capacity(game) * sizeof *game->seen);
+    MarkExitHazards(game);
     if (game->body_rule == RULE_CLASSIC) {
         for (int i = 1; i < game->length - 1; ++i) {
             Cell part = GameSegment(game, i);
@@ -803,7 +862,7 @@ static Step OpenStageExit(Game *game)
         for (Direction direction = NORTH; direction <= WEST; ++direction) {
             Cell cell = NextCell(head, direction);
             if (!GameCanTurn(game->direction, direction) || !InMap(game, cell) ||
-                game->map[cell.y][cell.x] == ROCK || HitsBody(game, cell, false)) continue;
+                game->map[cell.y][cell.x] == ROCK || HitsBody(game, cell, false) || HitsBoss(game, cell)) continue;
             if (game->map[cell.y][cell.x] == GATE) {
                 Cell partner = PairedGate(game, cell);
                 game->map[partner.y][partner.x] = FLOOR;
@@ -863,6 +922,7 @@ static bool AttackTile(const Game *game, Cell cell, int index)
     if ((other->windup > 0 || other->life > 0) && AttackCovers(other, cell)) return false;
     if (index == BOSS_FROST) {
         for (int i = 0; i < BOSS_COUNT; ++i) {
+            if (!GameHasBoss(game, i)) continue;
             for (int j = 0; j < BOSS_LENGTH; ++j) {
                 if (GameSameCell(game->bosses[i].body[j], cell)) return false;
             }
@@ -912,6 +972,7 @@ static void PlanBossAttacks(Game *game)
     if (game->chase_delay > 0 || GamePaceTile(game) == FAST_ZONE) return;
     Cell player = GameSegment(game, 0);
     for (int i = 0; i < BOSS_COUNT; ++i) {
+        if (!GameHasBoss(game, i)) continue;
         BossAttack *attack = &game->attacks[i];
         if (attack->cooldown > 0 || attack->windup > 0 || attack->life > 0) continue;
         if (GameDistance(player, game->bosses[i].body[0]) > (i == BOSS_IRON ? 10 : 13)) continue;
@@ -920,7 +981,7 @@ static void PlanBossAttacks(Game *game)
         else PrepareIce(game, attack, player);
         if (attack->count > 0) {
             attack->windup = ATTACK_WINDUP;
-            attack->cooldown = i == BOSS_IRON ? 12 : 15;
+            attack->cooldown = (i == BOSS_IRON ? 12 : 15) + (game->stage == CAMPAIGN_STAGES ? 0 : 4);
         }
     }
 }
@@ -928,7 +989,9 @@ static void PlanBossAttacks(Game *game)
 static void AdvanceBossAttacks(Game *game)
 {
     if (game->chase_delay == 0 && game->ultimate_spacing > 0) --game->ultimate_spacing;
+    bool finale = game->stage == CAMPAIGN_STAGES;
     for (int i = 0; i < BOSS_COUNT; ++i) {
+        if (!GameHasBoss(game, i)) continue;
         BossAttack *attack = &game->attacks[i];
         if (attack->cooldown > 0) --attack->cooldown;
         if (attack->life > 0) --attack->life;
@@ -939,7 +1002,8 @@ static void AdvanceBossAttacks(Game *game)
         if (ultimate->cooldown > 0) --ultimate->cooldown;
         if (ultimate->life > 0) --ultimate->life;
         if (game->chase_delay == 0 && ultimate->windup > 0 && --ultimate->windup == 0) {
-            ultimate->life = i == BOSS_IRON ? MAGMA_STEPS : ICE_AGE_STEPS;
+            if (i == BOSS_IRON) ultimate->life = finale ? MAGMA_STEPS : 5;
+            else ultimate->life = finale ? ICE_AGE_STEPS : 6;
         }
     }
 }
@@ -954,7 +1018,7 @@ static bool MeteorGround(const Game *game, Cell cell)
 
 bool GameMeteorTile(const Game *game, Cell cell)
 {
-    if (game->stage != CAMPAIGN_STAGES || !MeteorGround(game, cell)) return false;
+    if (!GameHasBoss(game, BOSS_IRON) || !MeteorGround(game, cell)) return false;
     for (int i = 0; i < game->meteor_count; ++i) {
         if (GameDistance(cell, game->meteors[i]) <= 1) return true;
     }
@@ -964,7 +1028,8 @@ bool GameMeteorTile(const Game *game, Cell cell)
 static void ScatterMeteors(Game *game, Cell player)
 {
     game->meteor_count = 0;
-    for (int i = 0; i < METEOR_COUNT; ++i) {
+    const int limit = game->stage == CAMPAIGN_STAGES ? METEOR_COUNT : 2;
+    for (int i = 0; i < limit; ++i) {
         Cell chosen = {-1, -1};
         int eligible = 0;
         for (int y = 1; y < game->height - 1; ++y) {
@@ -993,6 +1058,7 @@ static void PlanUltimates(Game *game)
     /* Space the callouts even when two independent cooldowns become ready together. */
     if (game->chase_delay > 0 || game->ultimate_spacing > 0) return;
     for (int i = 0; i < BOSS_COUNT; ++i) {
+        if (!GameHasBoss(game, i)) continue;
         Ultimate *ultimate = &game->ultimates[i];
         if (ultimate->cooldown > 0 || ultimate->windup > 0 || ultimate->life > 0) continue;
         if (i == BOSS_IRON) {
@@ -1001,7 +1067,7 @@ static void PlanUltimates(Game *game)
         }
         ultimate->source = game->bosses[i].body[0];
         ultimate->windup = i == BOSS_IRON ? 4 : 3;
-        ultimate->cooldown = i == BOSS_IRON ? 32 : 29;
+        ultimate->cooldown = (i == BOSS_IRON ? 32 : 29) + (game->stage == CAMPAIGN_STAGES ? 0 : 8);
         game->ultimate_spacing = ULTIMATE_GAP_STEPS;
         return;
     }
@@ -1015,6 +1081,7 @@ static bool BossCanEnter(const Game *game, int index, Cell cell)
     const BossAttack *ice = &game->attacks[BOSS_FROST];
     if ((ice->windup > 0 || ice->life > 0) && AttackCovers(ice, cell)) return false;
     for (int i = 0; i < BOSS_COUNT; ++i) {
+        if (!GameHasBoss(game, i)) continue;
         const Boss *boss = &game->bosses[i];
         for (int j = 0; j < BOSS_LENGTH; ++j) {
             if (GameSameCell(boss->body[j], cell)) return false;
@@ -1073,12 +1140,16 @@ static void PlanChaseMoves(Game *game)
     }
     /* A pursuer cannot claim cells occupied or already announced by the other. */
     int first = game->bosses[0].cadence % BOSS_COUNT;
-    for (int i = 0; i < BOSS_COUNT; ++i) PlanChaseMove(game, (first + i) % BOSS_COUNT);
+    for (int i = 0; i < BOSS_COUNT; ++i) {
+        int index = (first + i) % BOSS_COUNT;
+        if (GameHasBoss(game, index)) PlanChaseMove(game, index);
+    }
 }
 
 static bool HitsBoss(const Game *game, Cell head)
 {
     for (int i = 0; i < BOSS_COUNT; ++i) {
+        if (!GameHasBoss(game, i)) continue;
         const Boss *boss = &game->bosses[i];
         if (GameSameCell(head, boss->next)) return true;
         for (int j = 0; j < BOSS_LENGTH; ++j) {
@@ -1090,6 +1161,7 @@ static bool HitsBoss(const Game *game, Cell head)
 
 static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, Tile *tile, Booster booster)
 {
+    bool finale = game->stage == CAMPAIGN_STAGES;
     AdvanceBossAttacks(game);
     if (game->ultimates[BOSS_IRON].life > 0 && GameMeteorTile(game, head)) {
         return Crash(game, head, IMPACT_FIRE);
@@ -1101,13 +1173,14 @@ static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, Til
     if (ice && !CanCrossWall(game)) return Crash(game, head, IMPACT_ICE);
     if (*tile == ROCK || ice) CrossWall(game, head, ice);
     MoveHead(game, head, direction);
-    if (GameExitOpen(game) && GameSameCell(head, game->exit)) {
+    if (finale && GameExitOpen(game) && GameSameCell(head, game->exit)) {
         game->ended = true;
         game->smooth_step = false;
         return STEP_WON;
     }
 
     for (int i = 0; i < BOSS_COUNT; ++i) {
+        if (!GameHasBoss(game, i)) continue;
         Boss *boss = &game->bosses[i];
         boss->moved = boss->next.x >= 0;
         if (boss->moved) {
@@ -1116,18 +1189,22 @@ static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, Til
             boss->body[0] = boss->next;
             boss->direction = boss->next_direction;
         }
-        boss->cadence = (boss->cadence + 1) % (i == 0 ? 5 : 4);
+        int cadence = finale ? (i == BOSS_IRON ? 5 : 4) : (i == BOSS_IRON ? 3 : 2);
+        boss->cadence = (boss->cadence + 1) % cadence;
     }
     if (game->chase_delay > 0) --game->chase_delay;
     if (*tile == CARGO || booster != BOOST_NONE) {
-        game->chase_cargo_regions |= ChaseCargoRegion(game, head);
+        if (finale) game->chase_cargo_regions |= ChaseCargoRegion(game, head);
         CollectCargo(game, tile, booster);
         if (game->length >= game->goal) {
-            game->map[game->exit.y][game->exit.x] = EXIT_DOOR;
-            move = STEP_EXIT_OPEN;
+            if (finale) {
+                game->map[game->exit.y][game->exit.x] = EXIT_DOOR;
+                move = STEP_EXIT_OPEN;
+            } else {
+                move = OpenStageExit(game);
+            }
         } else {
-            PlaceFood(game);
-            move = STEP_ATE;
+            move = PlaceFood(game) || finale ? STEP_ATE : OpenStageExit(game);
         }
     } else {
         TickChain(game);
@@ -1153,7 +1230,7 @@ Step GameStep(Game *game, Direction direction)
     game->chain_reward = false;
     game->passive_triggered = false;
     if (!InMap(game, head)) return Crash(game, head, IMPACT_WALL);
-    if (game->stage == CAMPAIGN_STAGES && HitsBoss(game, head)) return Crash(game, head, IMPACT_BOSS);
+    if (game->stage >= FROST_STAGE && HitsBoss(game, head)) return Crash(game, head, IMPACT_BOSS);
 
     Tile *tile = &game->map[head.y][head.x];
     Booster booster = GameTileBooster(*tile);
@@ -1182,7 +1259,7 @@ Step GameStep(Game *game, Direction direction)
         }
     }
 
-    if (game->stage == CAMPAIGN_STAGES) return ChaseStep(game, head, direction, move, tile, booster);
+    if (game->stage >= FROST_STAGE) return ChaseStep(game, head, direction, move, tile, booster);
     if (rock) CrossWall(game, head, false);
     MoveHead(game, head, direction);
     if (!grow) {
@@ -1192,7 +1269,7 @@ Step GameStep(Game *game, Direction direction)
 
     CollectCargo(game, tile, booster);
     if (game->stage > 0) {
-        if (game->delivered >= game->goal || !PlaceFood(game)) return OpenStageExit(game);
+        if (game->length >= game->goal || !PlaceFood(game)) return OpenStageExit(game);
         return STEP_ATE;
     }
     if (game->delivered >= game->goal) {
@@ -1228,7 +1305,7 @@ float GameInterval(const Game *game)
     float interval = starting_interval - 0.045f * (float)(game->sector - 1);
     if (game->stage > 0) interval = starting_interval - 0.025f * (float)(game->stage - 1);
     if (game->stage == CAMPAIGN_STAGES) interval = 0.32f;
-    if (game->stage == CAMPAIGN_STAGES && game->ultimates[BOSS_FROST].life > 0) interval *= 1.50f;
+    if (GameHasBoss(game, BOSS_FROST) && game->ultimates[BOSS_FROST].life > 0) interval *= 1.50f;
     Tile pace = GamePaceTile(game);
     if (pace == SLOW_ZONE) interval *= 1.32f;
     if (pace == FAST_ZONE) interval *= 0.76f;
@@ -1267,7 +1344,7 @@ bool GamePulse(Game *game)
     if (game->pulse_charges == 0 || game->pulse_left > 0 || game->ended) return false;
     --game->pulse_charges;
     game->pulse_left = GameAbilityDuration(game->pilot);
-    if (game->stage == CAMPAIGN_STAGES && game->pilot == PILOT_COIL) {
+    if (game->stage >= FROST_STAGE && game->pilot == PILOT_COIL) {
         game->chase_delay = 2;
         PlanChaseMoves(game);
     }

@@ -289,12 +289,12 @@ static void DrawSetup(const App *app)
     DisplayText(app, Local(app, "HISS & RUN", "溜之大吉"), 60, 183, app->chinese ? 78 : 79, 427,
                 (Color){255, 221, 145, 255});
     Line(64, 295, 417, 295, 1, Fade(AMBER, 0.57f));
-    Text(app, Local(app, "Four stages. One escape.", "闖過四關，再甩開魔王。"), 64, 304, 26, INK);
-    Text(app, Local(app, "Collect cargo to open each exit.", "取足貨物，再穿過金色出口。"), 64, 341, 21, MUTED);
+    Text(app, Local(app, "Grow. Then escape.", "加長蛇身，穿過出口。"), 64, 304, 26, INK);
+    Text(app, Local(app, "Bosses enter in Stage 3.", "第 3 關開始會有魔王追擊。"), 64, 341, 21, MUTED);
     DimensionField(app, 0, Local(app, "GRID WIDTH", "地圖寬度"));
     DimensionField(app, 1, Local(app, "GRID LENGTH", "地圖長度"));
     Text(app, app->invalid ? Local(app, app->notice.english, app->notice.chinese) :
-         Local(app, "Stages 1-4: 5-36 per side / Tab to switch", "第 1-4 關每邊 5-36 格 / Tab 切換"),
+         Local(app, "Starting grid: 5-36 per side / Tab to switch", "起始地圖每邊 5-36 格 / Tab 切換"),
          64, 502, 18, app->invalid ? CORAL : MUTED);
     Button(app, LAUNCH, Local(app, "Launch run", "開始任務"), true);
     Button(app, CHOOSE_OVERLAP, Local(app, "Body overlap", "蛇身可交疊"), app->body_rule == RULE_OVERLAP);
@@ -670,7 +670,7 @@ static void DrawBoard(const App *app, const GateArrow *route)
     BeginScissorMode((int)origin.x, (int)origin.y,
                      (int)((panel.width - 4) * camera.zoom), (int)((panel.height - 4) * camera.zoom));
     ArtArenaFloor(app->arena_art, board.rect, board.cell, game->stage == CAMPAIGN_STAGES);
-    if (game->stage == CAMPAIGN_STAGES) {
+    if (GameHasBoss(game, BOSS_FROST)) {
         const Ultimate *ice = &game->ultimates[BOSS_FROST];
         if (ice->windup > 0 || ice->life > 0) DrawIceAge(app, board, ice);
     }
@@ -692,10 +692,11 @@ static void DrawBoard(const App *app, const GateArrow *route)
     if (game->exit.x >= 0) {
         ArtExitDoor(app->ui_art, CenterCell(board, game->exit), board.cell * 1.08f, app->clock, GameExitOpen(game));
     }
-    if (game->stage == CAMPAIGN_STAGES) {
+    if (game->stage >= FROST_STAGE) {
         const Ultimate *magma = &game->ultimates[BOSS_IRON];
         if (magma->windup > 0 || magma->life > 0) DrawMeteorVolcano(app, board, magma);
         for (int i = 0; i < BOSS_COUNT; ++i) {
+            if (!GameHasBoss(game, i)) continue;
             const BossAttack *attack = &game->attacks[i];
             if (attack->windup == 0 && attack->life == 0) continue;
             for (int j = 0; j < attack->count; ++j) {
@@ -704,12 +705,15 @@ static void DrawBoard(const App *app, const GateArrow *route)
             }
         }
         for (int i = 0; i < BOSS_COUNT; ++i) {
+            if (!GameHasBoss(game, i)) continue;
             Cell next = game->bosses[i].next;
             if (!game->ended && next.x >= 0) {
                 ArtBossWarning(CenterCell(board, next), board.cell, app->clock, BossAccent(i));
             }
         }
-        for (int i = 0; i < BOSS_COUNT; ++i) DrawBoss(app, board, i);
+        for (int i = 0; i < BOSS_COUNT; ++i) {
+            if (GameHasBoss(game, i)) DrawBoss(app, board, i);
+        }
     }
     DrawSnake(app, board);
     if (app->wall_feedback_left > 0) {
@@ -749,8 +753,9 @@ static void DrawBossSidebar(const App *app, float x, float width)
 {
     const Game *game = &app->game;
     for (int i = 0; i < BOSS_COUNT; ++i) {
+        if (!GameHasBoss(game, i)) continue;
         const Boss *boss = &game->bosses[i];
-        float y = 246 + i * 72;
+        float y = game->stage == CAMPAIGN_STAGES ? 246 + i * 72 : 265;
         Color accent = BossAccent(i);
         ArtBossHead(app->boss_art, i, WEST, (Vector2){x + 20, y + 10}, 20, accent, app->clock);
         DisplayText(app, i == BOSS_IRON ? Local(app, "Magma Tyrant", "熔獄") :
@@ -810,7 +815,7 @@ static void DrawBossSidebar(const App *app, float x, float width)
     } else if (!open) {
         FitText(app, Local(app, "Collect cargo to grow.", "取貨可加長蛇身。"), inner, 541, 16, available, INK);
     }
-    FitText(app, Local(app, "Marks show their next moves.", "驚嘆號標示雙蛇下一步。"),
+    FitText(app, Local(app, "Marks show the next move.", "驚嘆號標示下一步。"),
             inner, 570, 16, available, MUTED);
     FitText(app, TextFormat(Local(app, "Space: %s", "空白鍵：%s"), AbilityName(app, game->pilot)),
             inner, 599, 17, available, energy);
@@ -833,15 +838,15 @@ static void DrawSidebar(const App *app)
         DrawMeter(x + i * stage_step, 184, stage_step - 4, 1, i < game->stage ? StageColor(i + 1) : EDGE);
     }
     Line(x, 205, x + width, 205, 1, EDGE);
-    if (game->stage == CAMPAIGN_STAGES) {
+    if (game->stage >= FROST_STAGE) {
         DrawBossSidebar(app, x, width);
         return;
     }
-    Mono(app, Local(app, "CARGO DELIVERED", "已送達貨物"), x, 222, 16, MUTED);
-    Mono(app, TextFormat("%02d", game->delivered), x, 240, 42, INK);
+    Mono(app, Local(app, "SNAKE LENGTH", "蛇身長度"), x, 222, 16, MUTED);
+    Mono(app, TextFormat("%02d", game->length), x, 240, 42, INK);
     Mono(app, TextFormat("/ %02d", game->goal), x + 60, 256, 21, MUTED);
-    DrawMeter(x, 290, width, (float)game->delivered / (float)game->goal, accent);
-    Mono(app, TextFormat(Local(app, "LENGTH %02d", "長度 %02d"), game->length), x, 307, 15, MUTED);
+    DrawMeter(x, 290, width, GameExitOpen(game) ? 1 : (float)game->length / game->goal, accent);
+    Mono(app, TextFormat(Local(app, "CARGO %02d", "貨物 %02d"), game->delivered), x, 307, 15, MUTED);
     Mono(app, TextFormat(Local(app, "SHIELDS %02d", "護盾 %02d"), game->lives),
          x + width / 2, 307, 15, game->lives ? MINT : MUTED);
     Line(x, 335, x + width, 335, 1, EDGE);
