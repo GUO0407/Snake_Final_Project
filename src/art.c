@@ -264,14 +264,24 @@ static Vector2 BossPoint(Vector2 center, Vector2 forward, float radius, float x,
 
 void ArtBossHead(Texture2D atlas, int boss, Direction direction, Vector2 center, float radius, Color edge)
 {
+    const Vector2 forward = Forward(direction);
     if (IsTextureValid(atlas)) {
-        DrawCircleGradient((int)center.x, (int)center.y, radius * 1.74f,
-                           Fade(edge, 0.50f), Fade(edge, 0));
+        DrawCircleGradient((int)center.x, (int)center.y, radius * 1.61f,
+                           Fade(BLACK, 0.70f), Fade(BLACK, 0));
         AtlasSprite(atlas, AtlasCell(atlas, boss, 0, 2, 1), center,
                     radius * 3.42f, direction * 90.0f - 90, WHITE);
+        /* The glints sit on the eyes baked into the two original head sprites. */
+        bool magma = boss == BOSS_IRON;
+        Color glow = magma ? (Color){255, 147, 48, 255} : (Color){130, 229, 255, 255};
+        Color highlight = magma ? (Color){255, 222, 144, 255} : (Color){223, 252, 255, 255};
+        for (int side = -1; side <= 1; side += 2) {
+            Vector2 eye = BossPoint(center, forward, radius, magma ? 0.62f : 0.48f,
+                                    side * (magma ? 0.49f : 0.35f));
+            DrawCircleGradient((int)eye.x, (int)eye.y, radius * 0.22f, Fade(glow, 0.48f), Fade(glow, 0));
+            DrawCircleV(eye, fmaxf(0.75f, radius * 0.075f), highlight);
+        }
         return;
     }
-    const Vector2 forward = Forward(direction);
     const Color shadow = {27, 14, 26, 255};
     const Color steel = ColorLerp(shadow, edge, 0.30f);
     const Color ember = {255, 176, 83, 255};

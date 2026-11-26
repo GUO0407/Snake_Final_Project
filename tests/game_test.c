@@ -792,6 +792,7 @@ static void PrepareAttackFixture(Game *game, Spawn iron, Spawn frost)
     game->bosses[BOSS_FROST].spawn = (Spawn){{2, 4}, EAST};
     game->pulse_left = 0;
     game->chase_delay = 0;
+    game->ultimate_spacing = 0;
     HoldAttacks(game);
 }
 
@@ -864,24 +865,33 @@ static void TestUltimates(void)
     Game game = {0};
     assert(GameStartCampaign(&game, 8, 7, PILOT_AEGIS, RULE_OVERLAP));
     PlayToChase(&game, NULL);
-    PrepareAttackFixture(&game, (Spawn){{22, 3}, WEST}, (Spawn){{24, 15}, WEST});
+    assert(game.ultimates[BOSS_IRON].cooldown - game.ultimates[BOSS_FROST].cooldown == ULTIMATE_GAP_STEPS);
+    PrepareAttackFixture(&game, (Spawn){{28, 1}, WEST}, (Spawn){{28, 18}, WEST});
     game.exit = (Cell){CHASE_WIDTH - 1, 11};
     game.map[11][CHASE_WIDTH - 1] = EXIT_DOOR;
     game.map[10][25] = GATE;
     PutPlayer(&game, (Spawn){{7, 10}, EAST});
     Ultimate *ice = &game.ultimates[BOSS_FROST];
     Ultimate *magma = &game.ultimates[BOSS_IRON];
-    ice->cooldown = magma->cooldown = 0;
+    ice->cooldown = 0;
+    magma->cooldown = 2;
     float base = GameInterval(&game);
     assert(GameStep(&game, EAST) == STEP_MOVED);
-    assert(ice->windup == 3 && magma->windup == 4 && game.meteor_count == METEOR_COUNT);
+    assert(ice->windup == 3 && magma->windup == 0 && game.meteor_count == 0);
+    for (int elapsed = 1; elapsed < ULTIMATE_GAP_STEPS; ++elapsed) {
+        assert(GameStep(&game, EAST) == STEP_MOVED && magma->windup == 0);
+        if (elapsed == 3) {
+            assert(ice->life == ICE_AGE_STEPS && fabsf(GameInterval(&game) - base * 1.50f) < 0.0001f);
+        }
+    }
+    assert(GameStep(&game, EAST) == STEP_MOVED);
+    assert(ice->windup == 0 && magma->windup == 4 && game.meteor_count == METEOR_COUNT);
     assert(!GameMeteorTile(&game, game.exit) && !GameMeteorTile(&game, (Cell){25, 10}));
     for (int i = 0; i < game.meteor_count; ++i) {
         assert(GameMeteorTile(&game, game.meteors[i]));
         for (int j = 0; j < i; ++j) assert(GameDistance(game.meteors[i], game.meteors[j]) >= 6);
     }
     for (int i = 0; i < 3; ++i) assert(GameStep(&game, EAST) == STEP_MOVED);
-    assert(ice->life == ICE_AGE_STEPS && fabsf(GameInterval(&game) - base * 1.50f) < 0.0001f);
     assert(magma->windup == 1 && magma->life == 0);
     Cell target = game.meteors[0];
     Spawn approach = target.y >= 3 ? (Spawn){{target.x, target.y - 1}, SOUTH} :
@@ -891,9 +901,15 @@ static void TestUltimates(void)
     assert(GamePulse(&game));
     assert(GameStep(&game, approach.direction) == STEP_RESCUED && game.last_impact == IMPACT_FIRE);
     assert(game.lives == shields - 1 && game.recoil_left == 0);
-    assert(game.meteor_count == 0 && game.ultimates[BOSS_FROST].life == 0);
+    assert(game.meteor_count == 0 && ice->life == 0 && game.ultimate_spacing == 0);
+
+    PrepareAttackFixture(&game, (Spawn){{28, 1}, WEST}, (Spawn){{28, 18}, WEST});
+    PutPlayer(&game, (Spawn){{7, 10}, EAST});
+    ice->cooldown = magma->cooldown = 0;
+    assert(GameStep(&game, EAST) == STEP_MOVED);
+    assert(magma->windup == 4 && ice->windup == 0 && game.ultimate_spacing == ULTIMATE_GAP_STEPS);
     GameDestroy(&game);
-    puts("PASS: Ice Age slows the arena, meteor zones are separated, and Stonebreaker is vulnerable to magma");
+    puts("PASS: staggered Viper ultimates, Ice Age slowdown, separated meteors, and Stonebreaker magma vulnerability");
 }
 
 int main(void)

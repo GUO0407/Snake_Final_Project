@@ -446,15 +446,16 @@ static void DrawBoss(const App *app, BoardView board, int index)
                                      prev.y + (next.y - prev.y) * app->phase} : next;
     }
     const SerpentSkin skin = index == BOSS_IRON ? SKIN_MAGMA : SKIN_FROST;
+    const Color scales = index == BOSS_IRON ? (Color){220, 172, 153, 255} : (Color){174, 206, 235, 255};
     for (int i = BOSS_LENGTH - 1; i > 0; --i) {
         Vector2 rear = i + 1 < BOSS_LENGTH ? parts[i + 1] : parts[i];
+        float front_width = i == 1 ? 0.54f : (0.90f - (i - 0.5f) * 0.14f);
         DrawBodyPiece(app, skin, size, rear, parts[i], parts[i - 1],
-                      size * (0.90f - (i + 0.5f) * 0.14f), size * (0.90f - (i - 0.5f) * 0.14f),
-                      i == 1, WHITE);
+                      size * (0.90f - (i + 0.5f) * 0.14f), size * front_width, i == 1, scales);
     }
     const BossAttack *attack = &app->game.attacks[index];
     Direction facing = index == BOSS_IRON && attack->windup > 0 ? attack->direction : boss->direction;
-    ArtBossHead(app->boss_art, index, facing, parts[0], size * 0.33f, trim);
+    ArtBossHead(app->boss_art, index, facing, parts[0], size * 0.39f, trim);
 }
 
 static Color FlashColor(Flash flash)

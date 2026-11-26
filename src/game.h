@@ -10,7 +10,8 @@ enum {
     BOSS_IRON = 0, BOSS_FROST = 1, BOSS_COUNT = 2, BOSS_LENGTH = 3,
     CHASE_WIDTH = 30, CHASE_HEIGHT = 20, CHASE_MIN_ROUTE = 22,
     ATTACK_CELLS = 5, ATTACK_WINDUP = 2, METEOR_COUNT = 3,
-    ICE_WALL_STEPS = 8, ICE_AGE_STEPS = 11, MAGMA_STEPS = 6, TERRAIN_CHARGE_STEPS = 3
+    ICE_WALL_STEPS = 8, ICE_AGE_STEPS = 11, MAGMA_STEPS = 6, ULTIMATE_GAP_STEPS = 6,
+    TERRAIN_CHARGE_STEPS = 3
 };
 
 typedef struct { int x, y; } Cell;
@@ -62,7 +63,7 @@ typedef struct {
     Spawn spawn;
     Boss bosses[BOSS_COUNT];
     int delivered, goal, lives, sector, rocks, pulse_charges;
-    int stage, cleared_cargo, chase_delay;
+    int stage, cleared_cargo, chase_delay, ultimate_spacing;
     int chain_count, chain_left;
     int pilot_charge_sector;
     float speed_left, pulse_left, recoil_left;

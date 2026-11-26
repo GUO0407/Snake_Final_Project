@@ -169,6 +169,7 @@ static void ResetChase(Game *game)
 {
     PlaceSnake(game);
     game->chase_delay = 0;
+    game->ultimate_spacing = 0;
     for (int i = 0; i < BOSS_COUNT; ++i) {
         Boss *boss = &game->bosses[i];
         Spawn spawn = boss->spawn;
@@ -176,8 +177,8 @@ static void ResetChase(Game *game)
         for (int j = 0; j < BOSS_LENGTH; ++j) boss->body[j] = SpawnCell(spawn, -j);
         game->attacks[i] = (BossAttack){.cooldown = 5 + i * 2};
     }
-    game->ultimates[BOSS_IRON] = (Ultimate){.cooldown = 14};
     game->ultimates[BOSS_FROST] = (Ultimate){.cooldown = 10};
+    game->ultimates[BOSS_IRON] = (Ultimate){.cooldown = 10 + ULTIMATE_GAP_STEPS};
     game->meteor_count = 0;
     game->smooth_step = false;
 }
@@ -826,6 +827,7 @@ static void PlanBossAttacks(Game *game)
 
 static void AdvanceBossAttacks(Game *game)
 {
+    if (game->chase_delay == 0 && game->ultimate_spacing > 0) --game->ultimate_spacing;
     for (int i = 0; i < BOSS_COUNT; ++i) {
         BossAttack *attack = &game->attacks[i];
         if (attack->cooldown > 0) --attack->cooldown;
@@ -887,7 +889,8 @@ static void ScatterMeteors(Game *game, Cell player)
 
 static void PlanUltimates(Game *game)
 {
-    if (game->chase_delay > 0) return;
+    /* Space the callouts even when two independent cooldowns become ready together. */
+    if (game->chase_delay > 0 || game->ultimate_spacing > 0) return;
     for (int i = 0; i < BOSS_COUNT; ++i) {
         Ultimate *ultimate = &game->ultimates[i];
         if (ultimate->cooldown > 0 || ultimate->windup > 0 || ultimate->life > 0) continue;
@@ -898,6 +901,8 @@ static void PlanUltimates(Game *game)
         ultimate->source = game->bosses[i].body[0];
         ultimate->windup = i == BOSS_IRON ? 4 : 3;
         ultimate->cooldown = i == BOSS_IRON ? 32 : 29;
+        game->ultimate_spacing = ULTIMATE_GAP_STEPS;
+        return;
     }
 }
 

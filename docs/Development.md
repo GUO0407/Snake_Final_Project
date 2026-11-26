@@ -39,6 +39,7 @@ Codex helped generate and revise C11 code for the game model and collisions, hea
 | Title, arena and pilot refresh | Renamed the game Hiss & Run / 溜之大吉. Added realistic portraits, animated booster reveals, arena and interface materials, a spreading Ice Age effect, Stonebreaker and Light Phase. | `assets/`, `src/game.c`, `src/view.c`, `src/art.c`, `src/audio.c` and the wall ability tests. |
 | Action and control audio | Built separate material impacts, door and victory cues, three booster signatures, separate terrain entries and steps, and a layered Stonebreaker recoil. Control clicks use mechanical contact and release transients. | `scripts/make_action_audio.py`, `assets/audio/action/`, `src/audio.c` and `src/app.c`. |
 | Serpent, portal and window finish | Added textured curved bodies for all three pilots and both Vipers. Replaced the portal, two cargo pods and all three booster props. Styled the Win32 window frame and added local voice loading for the two boss callouts. | `src/art.c`, `src/view.c`, `src/desktop_input.c`, `src/audio.c` and the new sprite atlases. |
+| Viper timing and silhouettes | Set a shared minimum gap between ultimate windups. Refined the Vipers' silhouettes using narrower necks, brighter eye highlights, and slightly darker body scales. | `src/game.c`, `src/art.c`, `src/view.c` and the ultimate timing test. |
 
 ## Hiss & Run art prompts
 
