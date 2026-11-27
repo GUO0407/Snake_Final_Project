@@ -762,6 +762,7 @@ static void DrawBossSidebar(const App *app, float x, float width)
                     Local(app, "Glacier Wraith", "霜魘"), x + 54, y - 8, 21, width - 54, INK);
         const BossAttack *attack = &game->attacks[i];
         const char *status = boss->next.x < 0 ? Local(app, "HOLDING", "暫停追擊") :
+                             boss->turning_back ? Local(app, "TURNING BACK", "換向中") :
                              boss->intercepting ? Local(app, "CUTTING AHEAD", "提前攔截") :
                              Local(app, "PURSUING", "追蹤中");
         Color signal = boss->next.x < 0 ? MUTED : accent;

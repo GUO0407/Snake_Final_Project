@@ -1073,22 +1073,84 @@ static void PlanUltimates(Game *game)
     }
 }
 
-static bool BossCanEnter(const Game *game, int index, Cell cell)
+static bool BossCanEnter(const Game *game, int index, const Cell body[BOSS_LENGTH], Cell cell)
 {
     if (!InMap(game, cell)) return false;
     Tile tile = game->map[cell.y][cell.x];
     if (tile == ROCK || tile == GATE || tile == EXIT_DOOR || tile == LOCKED_EXIT) return false;
     const BossAttack *ice = &game->attacks[BOSS_FROST];
     if ((ice->windup > 0 || ice->life > 0) && AttackCovers(ice, cell)) return false;
+    /* The tail vacates during this move. Other occupied cells remain solid. */
+    for (int j = 0; j < BOSS_LENGTH - 1; ++j) {
+        if (GameSameCell(body[j], cell)) return false;
+    }
     for (int i = 0; i < BOSS_COUNT; ++i) {
-        if (!GameHasBoss(game, i)) continue;
+        if (i == index || !GameHasBoss(game, i)) continue;
         const Boss *boss = &game->bosses[i];
         for (int j = 0; j < BOSS_LENGTH; ++j) {
             if (GameSameCell(boss->body[j], cell)) return false;
         }
-        if (i != index && GameSameCell(boss->next, cell)) return false;
+        if (GameSameCell(boss->next, cell)) return false;
     }
     return true;
+}
+
+static void PreviewBossStep(Cell moved[BOSS_LENGTH], const Cell body[BOSS_LENGTH], Cell head)
+{
+    moved[0] = head;
+    memcpy(moved + 1, body, (BOSS_LENGTH - 1) * sizeof *body);
+}
+
+static int BossEscapeDepth(const Game *game, int index, const Cell body[BOSS_LENGTH], Direction facing,
+                           int remaining)
+{
+    if (remaining == 0) return 0;
+    int longest = 0;
+    for (Direction turn = NORTH; turn <= WEST; ++turn) {
+        if (!GameCanTurn(facing, turn)) continue;
+        Cell next = NextCell(body[0], turn);
+        if (!BossCanEnter(game, index, body, next)) continue;
+        Cell moved[BOSS_LENGTH];
+        PreviewBossStep(moved, body, next);
+        int depth = 1 + BossEscapeDepth(game, index, moved, turn, remaining - 1);
+        if (depth == remaining) return depth;
+        if (depth > longest) longest = depth;
+    }
+    return longest;
+}
+
+static Direction PickChaseTurn(const Game *game, int index, const Cell body[BOSS_LENGTH], Direction facing,
+                               Cell aim, Cell player, int *room)
+{
+    int depths[4] = {-1, -1, -1, -1};
+    int scores[4] = {0};
+    int best_score = 0;
+    *room = -1;
+    for (Direction turn = NORTH; turn <= WEST; ++turn) {
+        if (!GameCanTurn(facing, turn)) continue;
+        Cell cell = NextCell(body[0], turn);
+        if (!BossCanEnter(game, index, body, cell)) continue;
+        Cell moved[BOSS_LENGTH];
+        PreviewBossStep(moved, body, cell);
+        int depth = BossEscapeDepth(game, index, moved, turn, 2);
+        int score = -3 * GameDistance(cell, aim) - GameDistance(cell, player) + (turn == facing);
+        depths[turn] = depth;
+        scores[turn] = score;
+        if (depth > *room || (depth == *room && score > best_score)) {
+            *room = depth;
+            best_score = score;
+        }
+    }
+    if (*room < 0) return facing;
+    int eligible = 0;
+    Direction chosen = facing;
+    /* Give escape room priority, then keep the variation among equally safe turns. */
+    for (Direction turn = NORTH; turn <= WEST; ++turn) {
+        if (depths[turn] == *room && scores[turn] >= best_score - 3 && RandomBelow(++eligible) == 0) {
+            chosen = turn;
+        }
+    }
+    return chosen;
 }
 
 static void PlanChaseMove(Game *game, int index)
@@ -1107,29 +1169,28 @@ static void PlanChaseMove(Game *game, int index)
         }
     }
 
-    int scores[4] = {-1000, -1000, -1000, -1000};
-    int best = -1000;
-    for (Direction turn = NORTH; turn <= WEST; ++turn) {
-        if (!GameCanTurn(boss->direction, turn)) continue;
-        Cell cell = NextCell(boss->body[0], turn);
-        if (!BossCanEnter(game, index, cell)) continue;
-        int score = -3 * GameDistance(cell, aim) - GameDistance(cell, player) + (turn == boss->direction);
-        for (Direction escape = NORTH; escape <= WEST; ++escape) {
-            if (GameCanTurn(turn, escape) && BossCanEnter(game, index, NextCell(cell, escape))) ++score;
-        }
-        scores[turn] = score;
-        if (score > best) best = score;
-    }
-    if (best == -1000) return;
-    int eligible = 0;
-    /* Choose among similarly good turns and commit before the player's next step. */
-    for (Direction turn = NORTH; turn <= WEST; ++turn) {
-        if (scores[turn] >= best - 3 && RandomBelow(++eligible) == 0) {
-            boss->next_direction = turn;
-            boss->next = NextCell(boss->body[0], turn);
+    int room;
+    Direction turn = PickChaseTurn(game, index, boss->body, boss->direction, aim, player, &room);
+    Cell head = boss->body[0];
+    if (room <= 0) {
+        Cell reversed[BOSS_LENGTH];
+        for (int i = 0; i < BOSS_LENGTH; ++i) reversed[i] = boss->body[BOSS_LENGTH - 1 - i];
+        Cell tail = reversed[0], adjacent = reversed[1];
+        Direction facing = tail.x != adjacent.x ? (tail.x < adjacent.x ? WEST : EAST) :
+                                                 (tail.y < adjacent.y ? NORTH : SOUTH);
+        int reverse_room;
+        Direction retreat = PickChaseTurn(game, index, reversed, facing, aim, player, &reverse_room);
+        if (reverse_room > room) {
+            boss->turning_back = true;
+            head = tail;
+            turn = retreat;
+            room = reverse_room;
         }
     }
-    boss->intercepting = !GameSameCell(aim, player);
+    if (room < 0) return;
+    boss->next_direction = turn;
+    boss->next = NextCell(head, turn);
+    boss->intercepting = !boss->turning_back && !GameSameCell(aim, player);
 }
 
 static void PlanChaseMoves(Game *game)
@@ -1137,6 +1198,7 @@ static void PlanChaseMoves(Game *game)
     for (int i = 0; i < BOSS_COUNT; ++i) {
         game->bosses[i].next = (Cell){-1, -1};
         game->bosses[i].intercepting = false;
+        game->bosses[i].turning_back = false;
     }
     /* A pursuer cannot claim cells occupied or already announced by the other. */
     int first = game->bosses[0].cadence % BOSS_COUNT;
@@ -1184,6 +1246,14 @@ static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, Til
         Boss *boss = &game->bosses[i];
         boss->moved = boss->next.x >= 0;
         if (boss->moved) {
+            if (boss->turning_back) {
+                /* Swap head and tail on the board before taking the warned retreat step. */
+                for (int j = 0; j < BOSS_LENGTH / 2; ++j) {
+                    Cell part = boss->body[j];
+                    boss->body[j] = boss->body[BOSS_LENGTH - 1 - j];
+                    boss->body[BOSS_LENGTH - 1 - j] = part;
+                }
+            }
             boss->old_tail = boss->body[BOSS_LENGTH - 1];
             for (int j = BOSS_LENGTH - 1; j > 0; --j) boss->body[j] = boss->body[j - 1];
             boss->body[0] = boss->next;

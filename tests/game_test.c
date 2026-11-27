@@ -856,6 +856,75 @@ static void TestBossBodyCollisions(void)
     puts("PASS: both six-segment Vipers and their committed moves are lethal in both body modes");
 }
 
+static void TestBossEscape(void)
+{
+    Game game = {0};
+    const struct {
+        int stage, index;
+        Direction facing;
+        Cell body[BOSS_LENGTH], blocked[2];
+        Tile blockers[2];
+    } cases[] = {
+        {FROST_STAGE, BOSS_FROST, WEST, {{9, 9}, {10, 9}, {10, 10}, {9, 10}, {8, 10}, {8, 9}},
+         {{9, 8}, {0, 0}}, {GATE, FLOOR}},
+        {MAGMA_STAGE, BOSS_IRON, NORTH, {{4, 8}, {4, 9}, {3, 9}, {3, 8}, {3, 7}, {3, 6}},
+         {{4, 7}, {5, 8}}, {ROCK, ROCK}},
+        {CAMPAIGN_STAGES, BOSS_IRON, EAST, {{5, 9}, {4, 9}, {4, 10}, {5, 10}, {5, 11}, {5, 12}},
+         {{5, 8}, {6, 9}}, {ROCK, ROCK}}
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        assert(GameStartCampaign(&game, 16, 12, PILOT_COIL, RULE_CLASSIC));
+        game.stage = cases[i].stage;
+        game.ended = true;
+        GameRetryStage(&game);
+        HoldAttacks(&game);
+        for (int j = 0; j < game.width * game.height; ++j) game.tiles[j] = FLOOR;
+        if (game.stage == CAMPAIGN_STAGES) {
+            game.bosses[BOSS_FROST] = ChaseFixture((Spawn){{24, 14}, WEST});
+        }
+        int index = cases[i].index;
+        Boss *boss = &game.bosses[index];
+        boss->direction = cases[i].facing;
+        boss->cadence = 0;
+        for (int j = 0; j < BOSS_LENGTH; ++j) boss->body[j] = cases[i].body[j];
+        for (int j = 0; j < 2; ++j) {
+            Cell cell = cases[i].blocked[j];
+            game.map[cell.y][cell.x] = cases[i].blockers[j];
+        }
+        game.chase_delay = 0;
+        PutPlayer(&game, (Spawn){{8, 2}, EAST});
+        assert(GameStep(&game, EAST) == STEP_MOVED && boss->next.x >= 0);
+        Cell warned = boss->next;
+        bool retreat = game.stage != FROST_STAGE;
+        assert(boss->turning_back == retreat);
+        if (retreat) {
+            assert(GameDistance(warned, cases[i].body[BOSS_LENGTH - 1]) == 1);
+        } else {
+            assert(GameSameCell(warned, cases[i].body[BOSS_LENGTH - 1]));
+        }
+        assert(GameStep(&game, EAST) == STEP_MOVED && GameSameCell(boss->body[0], warned));
+        for (int j = 1; j < BOSS_LENGTH; ++j) {
+            int previous = retreat ? BOSS_LENGTH - j : j - 1;
+            assert(GameSameCell(boss->body[j], cases[i].body[previous]));
+        }
+    }
+
+    assert(GameStartCampaign(&game, 16, 12, PILOT_COIL, RULE_CLASSIC));
+    game.stage = MAGMA_STAGE;
+    game.ended = true;
+    GameRetryStage(&game);
+    HoldAttacks(&game);
+    for (int i = 0; i < game.width * game.height; ++i) game.tiles[i] = FLOOR;
+    game.bosses[BOSS_IRON] = ChaseFixture((Spawn){{8, 8}, EAST});
+    game.chase_delay = 0;
+    game.map[7][9] = game.map[9][9] = game.map[8][10] = game.map[9][8] = ROCK;
+    PutPlayer(&game, (Spawn){{13, 7}, SOUTH});
+    assert(GameStep(&game, SOUTH) == STEP_MOVED);
+    assert(GameSameCell(game.bosses[BOSS_IRON].next, (Cell){8, 7}));
+    GameDestroy(&game);
+    puts("PASS: Vipers avoid a dead end and escape all three reproduced body traps while keeping six cells");
+}
+
 static void TestChaseLengthGoal(void)
 {
     Game game = {0};
@@ -1144,6 +1213,7 @@ int main(void)
     TestEarlyLengthGoal();
     TestChase();
     TestBossBodyCollisions();
+    TestBossEscape();
     TestChaseLengthGoal();
     TestChaseCargoSpacing();
     TestSoloBosses();

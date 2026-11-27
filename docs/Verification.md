@@ -108,6 +108,12 @@ The campaign checks the targets of 6, 7, 8, 9 and 7 segments, including actual l
 
 The native fixture captured the current length and goal in all five stages. The Traditional Chinese solo screens show the correct boss portrait and arena sprite. The English Stage 4 screen confirms the localized target and boss name. See the `dist/evidence/campaign-stage-*.png` captures.
 
+## Boss escape routes
+
+The core suite reproduces the Stage 3 portal trap and the Stage 4 and 5 rock traps. It checks the warned escape cell, the tail handoff during a retreat, the full six-cell body after movement and a separate dead-end avoidance case. Existing tests preserve lethal contact and distinct boss destinations.
+
+An additional native simulation sampled 400 seeds per pursuit stage with up to 280 movement steps per run. None reproduced a continuous 24-step lock caused by the boss's own body and fixed obstacles.
+
 ## Live-change rehearsal
 
 A fresh native link succeeded with the campaign `starting_interval` changed from `0.36f` to `0.48f` in a temporary copy of the model. A diagnostic build printed both expected intervals. The release uses `0.36f` for Stage 1. See the live-change section in the [walkthrough script](Walkthrough.md).

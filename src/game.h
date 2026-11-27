@@ -39,7 +39,7 @@ typedef struct {
     Cell body[BOSS_LENGTH], old_tail, next;
     Direction direction, next_direction;
     int cadence;
-    bool moved, intercepting;
+    bool moved, intercepting, turning_back;
 } Boss;
 
 typedef struct {
