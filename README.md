@@ -114,11 +114,30 @@ English is the first-launch default. Choose Traditional Chinese in the header to
 
 ## Use of Generative AI  (required)
 
-I designed and wrote the initial C11 scaffold for Hiss & Run, including the board and snake state, basic movement and collision rules, and the game lifecycle. I used OpenAI Codex to review the code I wrote.
+### My work and Codex code review
 
-I also used Codex to generate and revise parts of the C11 implementation, including collision handling, memory allocation and cleanup, randomized item placement, and booster effects. Codex generated code for the Raylib app and assisted with features such as relay gates, cargo chains, boss behavior, and audio cues. It also helped prepare the Windows and browser builds and draft the README and recording scripts.
+I designed and wrote the initial C11 scaffold for Hiss & Run and used OpenAI Codex to review the code I wrote.
 
-I used a generative image tool to create game assets, including snake and Viper textures, arena tiles, props, elemental effects, and the metal Viper badge. [Development record and art prompts](docs/Development.md)
+- **Game structure and rules.** I defined the grid, the snake's position, body and direction, and the basic rules for stepping, turning, growing, and checking boundary and self-collisions. I set up the board and body data structures, the interfaces for starting, advancing and ending a game, and the rules for placing and collecting cargo.
+- **Playable game and input.** I worked on the speed, shrink, and extra-life boosters and on the Raylib app's interface, audio, controls, persistence, sector progression, and braking. I also worked on keeping Windows text composition out of the game window and using physical key codes for browser controls.
+- **Campaign and pilots.** I added the five-stage campaign with cargo goals, walk-in exits, retries, and an early boss duel with armor and a tail weak point. I then worked on the 16 × 11 Iron Viper chase and the 24 × 16 Twin Vipers arena with randomized starts and reserved launch lanes. I also worked on distinct Space abilities and recharge traits for the three pilots, the two-step warp preview, and updates to the bilingual interface, audio, font subset, and recording scripts.
+- **Builds and submission.** I set up the pinned Raylib and Emscripten tools, prepared reproducible builds and upload archives, and worked on the English README, timed recording scripts, live-edit steps, and rubric checks.
+
+### Codex-assisted implementation
+
+Codex generated and revised portions of the C11 game model, collision handling, heap allocation and cleanup, and randomized item placement. It helped implement the boosters and generated Raylib code. It also helped prepare builds and draft submission materials.
+
+- **Movement and rules.** Codex assisted with smoothing movement between grid steps, adding fast and slow strips, choosing between Classic self-collision and body overlap, adding paired gates and heading cues, and implementing cargo chains and pilot recharge effects.
+- **Campaign and boss logic.** Codex assisted with the 30 × 20 finale, timed fire and ice attacks, Ice Age and Meteor Volcano, and the victory rematch. It helped preserve a minimum 22-move finish route, place later pickups across quadrants while accounting for warp shortcuts, and add solo pursuits for Glacier Wraith and Magma Tyrant. It also helped refine boss collision, attack spacing, and escape behavior when a boss is cornered.
+- **Interface and localization.** Codex helped improve text size and contrast, add resize and full-screen behavior, move pause controls to the footer, and make more room for the board by compacting the HUD. It also assisted with booster previews, Traditional Chinese text, bilingual fonts, pilot and Viper names, and the native Windows frame.
+- **Audio and effects.** Codex assisted with separate control clicks, terrain entry and step sounds, material impacts, door and victory cues, booster sounds, and Stonebreaker recoil. It also helped integrate the Japanese boss callouts and their elemental sound effects. The bundled elemental audio can be regenerated with `scripts/make_element_audio.py`, which uses NumPy, `pyopenjtalk-plus`, and the NIT ATR503 M001 HTS voice.
+- **Assignment and documentation.** Codex helped review the assignment and README template, identify the discrepancy in walkthrough duration, and draft the walkthrough and submission materials.
+
+### AI-generated game art
+
+I used a generative image tool to create PNG assets for the pilot heads, Vipers, serpent scales, arena tiles, glacial ice, interface surfaces, cargo pods, portal, and booster props. The tool also generated the metal Viper badge used in the header and window icon and the elemental atlas containing ice crystals, a lava pool, and a meteor. The game uses the scale textures on curved body segments and renders animated light, ice, dust, and booster effects over the artwork.
+
+The development record lists the relevant source files, verification checks, and original art prompts. [Development record and art prompts](docs/Development.md)
 
 ## Notes
 
