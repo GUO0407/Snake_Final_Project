@@ -10,6 +10,7 @@ try {
     $scratch = Join-Path $root 'build'
     New-Item -ItemType Directory -Force -Path $scratch | Out-Null
     $warnings = @('-std=c11', '-Wall', '-Wextra', '-Wpedantic', '-Werror')
+    # The game model tests run with GCC alone, before the graphics and web tools are needed.
     if ($Target -eq 'Test') {
         $test = Join-Path $scratch 'game_test.exe'
         & gcc @warnings -Isrc src/game.c tests/game_test.c -o $test
@@ -22,6 +23,7 @@ try {
     $tools = Join-Path $root '.tools'
     $raylibRoot = Join-Path $tools 'raylib-5.5'
     $raylib = Join-Path $raylibRoot 'src'
+    # Keep the packaged builds on the same Raylib release and verify the archive before extracting it.
     if (!(Test-Path -LiteralPath (Join-Path $raylib 'raylib.h'))) {
         $archive = Join-Path $tools 'raylib.zip'
         $sha256 = '00E8A7C85F7A5221E56EE8E4E1C6642B773EAE73D29379A91C8AC5149E803F42'
@@ -47,6 +49,7 @@ try {
         $exe = Join-Path $out 'HissAndRun.exe'
         & gcc @warnings -O2 -I $raylib @gameSources $lib -lopengl32 -lgdi32 -lwinmm -limm32 -ldwmapi -static-libgcc -mwindows -o $exe
         if ($LASTEXITCODE -ne 0) { throw 'Windows game build failed.' }
+        # Keep assets beside the executable, where the desktop asset loader looks for them.
         Copy-Item -LiteralPath assets -Destination $out -Recurse -Force
         $packageFiles = @($exe, (Join-Path $out 'assets'))
         $package = Join-Path $root 'dist/HissAndRun-Windows.zip'
@@ -75,6 +78,7 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "Web compile failed for $source." }
             $objects += $object
         }
+        # Preload the same assets into the browser's virtual filesystem and insert the custom shell.
         & emcc -O2 @webDefines @webOptions -I $raylib -I $includes @raylibSources @objects `
             --preload-file 'assets@/assets' --shell-file web/shell.html -o $entry
         if ($LASTEXITCODE -ne 0) { throw 'HTML5 game link failed.' }
@@ -82,6 +86,7 @@ try {
             ForEach-Object { Join-Path $out $_ })
         $package = Join-Path $root 'dist/HissAndRun-HTML5.zip'
     }
+    # Include Raylib's license in either archive along with the platform's runtime files.
     $license = Join-Path $out 'raylib-LICENSE.txt'
     Copy-Item -LiteralPath (Join-Path $raylibRoot 'LICENSE') -Destination $license -Force
     $packageFiles += $license

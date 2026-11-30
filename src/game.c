@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Discard the uneven end of the random range so every result has the same chance. */
 static int RandomBelow(int limit)
 {
     const unsigned range = (unsigned)RAND_MAX + 1u;
@@ -46,6 +47,7 @@ static int Capacity(const Game *game)
     return game->width * game->height;
 }
 
+/* Logical index zero is the head, even when the body wraps around the ring buffer. */
 Cell GameSegment(const Game *game, int index)
 {
     return game->body[(game->first + index) % Capacity(game)];
@@ -87,6 +89,7 @@ bool GameGateAhead(const Game *game, Direction direction, GateArrow *arrow)
     return GateAt(game, entry, direction, game->length - 1, arrow);
 }
 
+/* Check the next move first, then look one more step ahead using the queued turn. */
 bool GameGatePreview(const Game *game, Direction first, Direction second, GateArrow *arrow)
 {
     if (!game->gates_open || game->ended) return false;
@@ -127,6 +130,7 @@ static bool InLaunchBay(const Game *game, Cell cell)
     return false;
 }
 
+/* A spawn includes a heading so the board generator can reserve a lane in front of it. */
 static Spawn PickPlayerSpawn(const Game *game)
 {
     Spawn chosen = {{START_LENGTH - 1, game->height / 2}, EAST};
@@ -213,6 +217,7 @@ static bool FloorConnected(Game *game, int blocked)
     return end == Capacity(game) - blocked;
 }
 
+/* Try each rock provisionally and put the floor back if the rock isolates a route. */
 static void AddRocks(Game *game, int count)
 {
     Cell head = GameSegment(game, 0);
@@ -243,6 +248,7 @@ static bool FreeStrip(const Game *game, Cell start, Cell delta, int length)
     return true;
 }
 
+/* Find a clear run before painting any tiles, so the strip stays contiguous. */
 static void AddStrip(Game *game, Tile type, int requested)
 {
     const Cell directions[] = {{1, 0}, {0, 1}};
@@ -324,6 +330,7 @@ static bool ChaseRouteLongEnough(Game *game, Cell gate_a, Cell gate_b)
     return true;
 }
 
+/* Treat the gates as a pair. A rejected layout restores both floor tiles. */
 static void OpenGates(Game *game)
 {
     MarkBody(game);
@@ -487,6 +494,7 @@ static Spawn PickBossSpawn(const Game *game, int index)
     return chosen;
 }
 
+/* Lay out the exit and launch lanes before adding obstacles, speed strips and cargo. */
 static void SpawnMap(Game *game)
 {
     int area = Capacity(game);
@@ -557,6 +565,7 @@ static int StartingCharges(Pilot pilot)
     return pilot == PILOT_GLINT ? 2 : 1;
 }
 
+/* Build the replacement in temporary storage so a failed allocation leaves the current game intact. */
 static bool StartGame(Game *game, int width, int height, Pilot pilot, BodyRule body_rule, int stage)
 {
     if (width < MIN_EDGE || height < MIN_EDGE || width > MAX_EDGE || height > MAX_EDGE ||
@@ -630,6 +639,7 @@ static void EnterStage(Game *game, int stage, int cleared_cargo, bool keep_inven
     *game = next;
 }
 
+/* Keep earlier stages cleared while giving the current stage a fresh layout. */
 void GameRetryStage(Game *game)
 {
     if (game->stage > 0 && game->ended) EnterStage(game, game->stage, game->cleared_cargo, false);
@@ -696,6 +706,7 @@ static void RechargePilot(Game *game)
     game->passive_triggered = true;
 }
 
+/* Boss contact ends the attempt immediately. Other impacts can spend a shield. */
 static Step Crash(Game *game, Cell attempted, Impact impact)
 {
     game->impact = attempted;
@@ -762,6 +773,7 @@ static void CrossWall(Game *game, Cell cell, bool ice)
     game->recoil_left = 1.6f;
 }
 
+/* The four-delivery refill and the quick-pickup chain earn charges independently. */
 static void RegisterDelivery(Game *game)
 {
     ++game->delivered;
@@ -878,6 +890,7 @@ static Step OpenStageExit(Game *game)
     return STEP_EXIT_OPEN;
 }
 
+/* Onyx Ram earns at most one charge per strip type in a stage. */
 static void TrackTerrainCharge(Game *game)
 {
     if (game->pilot != PILOT_AEGIS) return;
@@ -895,6 +908,7 @@ static void TrackTerrainCharge(Game *game)
     }
 }
 
+/* Save the old tail for drawing, then rotate the head slot instead of shifting the body. */
 static void MoveHead(Game *game, Cell head, Direction direction)
 {
     game->old_tail = GameSegment(game, game->length - 1);
@@ -986,6 +1000,7 @@ static void PlanBossAttacks(Game *game)
     }
 }
 
+/* Attack lifetimes count grid steps. A brake delays the windup without extending an active attack. */
 static void AdvanceBossAttacks(Game *game)
 {
     if (game->chase_delay == 0 && game->ultimate_spacing > 0) --game->ultimate_spacing;
@@ -1025,6 +1040,7 @@ bool GameMeteorTile(const Game *game, Cell cell)
     return false;
 }
 
+/* Spread landing spots apart and keep them away from the exit. */
 static void ScatterMeteors(Game *game, Cell player)
 {
     game->meteor_count = 0;
@@ -1101,6 +1117,7 @@ static void PreviewBossStep(Cell moved[BOSS_LENGTH], const Cell body[BOSS_LENGTH
     memcpy(moved + 1, body, (BOSS_LENGTH - 1) * sizeof *body);
 }
 
+/* Look ahead with a simulated body so a move into a dead end scores poorly. */
 static int BossEscapeDepth(const Game *game, int index, const Cell body[BOSS_LENGTH], Direction facing,
                            int remaining)
 {
@@ -1153,6 +1170,7 @@ static Direction PickChaseTurn(const Game *game, int index, const Cell body[BOSS
     return chosen;
 }
 
+/* If the head has little room, test whether turning the body around gives the boss a better exit. */
 static void PlanChaseMove(Game *game, int index)
 {
     Boss *boss = &game->bosses[index];
@@ -1221,6 +1239,7 @@ static bool HitsBoss(const Game *game, Cell head)
     return false;
 }
 
+/* Resolve active hazards, move the player and bosses, then plan warnings for the next step. */
 static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, Tile *tile, Booster booster)
 {
     bool finale = game->stage == CAMPAIGN_STAGES;
@@ -1285,6 +1304,7 @@ static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, Til
     return move;
 }
 
+/* Handle the common movement rules before branching into the pursuit and ordinary cargo modes. */
 Step GameStep(Game *game, Direction direction)
 {
     if (game->ended) {
@@ -1369,6 +1389,7 @@ Tile GamePaceTile(const Game *game)
     return tile == SLOW_ZONE || tile == FAST_ZONE ? tile : FLOOR;
 }
 
+/* Combine the stage pace with the current terrain and timed effects. */
 float GameInterval(const Game *game)
 {
     const float starting_interval = game->stage > 0 ? 0.36f : 0.30f;
@@ -1409,6 +1430,7 @@ float GameAbilityDuration(Pilot pilot)
     return 0;
 }
 
+/* All pilots spend the same charge resource, but only Jade Lock delays the pursuers. */
 bool GamePulse(Game *game)
 {
     if (game->pulse_charges == 0 || game->pulse_left > 0 || game->ended) return false;

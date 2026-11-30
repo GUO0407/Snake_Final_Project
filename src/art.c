@@ -8,6 +8,7 @@ static Vector2 Offset(Vector2 center, float x, float y)
     return (Vector2){center.x + x, center.y + y};
 }
 
+/* Use forward and sideways offsets so effects rotate with the creature. */
 static Vector2 FacePoint(Vector2 center, Vector2 forward, float x, float y)
 {
     return Offset(center, forward.x * x - forward.y * y, forward.y * x + forward.x * y);
@@ -30,6 +31,7 @@ Color ArtPilotColor(Pilot pilot)
     return WHITE;
 }
 
+/* Inset the sample by half a texel to keep filtering from picking up a neighboring sprite. */
 static Rectangle AtlasCell(Texture2D atlas, int column, int row, int columns, int rows)
 {
     float width = (float)atlas.width / columns;
@@ -64,6 +66,7 @@ void ArtPilotHead(Texture2D atlas, Pilot pilot, Direction direction, Vector2 cen
 
 typedef struct { Vector2 left, right; } BodyEdges;
 
+/* Evaluate a quadratic curve and offset perpendicular to it for the two edges. */
 static BodyEdges BodyCrossSection(Vector2 start, Vector2 center, Vector2 end, float t, float width)
 {
     Vector2 a = Offset(start, (center.x - start.x) * t, (center.y - start.y) * t);
@@ -75,6 +78,7 @@ static BodyEdges BodyCrossSection(Vector2 start, Vector2 center, Vector2 end, fl
                       Offset(point, -dy * radius, dx * radius)};
 }
 
+/* Draw a short, tapered texture strip that follows the curve between neighboring segments. */
 void ArtSerpentSection(Texture2D atlas, SerpentSkin skin, Vector2 start, Vector2 center, Vector2 end,
                        float start_width, float end_width, Color tint)
 {
@@ -220,6 +224,7 @@ void ArtSurface(Texture2D atlas, SurfaceArt surface, Rectangle target, Color tin
     DrawTexturePro(atlas, source, target, (Vector2){0, 0}, 0, tint);
 }
 
+/* Repeat the floor at a fixed grid scale and crop the patches at the board edges. */
 void ArtArenaFloor(Texture2D atlas, Rectangle bounds, float cell, bool chase)
 {
     Color dark = chase ? (Color){37, 22, 30, 255} : (Color){26, 39, 49, 255};
@@ -325,6 +330,7 @@ void ArtPilotAbility(Pilot pilot, Vector2 head, Direction facing, float cell, fl
     }
 }
 
+/* A phase streak runs through an intact wall. A shatter leaves outward-moving debris. */
 void ArtWallFeedback(Vector2 center, Direction facing, float cell, float progress, bool shattered)
 {
     if (!shattered) {
@@ -360,6 +366,7 @@ void ArtWallFeedback(Vector2 center, Direction facing, float cell, float progres
     }
 }
 
+/* Give an unlocked hatch a steady visual signal with a soft pulsing glow. */
 void ArtExitDoor(Texture2D atlas, Vector2 center, float size, float clock, bool open)
 {
     const Color gold = {255, 183, 62, 255};
@@ -482,6 +489,7 @@ void ArtElement(Texture2D atlas, ElementSprite sprite, Vector2 center, float siz
     DrawTexturePro(atlas, source, target, (Vector2){0, 0}, 0, tint);
 }
 
+/* Use an outlined tile for the warning so it reads differently from active fire or ice. */
 void ArtBossAttack(Texture2D atlas, Vector2 center, float size, float clock, bool frost, bool warning)
 {
     Color accent = frost ? (Color){117, 238, 255, 255} : (Color){255, 172, 68, 255};
@@ -570,6 +578,7 @@ void ArtRock(Texture2D atlas, Vector2 center, float size, float clock)
                 ColorLerp(copper, RAYWHITE, blink));
 }
 
+/* Animate the vortex inside the portal ring rather than animating the whole sprite. */
 void ArtGate(Texture2D atlas, Vector2 center, float size, float clock)
 {
     const Color violet = {192, 121, 255, 255}, cyan = {136, 232, 255, 255};
@@ -600,6 +609,7 @@ void ArtGate(Texture2D atlas, Vector2 center, float size, float clock)
     }
 }
 
+/* Use a cross for a blocked exit and reserve the arrow for a usable route. */
 void ArtGateArrow(Vector2 center, float size, Direction direction, bool blocked)
 {
     Vector2 forward = Forward(direction);
@@ -632,6 +642,7 @@ Color ArtZoneColor(Tile tile)
     return tile == SLOW_ZONE ? (Color){107, 208, 255, 255} : (Color){255, 132, 166, 255};
 }
 
+/* The speed-strip highlights animate at different rates to reinforce the pace change. */
 void ArtZone(Texture2D atlas, Vector2 center, float size, Tile tile, float clock)
 {
     Color accent = ArtZoneColor(tile);

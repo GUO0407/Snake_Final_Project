@@ -50,6 +50,7 @@
             container-type: size;
             overflow: hidden;
         }
+        /* Fit the game to the space below the controls while preserving its 14:9 aspect ratio. */
         canvas {
             display: block;
             width: min(100vw, calc((100vh - 44px) * 14 / 9));
@@ -102,6 +103,7 @@
             NumpadEnter: 335
         };
         let aborted = false;
+        // Some embeds block storage, so the player can still start with the default language.
         function savedLanguage() {
             try { return localStorage.getItem('signal-coil-language') === 'zh-TW'; }
             catch { return false; }
@@ -118,6 +120,7 @@
                 : (chinese ? '此頁面無法使用全螢幕。' : 'Full screen is unavailable here.');
             openPlayer.textContent = chinese ? '在新分頁開啟遊戲' : 'Open game in a new tab';
         }
+        // Update browser text and accessibility labels together with the game's language.
         function setSignalLanguage(chinese) {
             Module.signalChinese = chinese;
             document.documentElement.lang = chinese ? 'zh-TW' : 'en';
@@ -133,6 +136,7 @@
             try { localStorage.setItem('signal-coil-language', chinese ? 'zh-TW' : 'en'); }
             catch {}
         }
+        // Pick a sharp drawing buffer for this display without letting it grow beyond the game's limits.
         function syncCanvasSize() {
             const pixels = canvas.getBoundingClientRect().width * window.devicePixelRatio;
             const units = Math.max(80, Math.min(160, Math.round(pixels / 14)));
@@ -142,6 +146,7 @@
             displayHelp.hidden = false;
             openPlayer.hidden = window.parent === window;
         }
+        // Request full screen from the user gesture and offer a fallback if the embed blocks it.
         async function toggleFullScreen() {
             Module.signalDisplayCue = true;
             try {
@@ -186,7 +191,9 @@
             event.preventDefault();
             if (!event.repeat && Module.signalKeys.length < 32) Module.signalKeys.push(key);
         });
+        // Clear the browser's key queue on blur so pending keys are not replayed on refocus.
         canvas.addEventListener('blur', () => { Module.signalKeys.length = 0; });
+        // Emscripten reads these hooks when the generated game script loads below.
         var Module = {
             canvas,
             signalKeys: [],

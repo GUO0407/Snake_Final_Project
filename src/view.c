@@ -18,6 +18,7 @@
 
 typedef struct { Rectangle rect; float cell; } BoardView;
 
+/* Scale one logical layout to fit the window, with equal margins on the spare axis. */
 static Camera2D FitCamera(void)
 {
     float width = (float)GetScreenWidth();
@@ -34,6 +35,7 @@ Vector2 ViewPointer(Vector2 screen_point)
     return GetScreenToWorld2D(screen_point, FitCamera());
 }
 
+/* Drawing and click tests use the same control bounds. */
 Rectangle ViewControl(Control control)
 {
     switch (control) {
@@ -95,6 +97,7 @@ static void Text(const App *app, const char *text, float x, float y, float size,
     DrawTextEx(TextFont(app), text, (Vector2){x, y}, size, size * 0.019f, color);
 }
 
+/* Measure the selected typeface before reducing the text size to fit its field. */
 static void FitText(const App *app, const char *text, float x, float y, float size, float available, Color color)
 {
     float width = MeasureTextEx(TextFont(app), text, size, size * 0.019f).x;
@@ -321,6 +324,7 @@ static Vector2 CenterCell(BoardView board, Cell cell)
     return ToScreen(board, (Vector2){(float)cell.x + 0.5f, (float)cell.y + 0.5f});
 }
 
+/* Use the tighter dimension to keep cells square, then center the board in its panel. */
 static BoardView MakeBoard(const Game *game, Rectangle panel)
 {
     const float rim = 10;
@@ -365,6 +369,7 @@ static void DrawTile(const App *app, BoardView board, int x, int y, Tile tile)
     }
 }
 
+/* Draw between the previous and current cells, but snap across a portal jump. */
 static Vector2 DrawPosition(const App *app, BoardView board, int index)
 {
     const Game *game = &app->game;
@@ -405,6 +410,7 @@ static void DrawBodyPiece(const App *app, SerpentSkin skin, float cell, Vector2 
                       has_front ? front_width : front_width * 0.36f, tint);
 }
 
+/* Draw from tail to head so the head and its effects sit on top of the body. */
 static void DrawSnake(const App *app, BoardView board)
 {
     const Game *game = &app->game;
@@ -446,6 +452,7 @@ static Color BossAccent(int index)
     return index == 0 ? (Color){242, 116, 109, 255} : (Color){89, 202, 255, 255};
 }
 
+/* Reuse the step fraction for boss movement so it stays in sync with the player. */
 static void DrawBoss(const App *app, BoardView board, int index)
 {
     const Boss *boss = &app->game.bosses[index];
@@ -497,6 +504,7 @@ static bool ShowingCountdown(const App *app)
     return app->screen == READY || (app->screen == PAUSED && app->before_pause == READY);
 }
 
+/* Prefer the next queued route, then briefly show the last successful crossing. */
 static bool VisibleGateRoute(const App *app, GateArrow *arrow)
 {
     if (app->screen == RESULT) return false;
@@ -530,6 +538,7 @@ static void DrawGateRoute(BoardView board, const GateArrow *arrow)
     ArtGateArrow(marker, size * 0.90f, arrow->direction, arrow->blocked);
 }
 
+/* Expand the effect from the caster using step progress, so it freezes on pause. */
 static void DrawIceAge(const App *app, BoardView board, const Ultimate *ice)
 {
     const Color cold = {138, 223, 255, 255}, frost = {219, 247, 255, 255};
@@ -595,6 +604,7 @@ static void DrawIceAge(const App *app, BoardView board, const Ultimate *ice)
     }
 }
 
+/* Use the same tile check as collisions to place the visible meteor hazards. */
 static void DrawMeteorVolcano(const App *app, BoardView board, const Ultimate *magma)
 {
     const Game *game = &app->game;
@@ -659,6 +669,7 @@ static void DrawBoosterReveal(const App *app, BoardView board)
     ArtBooster(app->prop_art, booster, emblem, fmaxf(29, board.cell * 0.96f), app->clock, alpha);
 }
 
+/* Clip board effects to the panel so they cannot cover the HUD or footer. */
 static void DrawBoard(const App *app, const GateArrow *route)
 {
     const Game *game = &app->game;
@@ -953,6 +964,7 @@ static void DrawRunBanner(const App *app, const GateArrow *route)
     }
 }
 
+/* Keep the same board in view during pause and put the controls below it. */
 static void DrawRun(const App *app)
 {
     const Game *game = &app->game;
@@ -1002,6 +1014,7 @@ static void DrawResult(const App *app)
     Center(app, Local(app, "Enter  setup     /     Q  end", "Enter 返回設定  /  Q 結束"), 524, 15, MUTED);
 }
 
+/* Choose layout and overlays from the current screen without advancing the game state. */
 void ViewDraw(const App *app)
 {
     BeginDrawing();

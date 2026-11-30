@@ -93,6 +93,7 @@ static Sound MakeLightRush(bool crossing)
     return sound;
 }
 
+/* File-backed cues use the bundled WAVs. The other cues are built from tones. */
 static const char *CueFile(Cue cue)
 {
     switch (cue) {
@@ -140,6 +141,7 @@ static Sound LoadCueFile(Cue cue, const char *file)
     return LoadSound(AppPath(file));
 }
 
+/* Open the device lazily so the browser has a chance to unlock audio on user input. */
 void AudioStart(App *app)
 {
     if (app->audio_ready || app->muted) return;
@@ -193,6 +195,7 @@ void AudioStart(App *app)
             app->sounds[i] = MakeCue(tones[i]);
         }
     }
+    /* Use the same click shape for all digits, with a distinct pitch for each one. */
     for (int i = NOTE_DIGIT_FIRST; i <= NOTE_DIGIT_LAST; ++i) {
         float pitch = 390 + (float)(i - NOTE_DIGIT_FIRST) * 52;
         app->sounds[i] = MakeButton((Tone){pitch, pitch * 1.17f, 0.087f, 0.14f, 0.0f, 5200});
@@ -225,6 +228,7 @@ void AudioToggleMute(App *app)
             if (IsSoundValid(app->sounds[i])) StopSound(app->sounds[i]);
         }
     }
+    /* Play the confirmation before setting muted so the player can hear it. */
     AudioPlay(app, NOTE_UI_SOUND);
     app->muted = true;
 }

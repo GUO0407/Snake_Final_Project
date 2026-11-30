@@ -20,6 +20,7 @@ EM_JS(void, WriteBrowserBest, (int score), {
     catch (_) {}
 })
 
+/* The shell saves normalized click coordinates so even a quick click survives until the next frame. */
 EM_JS(int, ReadBrowserClick, (float *x, float *y), {
     const click = Module.signalClick;
     if (!click) return 0;
@@ -68,6 +69,7 @@ static int ReadKey(void)
 #endif
 }
 
+/* Both platforms produce the same input snapshot, with pointer coordinates in the view's layout. */
 static Input ReadInput(void)
 {
     Input input = {0};
@@ -96,6 +98,7 @@ static bool Pressed(const Input *input, int key)
     return false;
 }
 
+/* The browser mounts assets at its virtual root. Desktop paths start beside the executable. */
 const char *AppPath(const char *file)
 {
 #ifdef __EMSCRIPTEN__
@@ -120,6 +123,7 @@ static int ReadBest(void)
     return score > 0 ? score : 0;
 }
 
+/* Keep the saved cargo score to the first four stages. Finale pickups are for the length goal. */
 static void SaveBest(App *app)
 {
     int score = app->game.cleared_cargo;
@@ -147,6 +151,7 @@ static Font LoadTypeface(const char *file, int size)
     return font;
 }
 
+/* Load only the code points in the shipped glyph list so both Chinese faces stay compact. */
 static Font LoadChineseTypeface(const char *file, int size)
 {
     char *glyphs = LoadFileText(AppPath("assets/chinese-glyphs.txt"));
@@ -185,6 +190,7 @@ static void ApplyLanguage(const App *app)
 #endif
 }
 
+/* Only switch to Chinese if its text font loaded successfully. */
 static void ToggleLanguage(App *app)
 {
     if (app->chinese_font.texture.id == GetFontDefault().texture.id) return;
@@ -251,6 +257,7 @@ bool AppInit(App *app)
     return true;
 }
 
+/* Release textures and fonts before closing the graphics context. Raylib owns the fallback font. */
 void AppDestroy(App *app)
 {
     GameDestroy(&app->game);
@@ -286,6 +293,7 @@ static bool Clicked(const Input *input, Control control)
 }
 
 #ifndef __EMSCRIPTEN__
+/* Remember the maximized state so exiting borderless mode restores the previous layout. */
 static void ToggleDisplay(App *app)
 {
     if (IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE)) {
@@ -319,6 +327,7 @@ static void EndSession(App *app)
 #endif
 }
 
+/* A launch or rescue starts with a clean turn queue and interpolation phase. */
 static void ReadyRound(App *app, float seconds, bool recovery)
 {
     app->screen = READY;
@@ -361,6 +370,7 @@ static void StartRun(App *app)
     BeginRun(app, NOTE_UI_START, 1.8f);
 }
 
+/* A victory starts a finale rematch. A loss retries the current stage. */
 static void ReplayStage(App *app)
 {
     if (app->won) {
@@ -440,6 +450,7 @@ static void EditDimensions(App *app, const Input *input)
     }
 }
 
+/* Check each new turn against the last queued heading so quick corners stay in order. */
 static void QueueTurn(App *app, Direction turn)
 {
     Direction current = app->turn_count > 0 ? app->turns[app->turn_count - 1] : app->game.direction;
@@ -471,6 +482,7 @@ static Direction PopTurn(App *app)
     return result;
 }
 
+/* Reuse the fixed particle pool so effects never allocate memory during play. */
 static void Burst(App *app, Cell where, Flash style, int count)
 {
     for (int i = 0; i < count; ++i) {
@@ -608,6 +620,7 @@ static void PlayWallCrossing(App *app)
     }
 }
 
+/* Compare attack timers before and after the step so a sound plays once per transition. */
 static void TakeStep(App *app)
 {
     Game *game = &app->game;
@@ -751,6 +764,7 @@ static void PlayAbility(App *app)
     }
 }
 
+/* Keep the countdown and motion in the same frame path so pause can freeze either one. */
 static void RunFrame(App *app, const Input *input, float elapsed)
 {
     bool pause = Pressed(input, KEY_P) || Pressed(input, KEY_ESCAPE);
@@ -773,6 +787,7 @@ static void RunFrame(App *app, const Input *input, float elapsed)
     AdvanceMotion(app, elapsed);
 }
 
+/* Handle global shortcuts first, then let the active screen decide what the input means. */
 void AppFrame(void *context)
 {
     App *app = context;

@@ -6,6 +6,7 @@
 
 enum { SCREEN_WIDTH = 1120, SCREEN_HEIGHT = 720, PARTICLE_COUNT = 96 };
 
+/* READY is the launch countdown. CLOSED is the browser's end-of-session screen. */
 typedef enum { SETUP, READY, PLAY, PAUSED, RESULT, CLOSED } Screen;
 typedef enum {
     FIELD_WIDTH, FIELD_HEIGHT, LAUNCH, AUDIO, LANGUAGE, FULL_SCREEN,
@@ -25,6 +26,7 @@ typedef enum {
     NOTE_EXIT_OPEN, NOTE_BOSS_INTRO, NOTE_BOSS_IMPACT,
     NOTE_FIRE_WARN, NOTE_FIRE_CAST, NOTE_FIRE_IMPACT, NOTE_ICE_WARN, NOTE_ICE_CAST, NOTE_ICE_IMPACT,
     NOTE_METEOR_VOICE, NOTE_ICE_AGE_VOICE, NOTE_METEOR_VOLCANO, NOTE_ICE_AGE,
+    /* Keep digits consecutive so keyboard input can select its cue by offset. */
     NOTE_DIGIT_FIRST, NOTE_DIGIT_LAST = NOTE_DIGIT_FIRST + 9, NOTE_COUNT
 } Cue;
 typedef enum { FLASH_NONE, FLASH_CARGO, FLASH_SECTOR, FLASH_PULSE, FLASH_LIGHT, FLASH_RAM, FLASH_BREAK, FLASH_IMPACT, FLASH_GATE,
@@ -40,6 +42,7 @@ typedef struct {
 } Particle;
 
 typedef struct {
+    /* Keep the grid model alongside the app's screen state, assets and feedback. */
     Game game;
     Screen screen, before_pause;
     Font sans, mono, display, chinese_font, chinese_display;
@@ -52,8 +55,10 @@ typedef struct {
     BodyRule body_rule;
     char dimensions[2][3];
     int selected, best;
+    /* Two queued directions let the player enter a pair of quick corners before the next step. */
     Direction turns[2];
     int turn_count;
+    /* Phase is the fraction of a grid step used to draw movement between cells. */
     float phase, ready_time, clock, notice_left, flash_left, chain_notice_left;
     GateArrow gate_feedback;
     float gate_feedback_left;
@@ -75,6 +80,7 @@ void AppFrame(void *context);
 void AppDestroy(App *app);
 void ViewDraw(const App *app);
 Rectangle ViewControl(Control control);
+/* Map a window or canvas pointer back to the logical coordinates used by controls. */
 Vector2 ViewPointer(Vector2 screen_point);
 void AudioStart(App *app);
 void AudioPlay(const App *app, Cue cue);

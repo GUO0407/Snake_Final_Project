@@ -30,6 +30,7 @@ def impact(t, at, length):
     return (t >= at) * np.minimum(elapsed * 290, 1) * np.exp(-elapsed / length)
 
 
+# The warning uses fewer shards. The heavy version adds a low impact under the crackle.
 def ice(seconds, heavy, windup=False):
     t = clock(seconds)
     random = np.random.default_rng(2831 + int(seconds * 10))
@@ -49,6 +50,7 @@ def ice(seconds, heavy, windup=False):
     return sound
 
 
+# Layer steam and rubble under the rising bubble tones for the magma texture.
 def magma(seconds, heavy, windup=False):
     t = clock(seconds)
     random = np.random.default_rng(925 + int(seconds * 10))
@@ -75,11 +77,13 @@ def call(text, voice, speed, pitch, echo):
     engine.add_half_tone(pitch)
     data = engine.synthesize(pyopenjtalk.extract_fullcontext(text, predict_nani=False))
     sample_rate = engine.get_sampling_frequency()
+    # Trim leading and trailing silence before resampling the call to the effects sample rate.
     indices = np.flatnonzero(np.abs(data) > np.max(np.abs(data)) * 0.026)
     data = data[max(0, indices[0] - 400):indices[-1] + 1000]
     resampled = np.interp(np.arange(0, len(data), sample_rate / RATE), np.arange(len(data)), data)
     resampled /= max(np.max(np.abs(resampled)), 1)
     source = np.tanh(resampled * 1.6)
+    # Leave room for the delayed copies to decay after the dry call.
     tail = int(0.25 * RATE)
     out = np.pad(source, (0, tail))
     for offset, gain in ((echo, 0.23), (echo * 2, 0.12)):
@@ -88,6 +92,7 @@ def call(text, voice, speed, pitch, echo):
     return out
 
 
+# Leave headroom and fade both ends to avoid clicks at the file boundaries.
 def save(directory, name, sound, peak):
     sound = sound / max(np.max(np.abs(sound)), 0.0001) * peak
     fade = min(240, len(sound) // 2)

@@ -33,9 +33,11 @@ typedef enum {
 } Step;
 typedef enum { WALL_NONE, WALL_PHASED, WALL_BROKEN } WallAction;
 
+/* The preview gives the view both gate positions and whether the exit is blocked. */
 typedef struct { Cell entry, exit; Direction direction; bool blocked; } GateArrow;
 typedef struct {
     Spawn spawn;
+    /* The next cell is the warned move. A negative x means the boss will hold. */
     Cell body[BOSS_LENGTH], old_tail, next;
     Direction direction, next_direction;
     int cadence;
@@ -44,6 +46,7 @@ typedef struct {
 
 typedef struct {
     Cell cells[ATTACK_CELLS];
+    /* Windup counts down to activation. Life counts down after the attack is active. */
     int count, windup, life, cooldown;
     Direction direction;
 } BossAttack;
@@ -58,6 +61,7 @@ typedef struct {
     Cell *body;
     Cell *search;
     bool *seen;
+    /* First indexes the head in the ring buffer. Length counts the live segments. */
     int first, length;
     Direction direction;
     Pilot pilot;
@@ -72,6 +76,7 @@ typedef struct {
     unsigned chase_cargo_regions;
     int chain_count, chain_left;
     int pilot_charge_sector;
+    /* These effects run in seconds. Chain and boss countdowns use grid steps. */
     float speed_left, pulse_left, recoil_left;
     WallAction wall_action;
     Booster last_booster;
@@ -87,6 +92,7 @@ typedef struct {
     unsigned terrain_rewards;
 } Game;
 
+/* GameStart is the standalone rules entry point. GameStartCampaign begins at Stage 1. */
 bool GameStart(Game *game, int width, int height, Pilot pilot, BodyRule body_rule);
 bool GameStartCampaign(Game *game, int width, int height, Pilot pilot, BodyRule body_rule);
 void GameRetryStage(Game *game);
@@ -103,6 +109,7 @@ bool GameHasBoss(const Game *game, int index);
 Step GameStep(Game *game, Direction direction);
 Booster GameTileBooster(Tile tile);
 Tile GamePaceTile(const Game *game);
+/* The app converts elapsed time into grid steps using this interval in seconds. */
 float GameInterval(const Game *game);
 float GameAbilityDuration(Pilot pilot);
 void GameAdvanceTimers(Game *game, float seconds);

@@ -10,11 +10,13 @@ RATE = 24000
 TAU = 2 * pi
 
 
+# A fixed seed keeps the noise layers reproducible when the clips are regenerated.
 class Clip:
     def __init__(self, duration, seed):
         self.samples = [0.0] * round(duration * RATE)
         self.random = Random(seed)
 
+    # A layer can start late in the clip, so stop mixing at the end of the sample buffer.
     def mix(self, at, duration, signal):
         first = round(at * RATE)
         for i in range(min(round(duration * RATE), len(self.samples) - first)):
@@ -63,6 +65,7 @@ class Clip:
 
         self.mix(at, duration, signal)
 
+    # Read each reflection from the original mix so echoes do not feed back into one another.
     def space(self, reflections=((0.026, 0.18), (0.061, 0.10))):
         source = self.samples[:]
         for offset, gain in reflections:
@@ -70,6 +73,7 @@ class Clip:
             for i in range(frames, len(source)):
                 self.samples[i] += source[i - frames] * gain
 
+    # Taper the edges before setting the peak and converting the mix to signed 16-bit PCM.
     def write(self, path, peak):
         last = len(self.samples) - 1
         tapered = [sample * min(1, i / 18, (last - i) / (RATE * 0.012))
@@ -169,6 +173,7 @@ def life(clip):
     clip.space(((0.045, 0.22), (0.098, 0.12)))
 
 
+# Use a longer cue on entry and a short layer for each following step.
 def terrain(clip, fast, entry):
     period = (0.39 if fast else 0.47) if entry else (0.105 if fast else 0.145)
     if fast:
@@ -198,6 +203,7 @@ def shatter(clip):
     clip.space()
 
 
+# Render each cue as its own file so the game can trigger it independently.
 def main():
     directory = Path(__file__).resolve().parents[1] / "assets" / "audio" / "action"
     directory.mkdir(parents=True, exist_ok=True)

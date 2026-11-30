@@ -41,6 +41,7 @@ static void CheckLayout(Game *game)
     }
 }
 
+/* Use fixed seeds on both square and narrow boards so a failing layout can be reproduced. */
 static void TestLayouts(void)
 {
     Game game = {0};
@@ -63,6 +64,7 @@ static void TestLayouts(void)
     puts("PASS: 320 seeded rectangular layouts, limits, restart and cleanup");
 }
 
+/* Move the recorded pickup and its tile together when arranging a test board. */
 static void PutCargo(Game *game, int x, int y, Tile food)
 {
     game->map[game->food.y][game->food.x] = FLOOR;
@@ -108,6 +110,7 @@ static void TestMovement(void)
     puts("PASS: growth, reverse rejection, wall, rock, vacating tail and self collision");
 }
 
+/* Read the spawned booster first, then change the seed to check that pickup does not reroll it. */
 static void TestBoosters(void)
 {
     Game game = {0};
@@ -213,6 +216,7 @@ static void TestGatePlacement(void)
     puts("PASS: 192 seeded gate pairs avoid cargo, the body and the launch bay");
 }
 
+/* Give both body rules the same gate layout so their traversal results are comparable. */
 static void ArrangeGateStep(Game *game, BodyRule rule)
 {
     assert(GameStart(game, 9, 8, PILOT_COIL, rule));
@@ -542,6 +546,7 @@ static void CheckPlayerSpawn(const Game *game)
     }
 }
 
+/* Count teleport moves and ignore debris for a conservative lower bound on the finish route. */
 static int ChaseRouteDistance(const Game *game, Cell start, Cell target)
 {
     int steps[CHASE_WIDTH * CHASE_HEIGHT];
@@ -570,6 +575,7 @@ static int ChaseRouteDistance(const Game *game, Cell start, Cell target)
     return -1;
 }
 
+/* Advance through the real stage transitions and check that they reuse the original buffers. */
 static void PlayToChase(Game *game, unsigned headings[CAMPAIGN_STAGES])
 {
     Tile **map = game->map;
@@ -653,6 +659,7 @@ static void PlayToChase(Game *game, unsigned headings[CAMPAIGN_STAGES])
     assert(game->rocks == 26 && fast == 6 && slow == 6 && game->pulse_charges > 0);
 }
 
+/* Vary board shape, seed and body rule while checking which parts of each layout can change. */
 static void TestCampaign(void)
 {
     Game game = {0};
@@ -713,6 +720,7 @@ static Boss ChaseFixture(Spawn spawn)
     return boss;
 }
 
+/* Keep unrelated boss attacks out of movement and collision fixtures. */
 static void HoldAttacks(Game *game)
 {
     for (int i = 0; i < BOSS_COUNT; ++i) {
@@ -856,6 +864,7 @@ static void TestBossBodyCollisions(void)
     puts("PASS: both six-segment Vipers and their committed moves are lethal in both body modes");
 }
 
+/* Replay trapped layouts to check the announced retreat and the resulting body positions. */
 static void TestBossEscape(void)
 {
     Game game = {0};
@@ -982,6 +991,7 @@ static void TestEarlyLengthGoal(void)
     puts("PASS: early stages check actual length after a trimming pickup and keep delivery totals");
 }
 
+/* Retry with fixed seeds to check spacing and quadrant preference across fresh layouts. */
 static void TestChaseCargoSpacing(void)
 {
     Game game = {0};
@@ -1027,6 +1037,7 @@ static void TestChaseCargoSpacing(void)
     puts("PASS: 48 chase layouts spread pickups across new quadrants, including after a shield rescue");
 }
 
+/* Clear the generated board so each attack test can place its own player, bosses and hazards. */
 static void PrepareAttackFixture(Game *game, Spawn iron, Spawn frost)
 {
     for (int i = 0; i < CHASE_WIDTH * CHASE_HEIGHT; ++i) game->tiles[i] = FLOOR;
@@ -1144,6 +1155,7 @@ static void TestPilotIceWalls(void)
     puts("PASS: Stonebreaker removes only the impacted ice tile and Solar Flash leaves ice walls intact");
 }
 
+/* Start with overlapping cooldowns and check that new windups stay spaced apart. */
 static void TestUltimates(void)
 {
     Game game = {0};

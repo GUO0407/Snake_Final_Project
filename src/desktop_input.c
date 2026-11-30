@@ -17,6 +17,7 @@ void DisableWindowIme(void *window)
 #endif
 }
 
+/* The optional DWM styling changes the frame around the game, without affecting the canvas. */
 void StyleGameWindow(void *window)
 {
 #ifdef _WIN32
