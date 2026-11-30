@@ -18,7 +18,7 @@ Collect cargo, steer through four exits, and escape the Twin Vipers in a five-st
 
 Choose Jade Lock, Solar Flash, or Onyx Ram and grow to unlock each stage's gold door. Boosters may speed you up, trim your tail, or grant a shield. Chain three quick deliveries to refill your ability. Face Glacier Wraith in Stage 3, Magma Tyrant in Stage 4, and both in the 30 × 20 finale. Reach seven segments and escape through the glowing hatch. Select **Rematch the Vipers** to play a fresh arena.
 
-The Windows game can load two personal voice overrides named `ice-age-call.wav` and `meteor-call.wav` from a `local-voices` folder beside the executable. Both distributed ZIPs use the bundled project voices. The local folder stays outside the release archives.
+The Windows game can load two personal voice overrides named `ice-age-call.wav` and `meteor-call.wav` from a `local-voices` folder beside the executable. Both release ZIPs use the same pair of custom callouts copied into the bundled assets. The local override folder stays outside the release archives.
 
 Type your starting grid width and length. The solo arenas need at least 14 × 10 cells. Use WASD or the arrow keys to steer, Space for your pilot ability, P to pause, M to toggle sound, and F for full screen. Press L to switch between English and Traditional Chinese.
 

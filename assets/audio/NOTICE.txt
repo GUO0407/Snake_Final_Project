@@ -5,7 +5,10 @@ scripts/make_action_audio.py using Python's standard library. The game synthesiz
 its mechanical control clicks in src/audio.c.
 
 Ice and magma effects were synthesized for this project with scripts/make_element_audio.py.
-The two original Japanese callouts were synthesized with Open JTalk using the HTS voice
+The current release uses custom copies of ice-age-call.wav and meteor-call.wav
+from the Windows voice overrides.
+
+The original Japanese callouts, which the synthesis script can reproduce, were synthesized with Open JTalk using the HTS voice
 NIT ATR503 M001 (v1.05), released by the HTS Working Group. The output was trimmed,
 resampled, pitch-adjusted and mixed with an echo for the game.
 

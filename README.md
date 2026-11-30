@@ -110,7 +110,7 @@ English is the first-launch default. Choose Traditional Chinese in the header to
 - GCC and MinGW Make for native Windows builds. Emscripten and WebGL for the browser build.
 - Chakra Petch and Share Tech Mono are bundled under the SIL Open Font License. [Font files and licenses](assets/)
 - Hiss Run Text TC and Hiss Run Display TC are renamed subsets of Noto Sans TC and Noto Serif TC. The original SIL Open Font Licenses are included. [Noto CJK source](https://github.com/notofonts/noto-cjk)
-- The pilots and Vipers use textured body curves, with custom hardware for the gates and five pickups. Open JTalk and the licensed NIT ATR503 M001 voice produced the two bundled Japanese calls. [Art prompts and development record](docs/Development.md) · [Audio attribution](assets/audio/NOTICE.txt)
+- The pilots and Vipers use textured body curves, with custom hardware for the gates and five pickups. The Windows and browser builds use the same custom Japanese boss callouts. [Art prompts and development record](docs/Development.md) · [Audio attribution](assets/audio/NOTICE.txt)
 
 ## Use of Generative AI  (required)
 
@@ -130,7 +130,7 @@ Codex generated and revised portions of the C11 game model, collision handling, 
 - **Movement and rules.** Codex assisted with smoothing movement between grid steps, adding fast and slow strips, choosing between Classic self-collision and body overlap, adding paired gates and heading cues, and implementing cargo chains and pilot recharge effects.
 - **Campaign and boss logic.** Codex assisted with the 30 × 20 finale, timed fire and ice attacks, Ice Age and Meteor Volcano, and the victory rematch. It helped preserve a minimum 22-move finish route, place later pickups across quadrants while accounting for warp shortcuts, and add solo pursuits for Glacier Wraith and Magma Tyrant. It also helped refine boss collision, attack spacing, and escape behavior when a boss is cornered.
 - **Interface and localization.** Codex helped improve text size and contrast, add resize and full-screen behavior, move pause controls to the footer, and make more room for the board by compacting the HUD. It also assisted with booster previews, Traditional Chinese text, bilingual fonts, pilot and Viper names, and the native Windows frame.
-- **Audio and effects.** Codex assisted with separate control clicks, terrain entry and step sounds, material impacts, door and victory cues, booster sounds, and Stonebreaker recoil. It also helped integrate the Japanese boss callouts and their elemental sound effects. The bundled elemental audio can be regenerated with `scripts/make_element_audio.py`, which uses NumPy, `pyopenjtalk-plus`, and the NIT ATR503 M001 HTS voice.
+- **Audio and effects.** Codex assisted with separate control clicks, terrain entry and step sounds, material impacts, door and victory cues, booster sounds, and Stonebreaker recoil. It also helped integrate the Japanese boss callouts and their elemental sound effects. The elemental effects were generated with `scripts/make_element_audio.py`. The current release uses the custom Japanese boss callouts from the Windows build.
 - **Assignment and documentation.** Codex helped review the assignment and README template, identify the discrepancy in walkthrough duration, and draft the walkthrough and submission materials.
 
 ### AI-generated game art
