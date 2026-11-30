@@ -114,6 +114,12 @@ English is the first-launch default. Choose Traditional Chinese in the header to
 
 ## Use of Generative AI  (required)
 
+I designed and wrote the initial C11 scaffold for Hiss & Run, including the board and snake state, basic movement and collision rules, and the game lifecycle. I used OpenAI Codex to review the code I wrote.
+
+I also used Codex to generate and revise parts of the C11 implementation, including collision handling, memory allocation and cleanup, randomized item placement, and booster effects. Codex generated code for the Raylib app and assisted with features such as relay gates, cargo chains, boss behavior, and audio cues. It also helped prepare the Windows and browser builds and draft the README and recording scripts.
+
+I used a generative image tool to create game assets, including snake and Viper textures, arena tiles, props, elemental effects, and the metal Viper badge. [Development record and art prompts](docs/Development.md)
+
 ## Notes
 
 - The assignment PDF specifies a 10-minute walkthrough with a live edit, rebuild, and rerun. The README template lists five minutes. The walkthrough follows the PDF. The template uses “Extra Part” where the PDF uses “Advanced Part.”
