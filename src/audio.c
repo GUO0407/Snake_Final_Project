@@ -94,6 +94,7 @@ static Sound MakeLightRush(bool crossing)
 }
 
 /* File-backed cues use the bundled WAVs. The other cues are built from tones. */
+/* [Use of AI] The later audio pass added layered action sounds and elemental boss cues. */
 static const char *CueFile(Cue cue)
 {
     switch (cue) {
@@ -124,6 +125,7 @@ static const char *CueFile(Cue cue)
     }
 }
 
+/* [Use of AI] Codex helped add native overrides for the two local boss voices. */
 static Sound LoadCueFile(Cue cue, const char *file)
 {
 #ifdef _WIN32
@@ -142,6 +144,7 @@ static Sound LoadCueFile(Cue cue, const char *file)
 }
 
 /* Open the device lazily so the browser has a chance to unlock audio on user input. */
+/* [Self-authored] The playable Raylib app includes an audio layer for menu actions and game events. */
 void AudioStart(App *app)
 {
     if (app->audio_ready || app->muted) return;
@@ -209,6 +212,7 @@ void AudioPlay(const App *app, Cue cue)
     }
 }
 
+/* [Self-authored] The original interface sends menu input and controls through one audio entry point. */
 void AudioUI(App *app, Cue cue)
 {
     AudioStart(app);

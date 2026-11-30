@@ -51,6 +51,7 @@
             overflow: hidden;
         }
         /* Fit the game to the space below the controls while preserving its 14:9 aspect ratio. */
+        /* [Use of AI] The display update lets the canvas resize with its container and stay readable in full screen. */
         canvas {
             display: block;
             width: min(100vw, calc((100vh - 44px) * 14 / 9));
@@ -91,6 +92,7 @@
         const displayHelp = document.getElementById('display-help');
         const openPlayer = document.getElementById('open-player');
         // Translate physical key names to Raylib 5.5 KeyboardKey values.
+        // [Self-authored] The input compatibility work translates physical keys into the game's existing controls.
         const physicalKeys = {
             KeyA: 65, KeyB: 66, KeyD: 68, KeyL: 76, KeyM: 77,
             KeyP: 80, KeyQ: 81, KeyR: 82, KeyS: 83, KeyW: 87,
@@ -121,6 +123,7 @@
             openPlayer.textContent = chinese ? '在新分頁開啟遊戲' : 'Open game in a new tab';
         }
         // Update browser text and accessibility labels together with the game's language.
+        // [Use of AI] Codex helped with the Traditional Chinese web interface and its browser labels.
         function setSignalLanguage(chinese) {
             Module.signalChinese = chinese;
             document.documentElement.lang = chinese ? 'zh-TW' : 'en';
@@ -137,6 +140,7 @@
             catch {}
         }
         // Pick a sharp drawing buffer for this display without letting it grow beyond the game's limits.
+        // [Use of AI] The browser display update scales the drawing buffer for high-DPI screens.
         function syncCanvasSize() {
             const pixels = canvas.getBoundingClientRect().width * window.devicePixelRatio;
             const units = Math.max(80, Math.min(160, Math.round(pixels / 14)));
@@ -178,6 +182,7 @@
                 y: (event.clientY - bounds.top) / bounds.height
             };
         });
+        // [Self-authored] Physical key input keeps the browser controls usable during IME composition.
         canvas.addEventListener('keydown', event => {
             if (event.ctrlKey || event.metaKey || event.altKey) return;
             // An IME can report key as "Process" while code still identifies the physical key.
@@ -194,6 +199,7 @@
         // Clear the browser's key queue on blur so pending keys are not replayed on refocus.
         canvas.addEventListener('blur', () => { Module.signalKeys.length = 0; });
         // Emscripten reads these hooks when the generated game script loads below.
+        // [Self-authored] The web build connects the generated game to its canvas and the input hooks in this shell.
         var Module = {
             canvas,
             signalKeys: [],

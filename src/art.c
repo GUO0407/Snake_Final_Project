@@ -79,6 +79,7 @@ static BodyEdges BodyCrossSection(Vector2 start, Vector2 center, Vector2 end, fl
 }
 
 /* Draw a short, tapered texture strip that follows the curve between neighboring segments. */
+/* [Use of AI] The textured-body update added curved atlas strips for pilots and Vipers. */
 void ArtSerpentSection(Texture2D atlas, SerpentSkin skin, Vector2 start, Vector2 center, Vector2 end,
                        float start_width, float end_width, Color tint)
 {
@@ -178,6 +179,7 @@ void ArtBooster(Texture2D atlas, Booster booster, Vector2 center, float size, fl
     LightBloom(center, size * 0.10f, core, power * 0.77f);
 }
 
+/* [Use of AI] Codex helped add animated booster reveals and lighting for each pickup type. */
 void ArtBoosterPickup(Texture2D atlas, Booster booster, Vector2 center, float size, float clock)
 {
     Color accent = ArtBoosterColor(booster);
@@ -319,6 +321,7 @@ static void RamPlating(Vector2 head, Vector2 forward, float cell, float elapsed)
     }
 }
 
+/* [Self-authored] These effects represent the three distinct Space abilities from the pilot redesign. */
 void ArtPilotAbility(Pilot pilot, Vector2 head, Direction facing, float cell, float elapsed)
 {
     Vector2 forward = Forward(facing);
@@ -331,6 +334,7 @@ void ArtPilotAbility(Pilot pilot, Vector2 head, Direction facing, float cell, fl
 }
 
 /* A phase streak runs through an intact wall. A shatter leaves outward-moving debris. */
+/* [Use of AI] The visual refresh added the phase streak and Stonebreaker's debris effect. */
 void ArtWallFeedback(Vector2 center, Direction facing, float cell, float progress, bool shattered)
 {
     if (!shattered) {
@@ -367,6 +371,7 @@ void ArtWallFeedback(Vector2 center, Direction facing, float cell, float progres
 }
 
 /* Give an unlocked hatch a steady visual signal with a soft pulsing glow. */
+/* [Self-authored] The Iron Viper chase introduced the walk-in gold hatch as the finale's finish. */
 void ArtExitDoor(Texture2D atlas, Vector2 center, float size, float clock, bool open)
 {
     const Color gold = {255, 183, 62, 255};
@@ -426,6 +431,7 @@ static void BossEye(Vector2 center, Vector2 forward, float radius, int side, boo
     DrawCircleV(center, fmaxf(1.05f, radius * 0.105f), core);
 }
 
+/* [Use of AI] Codex helped integrate Viper textures and align the eye lights with the sprites. */
 void ArtBossHead(Texture2D atlas, int boss, Direction direction, Vector2 center, float radius, Color edge, float clock)
 {
     const Vector2 forward = Forward(direction);
@@ -469,6 +475,7 @@ void ArtBossHead(Texture2D atlas, int boss, Direction direction, Vector2 center,
     DrawPoly(BossPoint(center, forward, radius, -0.42f, 0), 4, radius * 0.14f, angle, RAYWHITE);
 }
 
+/* [Self-authored] The original chase design warns the player about a pursuer's marked next cell. */
 void ArtBossWarning(Vector2 center, float size, float clock, Color accent)
 {
     float pulse = 0.76f + 0.20f * sinf(clock * 9);
@@ -490,6 +497,7 @@ void ArtElement(Texture2D atlas, ElementSprite sprite, Vector2 center, float siz
 }
 
 /* Use an outlined tile for the warning so it reads differently from active fire or ice. */
+/* [Use of AI] Fire and ice warnings distinguish a coming attack from an active hazard. */
 void ArtBossAttack(Texture2D atlas, Vector2 center, float size, float clock, bool frost, bool warning)
 {
     Color accent = frost ? (Color){117, 238, 255, 255} : (Color){255, 172, 68, 255};

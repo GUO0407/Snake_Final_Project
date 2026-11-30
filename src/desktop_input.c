@@ -7,6 +7,7 @@
 #include <dwmapi.h>
 #endif
 
+/* [Self-authored] Keep Windows text composition out of the game window so controls work with an IME active. */
 void DisableWindowIme(void *window)
 {
 #ifdef _WIN32
@@ -18,6 +19,7 @@ void DisableWindowIme(void *window)
 }
 
 /* The optional DWM styling changes the frame around the game, without affecting the canvas. */
+/* [Use of AI] Codex helped add the styled Win32 caption, border, and rounded corners. */
 void StyleGameWindow(void *window)
 {
 #ifdef _WIN32

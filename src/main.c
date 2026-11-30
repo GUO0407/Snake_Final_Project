@@ -5,6 +5,7 @@
 #include <emscripten/emscripten.h>
 #endif
 
+/* [Self-authored] The playable app scaffold starts the same frame handler on native and browser builds. */
 int main(void)
 {
     /* Start from a clean app state and keep it alive for whichever frame loop owns it. */

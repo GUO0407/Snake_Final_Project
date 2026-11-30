@@ -16,6 +16,7 @@ enum {
     TERRAIN_CHARGE_STEPS = 3
 };
 
+/* [Self-authored] Grid coordinates and heading are the foundation of the original game model. */
 typedef struct { int x, y; } Cell;
 typedef enum { NORTH, EAST, SOUTH, WEST } Direction;
 typedef struct { Cell head; Direction direction; } Spawn;
@@ -34,10 +35,12 @@ typedef enum {
 typedef enum { WALL_NONE, WALL_PHASED, WALL_BROKEN } WallAction;
 
 /* The preview gives the view both gate positions and whether the exit is blocked. */
+/* [Self-authored] The expanded warp preview needs both endpoints and the exit heading. */
 typedef struct { Cell entry, exit; Direction direction; bool blocked; } GateArrow;
 typedef struct {
     Spawn spawn;
     /* The next cell is the warned move. A negative x means the boss will hold. */
+    /* [Use of AI] The later Viper update tracks all six occupied cells and keeps the next move visible. */
     Cell body[BOSS_LENGTH], old_tail, next;
     Direction direction, next_direction;
     int cadence;
@@ -56,6 +59,7 @@ typedef struct { int windup, life, cooldown; Cell source; } Ultimate;
 /* A Game owns its five allocations and must start zero-initialized. */
 typedef struct {
     int width, height;
+    /* [Self-authored] The board and snake buffers belong to the game state and are sized for the layout. */
     Tile **map;
     Tile *tiles;
     Cell *body;
@@ -83,6 +87,7 @@ typedef struct {
     Impact last_impact;
     bool ended, smooth_step;
     bool gates_open, chain_reward, passive_triggered;
+    /* [Use of AI] Fire, ice and ultimate timing are part of the later boss updates. */
     BossAttack attacks[BOSS_COUNT];
     Ultimate ultimates[BOSS_COUNT];
     Cell meteors[METEOR_COUNT];
@@ -93,6 +98,7 @@ typedef struct {
 } Game;
 
 /* GameStart is the standalone rules entry point. GameStartCampaign begins at Stage 1. */
+/* [Self-authored] The original lifecycle exposes a start, a single grid step, and a cleanup operation. */
 bool GameStart(Game *game, int width, int height, Pilot pilot, BodyRule body_rule);
 bool GameStartCampaign(Game *game, int width, int height, Pilot pilot, BodyRule body_rule);
 void GameRetryStage(Game *game);

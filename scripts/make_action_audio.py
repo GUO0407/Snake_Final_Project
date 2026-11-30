@@ -11,6 +11,7 @@ TAU = 2 * pi
 
 
 # A fixed seed keeps the noise layers reproducible when the clips are regenerated.
+# [Use of AI] Codex helped build the reusable layers for the later action audio pass.
 class Clip:
     def __init__(self, duration, seed):
         self.samples = [0.0] * round(duration * RATE)
@@ -193,6 +194,7 @@ def terrain(clip, fast, entry):
         clip.space()
 
 
+# [Use of AI] The Stonebreaker cue combines basalt impact, rubble, and a separate recoil layer.
 def shatter(clip):
     impact(clip, "basalt")
     debris(clip, 10, 1.05)

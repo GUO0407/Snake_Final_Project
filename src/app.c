@@ -30,6 +30,7 @@ EM_JS(int, ReadBrowserClick, (float *x, float *y), {
     return 1;
 })
 
+/* [Self-authored] Browser physical keys feed the same controls as native keyboard input. */
 EM_JS(int, ReadBrowserKey, (void), {
     return Module.signalKeys.shift() || 0;
 })
@@ -152,6 +153,7 @@ static Font LoadTypeface(const char *file, int size)
 }
 
 /* Load only the code points in the shipped glyph list so both Chinese faces stay compact. */
+/* [Use of AI] Codex helped create the offline Traditional Chinese font subset used here. */
 static Font LoadChineseTypeface(const char *file, int size)
 {
     char *glyphs = LoadFileText(AppPath("assets/chinese-glyphs.txt"));
@@ -213,6 +215,8 @@ static Texture2D LoadArt(const char *file)
     return texture;
 }
 
+/* [Self-authored] The playable interface work establishes the Raylib window and loads the app's resources. */
+/* [Use of AI] Codex contributed Raylib code during implementation of the playable app. */
 bool AppInit(App *app)
 {
     SetConfigFlags(FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE);
@@ -252,6 +256,7 @@ bool AppInit(App *app)
     ApplyLanguage(app);
     strcpy(app->dimensions[0], "16");
     strcpy(app->dimensions[1], "12");
+    /* [Use of AI] The default-body-rule update made Classic the initial setting. */
     app->body_rule = RULE_CLASSIC;
     app->best = ReadBest();
     return true;
@@ -294,6 +299,7 @@ static bool Clicked(const Input *input, Control control)
 
 #ifndef __EMSCRIPTEN__
 /* Remember the maximized state so exiting borderless mode restores the previous layout. */
+/* [Use of AI] Codex helped add the resizable and borderless display modes. */
 static void ToggleDisplay(App *app)
 {
     if (IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE)) {
@@ -328,6 +334,7 @@ static void EndSession(App *app)
 }
 
 /* A launch or rescue starts with a clean turn queue and interpolation phase. */
+/* [Self-authored] A stage transition or retry keeps countdown and play state together. */
 static void ReadyRound(App *app, float seconds, bool recovery)
 {
     app->screen = READY;
@@ -351,6 +358,7 @@ static void BeginRun(App *app, Cue cue, float countdown)
     memset(app->particles, 0, sizeof app->particles);
 }
 
+/* [Self-authored] The setup screen starts the five-stage campaign using the selected grid and pilot. */
 static void StartRun(App *app)
 {
     int width = atoi(app->dimensions[0]);
@@ -451,6 +459,7 @@ static void EditDimensions(App *app, const Input *input)
 }
 
 /* Check each new turn against the last queued heading so quick corners stay in order. */
+/* [Self-authored] The original controls buffer direction changes before the next movement step. */
 static void QueueTurn(App *app, Direction turn)
 {
     Direction current = app->turn_count > 0 ? app->turns[app->turn_count - 1] : app->game.direction;
@@ -584,6 +593,7 @@ static void PlayImpact(const App *app)
     }
 }
 
+/* [Use of AI] Codex helped add distinct sounds for entering and moving within pace strips. */
 static void PlayZoneStep(App *app, Tile previous)
 {
     Tile current = GamePaceTile(&app->game);
@@ -719,6 +729,7 @@ static void TakeStep(App *app)
     }
 }
 
+/* [Use of AI] Codex helped extend interpolation across a full step and handle speed changes during it. */
 static void AdvanceMotion(App *app, float remaining)
 {
     Game *game = &app->game;
@@ -741,6 +752,7 @@ static void AdvanceMotion(App *app, float remaining)
     }
 }
 
+/* [Self-authored] The pilot update gave each Space ability its own feedback. */
 static void PlayAbility(App *app)
 {
     Cell head = GameSegment(&app->game, 0);
@@ -788,6 +800,7 @@ static void RunFrame(App *app, const Input *input, float elapsed)
 }
 
 /* Handle global shortcuts first, then let the active screen decide what the input means. */
+/* [Self-authored] The playable app routes input through setup, the active game, and the result screen. */
 void AppFrame(void *context)
 {
     App *app = context;

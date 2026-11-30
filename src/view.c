@@ -19,6 +19,7 @@
 typedef struct { Rectangle rect; float cell; } BoardView;
 
 /* Scale one logical layout to fit the window, with equal margins on the spare axis. */
+/* [Use of AI] Codex helped keep the same layout usable across window sizes and full-screen mode. */
 static Camera2D FitCamera(void)
 {
     float width = (float)GetScreenWidth();
@@ -36,6 +37,7 @@ Vector2 ViewPointer(Vector2 screen_point)
 }
 
 /* Drawing and click tests use the same control bounds. */
+/* [Self-authored] The original interface shares control positions between the screen and input handling. */
 Rectangle ViewControl(Control control)
 {
     switch (control) {
@@ -286,6 +288,7 @@ static void DrawPilotPicker(const App *app)
     }
 }
 
+/* [Self-authored] The playable interface includes a setup screen for the board, pilot, and basic controls. */
 static void DrawSetup(const App *app)
 {
     DrawRectangleGradientH(49, 117, 446, 253, Fade(NIGHT, 0.92f), Fade(NIGHT, 0.11f));
@@ -370,6 +373,7 @@ static void DrawTile(const App *app, BoardView board, int x, int y, Tile tile)
 }
 
 /* Draw between the previous and current cells, but snap across a portal jump. */
+/* [Use of AI] Codex helped smooth movement across the full step interval. */
 static Vector2 DrawPosition(const App *app, BoardView board, int index)
 {
     const Game *game = &app->game;
@@ -453,6 +457,7 @@ static Color BossAccent(int index)
 }
 
 /* Reuse the step fraction for boss movement so it stays in sync with the player. */
+/* [Use of AI] The later Viper art pass draws all six segments with textured curves and lit heads. */
 static void DrawBoss(const App *app, BoardView board, int index)
 {
     const Boss *boss = &app->game.bosses[index];
@@ -505,6 +510,7 @@ static bool ShowingCountdown(const App *app)
 }
 
 /* Prefer the next queued route, then briefly show the last successful crossing. */
+/* [Self-authored] The extended warp preview uses two queued turns and keeps the last route visible briefly after crossing. */
 static bool VisibleGateRoute(const App *app, GateArrow *arrow)
 {
     if (app->screen == RESULT) return false;
@@ -516,6 +522,7 @@ static bool VisibleGateRoute(const App *app, GateArrow *arrow)
     return true;
 }
 
+/* [Self-authored] The pilot and warp update pairs both gate highlights with a visible exit heading. */
 static void DrawGateRoute(BoardView board, const GateArrow *arrow)
 {
     Vector2 entry = CenterCell(board, arrow->entry);
@@ -539,6 +546,7 @@ static void DrawGateRoute(BoardView board, const GateArrow *arrow)
 }
 
 /* Expand the effect from the caster using step progress, so it freezes on pause. */
+/* [Use of AI] Codex helped add the spreading Ice Age field and its warning. */
 static void DrawIceAge(const App *app, BoardView board, const Ultimate *ice)
 {
     const Color cold = {138, 223, 255, 255}, frost = {219, 247, 255, 255};
@@ -605,6 +613,7 @@ static void DrawIceAge(const App *app, BoardView board, const Ultimate *ice)
 }
 
 /* Use the same tile check as collisions to place the visible meteor hazards. */
+/* [Use of AI] Codex helped add the meteor preview and animated landing zones. */
 static void DrawMeteorVolcano(const App *app, BoardView board, const Ultimate *magma)
 {
     const Game *game = &app->game;
@@ -636,6 +645,7 @@ static void DrawMeteorVolcano(const App *app, BoardView board, const Ultimate *m
     }
 }
 
+/* [Use of AI] The booster preview update added a reveal for the item picked up on the board. */
 static void DrawBoosterReveal(const App *app, BoardView board)
 {
     if (app->booster_left <= 0) return;
@@ -670,6 +680,7 @@ static void DrawBoosterReveal(const App *app, BoardView board)
 }
 
 /* Clip board effects to the panel so they cannot cover the HUD or footer. */
+/* [Self-authored] The campaign view draws playable cargo stages and the chase hatch on the board. */
 static void DrawBoard(const App *app, const GateArrow *route)
 {
     const Game *game = &app->game;
@@ -715,6 +726,7 @@ static void DrawBoard(const App *app, const GateArrow *route)
                               i == BOSS_FROST, attack->windup > 0);
             }
         }
+        /* [Self-authored] The chase design exposes each pursuer's next tile as a warning. */
         for (int i = 0; i < BOSS_COUNT; ++i) {
             if (!GameHasBoss(game, i)) continue;
             Cell next = game->bosses[i].next;
@@ -760,6 +772,7 @@ static void DrawMeter(float x, float y, float width, float fill, Color color)
     if (fill > 0) DrawRectangleRounded((Rectangle){x, y, width * fill, 5}, 1, 6, color);
 }
 
+/* [Self-authored] Distinct movement cues made it possible to track both Vipers in the expanded finale. */
 static void DrawBossSidebar(const App *app, float x, float width)
 {
     const Game *game = &app->game;
@@ -835,6 +848,7 @@ static void DrawBossSidebar(const App *app, float x, float width)
             inner, 623, 16, available, CORAL);
 }
 
+/* [Use of AI] The visibility pass compacted the HUD to leave more space for the board. */
 static void DrawSidebar(const App *app)
 {
     const Game *game = &app->game;
@@ -973,6 +987,7 @@ static void DrawRun(const App *app)
     DrawRunBanner(app, route);
     DrawBoard(app, route);
     DrawSidebar(app);
+    /* [Use of AI] Codex helped move pause controls to the footer so the board stays visible. */
     if (app->screen == PAUSED) {
         Mono(app, Local(app, "PAUSED", "遊戲暫停"), 50, 682, 21, AMBER);
         Text(app, Local(app, "Board and timers held.", "位置與計時已保留。"), 197, 682, 18, MUTED);

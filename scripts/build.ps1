@@ -20,6 +20,7 @@ try {
         return
     }
 
+    # [Self-authored] Release work pinned the Raylib and Emscripten tools and prepared both build targets.
     $tools = Join-Path $root '.tools'
     $raylibRoot = Join-Path $tools 'raylib-5.5'
     $raylib = Join-Path $raylibRoot 'src'
@@ -36,6 +37,7 @@ try {
         Expand-Archive -LiteralPath $archive -DestinationPath $tools -Force
     }
 
+    # [Use of AI] Codex also assisted with preparing the native and browser builds.
     $out = Join-Path $root "dist/$($Target.ToLowerInvariant())"
     $gameSources = @(Get-ChildItem -LiteralPath src -Filter '*.c' | ForEach-Object Name)
     $gameSources = @($gameSources | ForEach-Object { "src/$_" })
@@ -90,6 +92,7 @@ try {
     $license = Join-Path $out 'raylib-LICENSE.txt'
     Copy-Item -LiteralPath (Join-Path $raylibRoot 'LICENSE') -Destination $license -Force
     $packageFiles += $license
+    # [Self-authored] The release step packages the output for upload after compiling and copying its resources.
     Compress-Archive -LiteralPath $packageFiles -DestinationPath $package -Force
     Write-Host "Created $package"
 } finally {

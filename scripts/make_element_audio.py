@@ -31,6 +31,7 @@ def impact(t, at, length):
 
 
 # The warning uses fewer shards. The heavy version adds a low impact under the crackle.
+# [Use of AI] The elemental update added separate ice warnings, impacts, and ultimate cues.
 def ice(seconds, heavy, windup=False):
     t = clock(seconds)
     random = np.random.default_rng(2831 + int(seconds * 10))
@@ -71,6 +72,7 @@ def magma(seconds, heavy, windup=False):
     return sound
 
 
+# [Use of AI] The boss audio work included rendering the Japanese spell calls offline with Open JTalk.
 def call(text, voice, speed, pitch, echo):
     engine = pyopenjtalk.HTSEngine(str(voice).encode("utf-8"))
     engine.set_speed(speed)

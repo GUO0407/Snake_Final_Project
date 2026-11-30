@@ -1,6 +1,6 @@
 # Development record
 
-## 自行撰寫 (Self-authored)
+## Self-authored
 
 I designed and wrote the initial C11 scaffold and completed the development work listed below. I used Codex to review my code.
 
@@ -21,7 +21,7 @@ I designed and wrote the initial C11 scaffold and completed the development work
 | Twin Vipers and randomized starts | Expanded the arena to 24 × 16, added Frost Viper and two-color movement cues, and randomized player starts and terrain while reserving launch lanes. Updated the exit and gate placement to keep an ordinary walking route. | `src/game.c`, `src/view.c`, and the randomized campaign and twin-pursuer tests. |
 | Pilot abilities and warp preview | Redesigned Ember and Aegis, gave the three pilots different Space abilities and recharge traits, and added a two-step route preview with paired highlights and a direction label. | `src/game.c`, `src/app.c`, `src/art.c`, `src/view.c`, `src/audio.c`, and the pilot and gate tests. |
 
-## AI 使用 (Use of AI)
+## Use of AI
 
 Codex helped generate and revise C11 code for the game model and collisions, heap allocation and cleanup, and the randomized item-placement algorithm. Codex also helped implement the boosters, generated code for the Raylib app, helped prepare builds, and drafted submission materials. The table below records additional AI-assisted work.
 
@@ -36,7 +36,7 @@ Codex helped generate and revise C11 code for the game model and collisions, hea
 | Fire and ice rematch | Expanded the final arena to 30 × 20, added timed fire and ice attacks with sound and previews, and added a victory rematch. Portal placement now preserves a minimum 22-move finish route. | `src/game.c`, `src/app.c`, `src/art.c`, `src/view.c`, and the attack and rematch tests. |
 | Default body rule | Made Classic the launch default and kept Body overlap available on the setup screen. | `AppInit` in `src/app.c` and browser launch checks. |
 | Elemental ultimates | Reworked Aegis to charge on pace strips. Added Ice Age, Meteor Volcano, extended ice walls, and original offline Japanese spell calls and elemental sounds. | `src/game.c`, `src/view.c`, `assets/elemental-atlas.png`, `assets/audio/`, and `scripts/make_element_audio.py`. |
-| Title, arena and pilot refresh | Renamed the game Hiss & Run / 溜之大吉. Added realistic portraits, animated booster reveals, arena and interface materials, a spreading Ice Age effect, Stonebreaker and Light Phase. | `assets/`, `src/game.c`, `src/view.c`, `src/art.c`, `src/audio.c` and the wall ability tests. |
+| Title, arena and pilot refresh | Renamed the game Hiss & Run. Added realistic portraits, animated booster reveals, arena and interface materials, a spreading Ice Age effect, Stonebreaker and Light Phase. | `assets/`, `src/game.c`, `src/view.c`, `src/art.c`, `src/audio.c` and the wall ability tests. |
 | Action and control audio | Built separate material impacts, door and victory cues, three booster signatures, separate terrain entries and steps, and a layered Stonebreaker recoil. Control clicks use mechanical contact and release transients. | `scripts/make_action_audio.py`, `assets/audio/action/`, `src/audio.c` and `src/app.c`. |
 | Serpent, portal and window finish | Added textured curved bodies for all three pilots and both Vipers. Replaced the portal, two cargo pods and all three booster props. Styled the Win32 window frame and added local voice loading for the two boss callouts. | `src/art.c`, `src/view.c`, `src/desktop_input.c`, `src/audio.c` and the new sprite atlases. |
 | Board visibility and booster previews | Enlarged the board by compacting the HUD. Moved random booster assignment to cargo placement and used the resulting tile to draw the preview and apply the pickup effect. | `src/game.c`, `src/view.c`, bilingual typefaces and the seeded booster tests. |

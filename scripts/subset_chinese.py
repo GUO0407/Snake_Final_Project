@@ -8,6 +8,7 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
 
+# [Use of AI] Codex helped prepare the offline font subsets and bilingual display fonts.
 def build(source, destination, text, label, weight, parser):
     font = TTFont(source)
     # Check coverage before subsetting so an upstream font change fails with clear code points.
@@ -38,6 +39,7 @@ def build(source, destination, text, label, weight, parser):
     font.save(destination)
 
 
+# [Self-authored] Campaign work also included updating the Traditional Chinese font subset alongside the interface text.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("text", type=Path, help="Path to NotoSansTC[wght].ttf")

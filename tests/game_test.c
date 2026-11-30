@@ -7,6 +7,7 @@
 
 enum { CAMPAIGN_CARGO = 18 };
 
+/* Attribution in these comments describes the gameplay features the fixtures exercise. */
 static void CheckLayout(Game *game)
 {
     int cargo = 0, rocks = 0, slow = 0, fast = 0;
@@ -42,6 +43,7 @@ static void CheckLayout(Game *game)
 }
 
 /* Use fixed seeds on both square and narrow boards so a failing layout can be reproduced. */
+/* [Self-authored] These runs exercise the original rectangular board and storage design. */
 static void TestLayouts(void)
 {
     Game game = {0};
@@ -72,6 +74,7 @@ static void PutCargo(Game *game, int x, int y, Tile food)
     game->map[y][x] = food;
 }
 
+/* [Self-authored] This fixture checks the original movement, growth, and collision rules. */
 static void TestMovement(void)
 {
     Game game = {0};
@@ -111,6 +114,8 @@ static void TestMovement(void)
 }
 
 /* Read the spawned booster first, then change the seed to check that pickup does not reroll it. */
+/* [Self-authored] The cases cover the speed, shrink, and extra-life effects in the initial booster work. */
+/* [Use of AI] The seeded preview check covers the later change that fixes the booster choice at placement time. */
 static void TestBoosters(void)
 {
     Game game = {0};
@@ -229,6 +234,7 @@ static void ArrangeGateStep(Game *game, BodyRule rule)
     game->map[4][7] = FLOOR;
 }
 
+/* [Self-authored] The fixture compares the expanded two-step warp preview with the actual crossing. */
 static void TestGateTraversal(void)
 {
     Game game = {0};
@@ -283,6 +289,7 @@ static void TestGateTraversal(void)
     puts("PASS: gate previews and actual warp agree on both headings, blocked exits and vacating tail");
 }
 
+/* [Use of AI] This fixture covers the later timed cargo-chain reward. */
 static void TestCargoChain(void)
 {
     Game game = {0};
@@ -321,6 +328,7 @@ static void TestCargoChain(void)
     puts("PASS: cargo chain rewards, final-move pickup, expiry and charge cap");
 }
 
+/* [Self-authored] These cases cover the separate Space abilities added in the pilot redesign. */
 static void TestPilots(void)
 {
     Game game = {0};
@@ -660,6 +668,7 @@ static void PlayToChase(Game *game, unsigned headings[CAMPAIGN_STAGES])
 }
 
 /* Vary board shape, seed and body rule while checking which parts of each layout can change. */
+/* [Self-authored] These campaigns exercise the five stages, randomized starts, and protected launch lanes. */
 static void TestCampaign(void)
 {
     Game game = {0};
@@ -865,6 +874,7 @@ static void TestBossBodyCollisions(void)
 }
 
 /* Replay trapped layouts to check the announced retreat and the resulting body positions. */
+/* [Use of AI] The fixtures replay the traps that motivated the later boss escape fix. */
 static void TestBossEscape(void)
 {
     Game game = {0};
@@ -992,6 +1002,7 @@ static void TestEarlyLengthGoal(void)
 }
 
 /* Retry with fixed seeds to check spacing and quadrant preference across fresh layouts. */
+/* [Use of AI] The cases check the later pickup spacing and quadrant rules. */
 static void TestChaseCargoSpacing(void)
 {
     Game game = {0};
@@ -1156,6 +1167,7 @@ static void TestPilotIceWalls(void)
 }
 
 /* Start with overlapping cooldowns and check that new windups stay spaced apart. */
+/* [Use of AI] These checks cover the later Ice Age, Meteor Volcano, and staggered warnings. */
 static void TestUltimates(void)
 {
     Game game = {0};

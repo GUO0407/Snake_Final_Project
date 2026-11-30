@@ -7,6 +7,7 @@
 enum { SCREEN_WIDTH = 1120, SCREEN_HEIGHT = 720, PARTICLE_COUNT = 96 };
 
 /* READY is the launch countdown. CLOSED is the browser's end-of-session screen. */
+/* [Self-authored] These screens form the original Raylib app's play and restart flow. */
 typedef enum { SETUP, READY, PLAY, PAUSED, RESULT, CLOSED } Screen;
 typedef enum {
     FIELD_WIDTH, FIELD_HEIGHT, LAUNCH, AUDIO, LANGUAGE, FULL_SCREEN,
@@ -54,15 +55,18 @@ typedef struct {
     Pilot pilot;
     BodyRule body_rule;
     char dimensions[2][3];
+    /* [Self-authored] The playable app keeps the selected setup field and saved cargo record here. */
     int selected, best;
     /* Two queued directions let the player enter a pair of quick corners before the next step. */
     Direction turns[2];
     int turn_count;
     /* Phase is the fraction of a grid step used to draw movement between cells. */
     float phase, ready_time, clock, notice_left, flash_left, chain_notice_left;
+    /* [Self-authored] The extended warp preview keeps both endpoints and the direction available to the view. */
     GateArrow gate_feedback;
     float gate_feedback_left;
     Copy notice, detail;
+    /* [Use of AI] The booster reveal and wall effects use this later presentation state. */
     Cell booster_cell, wall_feedback_cell;
     Booster booster_feedback;
     WallAction wall_feedback;

@@ -30,6 +30,7 @@ bool GameCanTurn(Direction current, Direction next)
     return (unsigned)next <= WEST && ((int)current + 2) % 4 != (int)next;
 }
 
+/* [Self-authored] The original movement rules advance one cell in the selected direction. */
 static Cell NextCell(Cell cell, Direction direction)
 {
     const Cell offset[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
@@ -48,6 +49,7 @@ static int Capacity(const Game *game)
 }
 
 /* Logical index zero is the head, even when the body wraps around the ring buffer. */
+/* [Self-authored] The original model reads the snake from head to tail through a circular buffer. */
 Cell GameSegment(const Game *game, int index)
 {
     return game->body[(game->first + index) % Capacity(game)];
@@ -61,6 +63,7 @@ static bool Covers(const Game *game, Cell cell, int count)
     return false;
 }
 
+/* [Use of AI] Codex helped revise the C11 collision code around the original boundary and body rules. */
 static bool HitsBody(const Game *game, Cell cell, bool grow)
 {
     return game->body_rule == RULE_CLASSIC && Covers(game, cell, game->length - (grow ? 0 : 1));
@@ -71,6 +74,7 @@ static Cell PairedGate(const Game *game, Cell entry)
     return game->gates[GameSameCell(entry, game->gates[0]) ? 1 : 0];
 }
 
+/* [Use of AI] Codex helped add paired gates and the early exit-heading cue, including blocked exits. */
 static bool GateAt(const Game *game, Cell entry, Direction direction, int body_count, GateArrow *arrow)
 {
     if (!InMap(game, entry) || game->map[entry.y][entry.x] != GATE) return false;
@@ -90,6 +94,7 @@ bool GameGateAhead(const Game *game, Direction direction, GateArrow *arrow)
 }
 
 /* Check the next move first, then look one more step ahead using the queued turn. */
+/* [Self-authored] The later two-step preview follows both queued turns and reports the exit direction. */
 bool GameGatePreview(const Game *game, Direction first, Direction second, GateArrow *arrow)
 {
     if (!game->gates_open || game->ended) return false;
@@ -131,6 +136,7 @@ static bool InLaunchBay(const Game *game, Cell cell)
 }
 
 /* A spawn includes a heading so the board generator can reserve a lane in front of it. */
+/* [Self-authored] The Twin Vipers update introduced randomized starts with protected launch lanes. */
 static Spawn PickPlayerSpawn(const Game *game)
 {
     Spawn chosen = {{START_LENGTH - 1, game->height / 2}, EAST};
@@ -303,6 +309,7 @@ static Cell PickGate(const Game *game, Cell partner)
 }
 
 /* Permit every heading and debris crossing to bound even Solar Flash's quickest route. */
+/* [Use of AI] Codex helped keep the finale route at least 22 moves long, even with shortcuts. */
 static bool ChaseRouteLongEnough(Game *game, Cell gate_a, Cell gate_b)
 {
     Cell start = game->spawn.head;
@@ -363,6 +370,7 @@ static unsigned ChaseCargoRegion(const Game *game, Cell cell)
     return 1u << (column + 2 * row);
 }
 
+/* [Use of AI] Codex helped spread follow-up pickups across the arena and account for portal shortcuts. */
 static int ChaseCargoPriority(const Game *game, Cell head, Cell cell)
 {
     const int distance = GameDistance(head, cell);
@@ -399,6 +407,7 @@ static void MarkBossCells(Game *game)
     }
 }
 
+/* [Use of AI] Codex helped generate and revise the randomized item-placement algorithm. */
 static Cell PickFoodCell(Game *game)
 {
     /* Mark the body once so the random search remains linear in board area. */
@@ -427,11 +436,13 @@ static Cell PickFoodCell(Game *game)
     return chosen;
 }
 
+/* [Self-authored] The original cargo rules define which board cells can hold the next pickup. */
 static bool PlaceFood(Game *game)
 {
     Cell chosen = PickFoodCell(game);
     game->food = chosen;
     if (chosen.x < 0) return false;
+    /* [Use of AI] The later preview update stores the chosen booster in the map as soon as cargo is placed. */
     const Tile charged[] = {CHARGED_SPEED, CHARGED_SHRINK, CHARGED_LIFE};
     /* After the third chase pickup, ordinary cargo can always rebuild lost length. */
     bool boost = (game->delivered + 1) % 3 == 0 &&
@@ -440,6 +451,7 @@ static bool PlaceFood(Game *game)
     return true;
 }
 
+/* [Self-authored] The chase design moved the finale's finish to a hatch the player reaches on foot. */
 static Cell PickChaseExit(const Game *game)
 {
     Direction direction = game->spawn.direction;
@@ -495,6 +507,7 @@ static Spawn PickBossSpawn(const Game *game, int index)
 }
 
 /* Lay out the exit and launch lanes before adding obstacles, speed strips and cargo. */
+/* [Self-authored] Campaign work introduced successive cargo boards, then a dedicated chase arena with its own layout. */
 static void SpawnMap(Game *game)
 {
     int area = Capacity(game);
@@ -566,6 +579,7 @@ static int StartingCharges(Pilot pilot)
 }
 
 /* Build the replacement in temporary storage so a failed allocation leaves the current game intact. */
+/* [Self-authored] The original scaffold defines board and body ownership and how a new game is started. */
 static bool StartGame(Game *game, int width, int height, Pilot pilot, BodyRule body_rule, int stage)
 {
     if (width < MIN_EDGE || height < MIN_EDGE || width > MAX_EDGE || height > MAX_EDGE ||
@@ -584,6 +598,7 @@ static bool StartGame(Game *game, int width, int height, Pilot pilot, BodyRule b
         if (area < CHASE_WIDTH * CHASE_HEIGHT) area = CHASE_WIDTH * CHASE_HEIGHT;
         if (rows < CHASE_HEIGHT) rows = CHASE_HEIGHT;
     }
+    /* [Use of AI] Codex helped write the heap allocation and cleanup paths around the original storage design. */
     next.map = malloc(rows * sizeof *next.map);
     next.tiles = malloc(area * sizeof *next.tiles);
     next.body = malloc(area * sizeof *next.body);
@@ -605,12 +620,14 @@ bool GameStart(Game *game, int width, int height, Pilot pilot, BodyRule body_rul
     return StartGame(game, width, height, pilot, body_rule, 0);
 }
 
+/* [Self-authored] Start the five-stage campaign through the ordinary game setup interface. */
 bool GameStartCampaign(Game *game, int width, int height, Pilot pilot, BodyRule body_rule)
 {
     return StartGame(game, width, height, pilot, body_rule, 1);
 }
 
 /* Every stage fits the buffers reserved when the campaign starts. */
+/* [Self-authored] Campaign progression keeps the completed cargo total when the player walks through an exit. */
 static void EnterStage(Game *game, int stage, int cleared_cargo, bool keep_inventory)
 {
     int width = game->width, height = game->height;
@@ -640,6 +657,7 @@ static void EnterStage(Game *game, int stage, int cleared_cargo, bool keep_inven
 }
 
 /* Keep earlier stages cleared while giving the current stage a fresh layout. */
+/* [Self-authored] Stage retries keep the campaign's completed stages and reset the current attempt. */
 void GameRetryStage(Game *game)
 {
     if (game->stage > 0 && game->ended) EnterStage(game, game->stage, game->cleared_cargo, false);
@@ -650,6 +668,7 @@ bool GameExitOpen(const Game *game)
     return game->map && game->exit.x >= 0 && game->map[game->exit.y][game->exit.x] == EXIT_DOOR;
 }
 
+/* [Use of AI] The later solo-pursuit update gave Glacier Wraith and Magma Tyrant their own stages. */
 bool GameHasBoss(const Game *game, int index)
 {
     if (index == BOSS_FROST) return game->stage == FROST_STAGE || game->stage == CAMPAIGN_STAGES;
@@ -657,6 +676,7 @@ bool GameHasBoss(const Game *game, int index)
     return false;
 }
 
+/* [Use of AI] Codex helped add a post-victory rematch with a fresh finale layout. */
 bool GameRematch(Game *game)
 {
     if (game->stage != CAMPAIGN_STAGES || !game->ended || !GameExitOpen(game) ||
@@ -685,6 +705,8 @@ Booster GameTileBooster(Tile tile)
     }
 }
 
+/* [Self-authored] Speed, shrink, and extra life are the three effects in the original booster work. */
+/* [Use of AI] Codex also helped implement the C code for these effects. */
 static void ApplyBooster(Game *game, Booster booster)
 {
     game->last_booster = booster;
@@ -774,6 +796,7 @@ static void CrossWall(Game *game, Cell cell, bool ice)
 }
 
 /* The four-delivery refill and the quick-pickup chain earn charges independently. */
+/* [Use of AI] Codex helped add the timed cargo chain and its charge reward. */
 static void RegisterDelivery(Game *game)
 {
     ++game->delivered;
@@ -792,6 +815,7 @@ static void RegisterDelivery(Game *game)
     }
 }
 
+/* [Self-authored] Collecting a cargo tile updates progress and grows the snake before any booster effect. */
 static void CollectCargo(Game *game, Tile *tile, Booster booster)
 {
     ++game->length;
@@ -831,6 +855,7 @@ static void MarkExitHazards(Game *game)
     }
 }
 
+/* [Self-authored] The campaign opens a walk-in exit at the length goal, or sooner if no pickup can be placed. */
 static Step OpenStageExit(Game *game)
 {
     Cell head = GameSegment(game, 0);
@@ -891,6 +916,7 @@ static Step OpenStageExit(Game *game)
 }
 
 /* Onyx Ram earns at most one charge per strip type in a stage. */
+/* [Use of AI] The elemental update lets Onyx Ram recover charges from consecutive pace tiles. */
 static void TrackTerrainCharge(Game *game)
 {
     if (game->pilot != PILOT_AEGIS) return;
@@ -909,6 +935,7 @@ static void TrackTerrainCharge(Game *game)
 }
 
 /* Save the old tail for drawing, then rotate the head slot instead of shifting the body. */
+/* [Self-authored] The original body design advances the head and keeps the prior tail position for the view. */
 static void MoveHead(Game *game, Cell head, Direction direction)
 {
     game->old_tail = GameSegment(game, game->length - 1);
@@ -981,6 +1008,7 @@ static void PrepareIce(const Game *game, BossAttack *attack, Cell player)
     attack->count = 0;
 }
 
+/* [Use of AI] Codex helped add the timed fire and ice warnings used by the later boss encounters. */
 static void PlanBossAttacks(Game *game)
 {
     if (game->chase_delay > 0 || GamePaceTile(game) == FAST_ZONE) return;
@@ -1069,6 +1097,7 @@ static void ScatterMeteors(Game *game, Cell player)
     }
 }
 
+/* [Use of AI] Codex assisted with Ice Age, Meteor Volcano, and spacing their callouts. */
 static void PlanUltimates(Game *game)
 {
     /* Space the callouts even when two independent cooldowns become ready together. */
@@ -1118,6 +1147,7 @@ static void PreviewBossStep(Cell moved[BOSS_LENGTH], const Cell body[BOSS_LENGTH
 }
 
 /* Look ahead with a simulated body so a move into a dead end scores poorly. */
+/* [Use of AI] Codex helped simulate future body positions so a pursuer can avoid trapping itself. */
 static int BossEscapeDepth(const Game *game, int index, const Cell body[BOSS_LENGTH], Direction facing,
                            int remaining)
 {
@@ -1177,6 +1207,7 @@ static void PlanChaseMove(Game *game, int index)
     if (boss->cadence == 0 || game->chase_delay > 0 || game->attacks[index].windup > 0 ||
         GamePaceTile(game) == FAST_ZONE) return;
     Cell player = GameSegment(game, 0);
+    /* [Self-authored] The Iron Viper chase design lets a pursuer follow the player or aim ahead to intercept. */
     Cell aim = player;
     if (GameDistance(player, boss->body[0]) >= 3 && RandomBelow(index == 0 ? 2 : 5) != 0) {
         int lookahead = index + 1 + RandomBelow(index + 2);
@@ -1190,6 +1221,7 @@ static void PlanChaseMove(Game *game, int index)
     int room;
     Direction turn = PickChaseTurn(game, index, boss->body, boss->direction, aim, player, &room);
     Cell head = boss->body[0];
+    /* [Use of AI] The later escape fix tests leaving tail-first if the head has no good route. */
     if (room <= 0) {
         Cell reversed[BOSS_LENGTH];
         for (int i = 0; i < BOSS_LENGTH; ++i) reversed[i] = boss->body[BOSS_LENGTH - 1 - i];
@@ -1226,6 +1258,7 @@ static void PlanChaseMoves(Game *game)
     }
 }
 
+/* [Use of AI] The Viper body update made both occupied segments and announced destinations lethal. */
 static bool HitsBoss(const Game *game, Cell head)
 {
     for (int i = 0; i < BOSS_COUNT; ++i) {
@@ -1305,6 +1338,7 @@ static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, Til
 }
 
 /* Handle the common movement rules before branching into the pursuit and ordinary cargo modes. */
+/* [Self-authored] This is the core step interface for turning, movement, pickup, and stage progression. */
 Step GameStep(Game *game, Direction direction)
 {
     if (game->ended) {
@@ -1390,6 +1424,7 @@ Tile GamePaceTile(const Game *game)
 }
 
 /* Combine the stage pace with the current terrain and timed effects. */
+/* [Use of AI] Codex helped layer pace strips and timed effects over the base step interval. */
 float GameInterval(const Game *game)
 {
     const float starting_interval = game->stage > 0 ? 0.36f : 0.30f;
@@ -1431,6 +1466,7 @@ float GameAbilityDuration(Pilot pilot)
 }
 
 /* All pilots spend the same charge resource, but only Jade Lock delays the pursuers. */
+/* [Self-authored] The pilot update gave the three Space abilities distinct behavior and recharge rules. */
 bool GamePulse(Game *game)
 {
     if (game->pulse_charges == 0 || game->pulse_left > 0 || game->ended) return false;
