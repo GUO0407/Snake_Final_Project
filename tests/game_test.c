@@ -1068,7 +1068,9 @@ static void TestChaseCargoSpacing(void)
 static void TestCampaignFood(void)
 {
     Game game = {0};
-    int special_count = 0, total = 0;
+    int special_count = 0;
+    double expected_specials = 0.0;
+    const double ordinary_chance = 1.0 - BOOSTER_SPAWN_PERCENT / 100.0;
     bool found[4] = {false};
     for (unsigned seed = 0; seed < 128; ++seed) {
         srand(seed);
@@ -1093,11 +1095,12 @@ static void TestCampaignFood(void)
                 }
             }
             assert(pickups == expected && specials <= 1);
-            total += pickups;
+            /* Each opening board can contain at most one special pickup. */
+            expected_specials += 1.0 - pow(ordinary_chance, pickups);
             special_count += specials;
         }
     }
-    assert(special_count * 100 > total * 3 && special_count * 100 < total * 14);
+    assert(fabs(special_count - expected_specials) < expected_specials * 0.20);
     assert(found[BOOST_SPEED] && found[BOOST_SHRINK] && found[BOOST_LIFE]);
     GameDestroy(&game);
     puts("PASS: multiple pickups on every stage, all three rare boosters, at most one special at a time");
