@@ -114,6 +114,10 @@ The core suite reproduces the Stage 3 portal trap and the Stage 4 and 5 rock tra
 
 An additional native simulation sampled 400 seeds per pursuit stage with up to 280 movement steps per run. None reproduced a continuous 24-step lock caused by the boss's own body and fixed obstacles.
 
+## Multiple pickups
+
+The campaign suite checks two to four pickups per board across all five stages, verifies that all three boosters can spawn and checks that only one booster can be present at a time. Additional chase cases verify spacing with four visible pickups, replenishment after collecting one and type preservation after a shield rescue.
+
 ## Live-change rehearsal
 
 A fresh native link succeeded with the campaign `starting_interval` changed from `0.36f` to `0.48f` in a temporary copy of the model. A diagnostic build printed both expected intervals. The release uses `0.36f` for Stage 1. See the live-change section in the [walkthrough script](Walkthrough.md).

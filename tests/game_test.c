@@ -12,7 +12,7 @@ static void CheckLayout(Game *game)
 {
     int cargo = 0, rocks = 0, slow = 0, fast = 0;
     assert(!game->gates_open && game->chain_count == 0);
-    assert(game->map[game->food.y][game->food.x] == CARGO);
+    assert(game->map[game->food[0].y][game->food[0].x] == CARGO);
     for (int y = 0; y < game->height; ++y) {
         assert(game->map[y] == game->tiles + y * game->width);
         for (int x = 0; x < game->width; ++x) {
@@ -67,10 +67,21 @@ static void TestLayouts(void)
 }
 
 /* Move the recorded pickup and its tile together when arranging a test board. */
+static void ClearTestFood(Game *game)
+{
+    for (int i = 0; i < game->food_count; ++i) {
+        Cell cell = game->food[i];
+        Tile *tile = &game->map[cell.y][cell.x];
+        if (*tile == CARGO || GameTileBooster(*tile) != BOOST_NONE) *tile = FLOOR;
+    }
+    game->food_count = 0;
+}
+
 static void PutCargo(Game *game, int x, int y, Tile food)
 {
-    game->map[game->food.y][game->food.x] = FLOOR;
-    game->food = (Cell){x, y};
+    ClearTestFood(game);
+    game->food[0] = (Cell){x, y};
+    game->food_count = 1;
     game->map[y][x] = food;
 }
 
@@ -127,7 +138,7 @@ static void TestBoosters(void)
         game.delivered = 1;
         PutCargo(&game, 3, 4, CARGO);
         assert(GameStep(&game, EAST) == STEP_ATE && game.last_booster == BOOST_NONE);
-        Tile charged = game.map[game.food.y][game.food.x];
+        Tile charged = game.map[game.food[0].y][game.food[0].x];
         Booster preview = GameTileBooster(charged);
         assert(preview != BOOST_NONE);
         found[preview] = true;
@@ -149,11 +160,11 @@ static void TestBoosters(void)
                 break;
             case BOOST_LIFE: {
                 assert(game.lives == 1);
-                Cell food = game.food;
+                Cell food = game.food[0];
                 game.map[3][4] = ROCK;
                 assert(GameStep(&game, NORTH) == STEP_RESCUED);
                 assert(game.lives == 0 && game.delivered == 3 && !game.ended);
-                assert(GameSameCell(game.food, food));
+                assert(GameSameCell(game.food[0], food));
                 assert(game.length == START_LENGTH && game.direction == EAST);
                 assert(game.chain_count == 0 && game.chain_left == 0);
                 break;
@@ -180,7 +191,7 @@ static void TestProgress(void)
     game.delivered = 1;
     PutCargo(&game, 3, 2, CARGO);
     assert(GameStep(&game, EAST) == STEP_ATE && game.sector == 2);
-    assert(GameTileBooster(game.map[game.food.y][game.food.x]) != BOOST_NONE);
+    assert(GameTileBooster(game.map[game.food[0].y][game.food[0].x]) != BOOST_NONE);
     game.delivered = 3;
     PutCargo(&game, 4, 2, CARGO);
     assert(GameStep(&game, EAST) == STEP_ATE && game.sector == 3);
@@ -188,7 +199,7 @@ static void TestProgress(void)
     game.delivered = 5;
     PutCargo(&game, 4, 1, CHARGED_LIFE);
     assert(GameStep(&game, NORTH) == STEP_WON && game.ended);
-    assert(game.delivered == game.goal && game.food.x == -1 && game.last_booster == BOOST_LIFE);
+    assert(game.delivered == game.goal && game.food_count == 0 && game.last_booster == BOOST_LIFE);
     assert(!GamePulse(&game) && GameStep(&game, NORTH) == STEP_WON);
     GameDestroy(&game);
     puts("PASS: sector progression, pulse inventory, charged cadence and win state");
@@ -209,7 +220,7 @@ static void TestGatePlacement(void)
                 Cell gate = game.gates[j];
                 assert(game.map[gate.y][gate.x] == GATE);
                 assert(gate.y != game.height / 2 || gate.x >= 5);
-                assert(!GameSameCell(gate, game.food));
+                assert(!GameSameCell(gate, game.food[0]));
                 for (int k = 0; k < game.length; ++k) {
                     assert(!GameSameCell(gate, GameSegment(&game, k)));
                 }
@@ -225,7 +236,7 @@ static void TestGatePlacement(void)
 static void ArrangeGateStep(Game *game, BodyRule rule)
 {
     assert(GameStart(game, 9, 8, PILOT_COIL, rule));
-    game->map[game->food.y][game->food.x] = FLOOR;
+    ClearTestFood(game);
     game->gates_open = true;
     game->gates[0] = (Cell){3, 4};
     game->gates[1] = (Cell){6, 4};
@@ -375,7 +386,7 @@ static void TestPaceZones(void)
     Game game = {0};
     assert(GameStart(&game, 9, 8, PILOT_COIL, RULE_CLASSIC));
     const float base = GameInterval(&game);
-    game.map[game.food.y][game.food.x] = FLOOR;
+    ClearTestFood(&game);
     game.map[4][3] = SLOW_ZONE;
     game.map[4][4] = FAST_ZONE;
     game.map[4][5] = FLOOR;
@@ -628,7 +639,7 @@ static void PlayToChase(Game *game, unsigned headings[CAMPAIGN_STAGES])
         game->delivered = game->goal - START_LENGTH - 1;
         game->lives = 0;
         assert(GameStep(game, game->spawn.direction) == STEP_EXIT_OPEN);
-        assert(game->stage == stage && !game->ended && game->food.x == -1);
+        assert(game->stage == stage && !game->ended && game->food_count == 0);
         assert(game->map[game->exit.y][game->exit.x] == EXIT_DOOR);
         cargo += game->goal - START_LENGTH;
         CrossExit(game);
@@ -637,9 +648,9 @@ static void PlayToChase(Game *game, unsigned headings[CAMPAIGN_STAGES])
     assert(game->stage == CAMPAIGN_STAGES && game->cleared_cargo == CAMPAIGN_CARGO);
     assert(game->width == CHASE_WIDTH && game->height == CHASE_HEIGHT);
     if (headings) headings[CAMPAIGN_STAGES - 1] |= 1u << game->direction;
-    int cargo_distance = GameDistance(game->food, game->spawn.head);
+    int cargo_distance = GameDistance(game->food[0], game->spawn.head);
     assert(cargo_distance >= 2 && cargo_distance <= 6);
-    assert(game->map[game->food.y][game->food.x] == CARGO && game->goal == CHASE_TARGET_LENGTH);
+    assert(game->food_count == MAX_FOOD && game->goal == CHASE_TARGET_LENGTH);
     assert(game->gates_open && ChaseRouteDistance(game, game->spawn.head, game->exit) >= CHASE_MIN_ROUTE);
     assert(GameDistance(game->gates[0], game->gates[1]) >= 9);
     assert(game->map[game->exit.y][game->exit.x] == LOCKED_EXIT && !GameExitOpen(game));
@@ -953,8 +964,7 @@ static void TestChaseLengthGoal(void)
     for (int i = 0; i < CHASE_WIDTH * CHASE_HEIGHT; ++i) game.tiles[i] = FLOOR;
     game.exit = (Cell){5, 10};
     game.map[10][5] = LOCKED_EXIT;
-    game.food = (Cell){6, 10};
-    game.map[10][6] = CARGO;
+    PutCargo(&game, 6, 10, CARGO);
     game.chase_delay = 100;
     game.bosses[BOSS_IRON] = ChaseFixture((Spawn){{19, 5}, EAST});
     game.bosses[BOSS_FROST] = ChaseFixture((Spawn){{21, 15}, WEST});
@@ -965,14 +975,13 @@ static void TestChaseLengthGoal(void)
     const int pickup_count = sizeof lengths / sizeof lengths[0];
     for (int pickup = 0; pickup < pickup_count; ++pickup) {
         Tile tile = pickup == 2 ? CHARGED_SHRINK : CARGO;
-        if (pickup == pickup_count - 1) assert(game.map[game.food.y][game.food.x] == CARGO);
         PutCargo(&game, 6 + pickup, 10, tile);
         Step step = GameStep(&game, EAST);
         assert(game.delivered == pickup + 1 && game.length == lengths[pickup]);
         assert(step == (pickup == pickup_count - 1 ? STEP_EXIT_OPEN : STEP_ATE));
         assert(GameExitOpen(&game) == (pickup == pickup_count - 1));
     }
-    assert(game.food.x == -1 && game.cleared_cargo == CAMPAIGN_CARGO);
+    assert(game.food_count == 0 && game.cleared_cargo == CAMPAIGN_CARGO);
     PutPlayer(&game, (Spawn){{CHASE_WIDTH - 1, 10}, EAST});
     assert(GameStep(&game, EAST) == STEP_RESCUED && GameExitOpen(&game));
     assert(game.length == START_LENGTH && game.delivered == pickup_count);
@@ -1008,16 +1017,23 @@ static void TestChaseCargoSpacing(void)
     Game game = {0};
     assert(GameStartCampaign(&game, 16, 12, PILOT_COIL, RULE_CLASSIC));
     PlayToChase(&game, NULL);
-    bool found[4] = {false};
     for (unsigned seed = 0; seed < 48; ++seed) {
         srand(seed);
         game.ended = true;
         GameRetryStage(&game);
         HoldAttacks(&game);
         game.chase_delay = 8;
+        assert(game.food_count == MAX_FOOD);
+        for (int i = 0; i < game.food_count; ++i) {
+            for (int j = 0; j < i; ++j) {
+                assert(ChaseRouteDistance(&game, game.food[j], game.food[i]) >= 10);
+            }
+        }
         unsigned visited = 0;
         for (int i = 0; i < 2; ++i) {
-            Cell pickup = game.food;
+            int slot = 0;
+            while (game.map[game.food[slot].y][game.food[slot].x] != CARGO) ++slot;
+            Cell pickup = game.food[slot];
             Direction facing = pickup.x >= game.length ? EAST : WEST;
             Spawn approach = {Along((Spawn){pickup, facing}, -1), facing};
             PutPlayer(&game, approach);
@@ -1026,26 +1042,65 @@ static void TestChaseCargoSpacing(void)
             }
             assert(GameStep(&game, facing) == STEP_ATE);
             unsigned region = (pickup.x >= CHASE_WIDTH / 2) + 2u * (pickup.y >= CHASE_HEIGHT / 2);
-            unsigned next_region = (game.food.x >= CHASE_WIDTH / 2) + 2u * (game.food.y >= CHASE_HEIGHT / 2);
             visited |= 1u << region;
-            assert((visited & (1u << next_region)) == 0 && game.chase_cargo_regions == visited);
-            int direct = GameDistance(pickup, game.food);
-            assert(direct >= CHASE_CARGO_MIN && direct <= CHASE_CARGO_MAX);
-            assert(ChaseRouteDistance(&game, pickup, game.food) >= CHASE_CARGO_MIN);
+            assert(game.chase_cargo_regions == visited && game.food_count == MAX_FOOD);
+            Cell replacement = game.food[game.food_count - 1];
+            assert(ChaseRouteDistance(&game, pickup, replacement) >= 10);
+            for (int j = 0; j < game.food_count - 1; ++j) {
+                assert(ChaseRouteDistance(&game, game.food[j], replacement) >= 10);
+            }
         }
-        Tile pending = game.map[game.food.y][game.food.x];
-        Booster booster = GameTileBooster(pending);
-        assert(booster != BOOST_NONE);
-        found[booster] = true;
+        Tile pending[MAX_FOOD];
+        for (int j = 0; j < game.food_count; ++j) pending[j] = game.map[game.food[j].y][game.food[j].x];
         PutPlayer(&game, (Spawn){{CHASE_WIDTH - 1, 10}, EAST});
         assert(GameStep(&game, EAST) == STEP_RESCUED);
-        assert(ChaseRouteDistance(&game, game.spawn.head, game.food) >= CHASE_CARGO_MIN);
-        assert(game.map[game.food.y][game.food.x] == pending);
+        assert(game.food_count == MAX_FOOD);
+        for (int j = 0; j < game.food_count; ++j) {
+            assert(game.map[game.food[j].y][game.food[j].x] == pending[j]);
+            assert(ChaseRouteDistance(&game, game.spawn.head, game.food[j]) >= 10);
+        }
         assert(game.chase_cargo_regions == visited);
     }
+    GameDestroy(&game);
+    puts("PASS: 48 layouts keep four chase pickups spaced and preserve every type on shield rescue");
+}
+
+static void TestCampaignFood(void)
+{
+    Game game = {0};
+    int special_count = 0, total = 0;
+    bool found[4] = {false};
+    for (unsigned seed = 0; seed < 128; ++seed) {
+        srand(seed);
+        int width = seed % 2 == 0 ? 5 : 16;
+        assert(GameStartCampaign(&game, width, width, PILOT_COIL, RULE_CLASSIC));
+        for (int stage = 1; stage <= CAMPAIGN_STAGES; ++stage) {
+            if (stage > 1) {
+                game.stage = stage;
+                game.ended = true;
+                GameRetryStage(&game);
+            }
+            int area = game.width * game.height;
+            int expected = area < 80 ? 2 : area < 300 ? 3 : MAX_FOOD;
+            assert(game.food_count == expected);
+            int specials = 0, pickups = 0;
+            for (int i = 0; i < area; ++i) {
+                Booster booster = GameTileBooster(game.tiles[i]);
+                pickups += game.tiles[i] == CARGO || booster != BOOST_NONE;
+                if (booster != BOOST_NONE) {
+                    found[booster] = true;
+                    ++specials;
+                }
+            }
+            assert(pickups == expected && specials <= 1);
+            total += pickups;
+            special_count += specials;
+        }
+    }
+    assert(special_count * 100 > total * 3 && special_count * 100 < total * 14);
     assert(found[BOOST_SPEED] && found[BOOST_SHRINK] && found[BOOST_LIFE]);
     GameDestroy(&game);
-    puts("PASS: 48 chase layouts spread pickups across new quadrants, including after a shield rescue");
+    puts("PASS: multiple pickups on every stage, all three rare boosters, at most one special at a time");
 }
 
 /* Clear the generated board so each attack test can place its own player, bosses and hazards. */
@@ -1240,6 +1295,7 @@ int main(void)
     TestBossEscape();
     TestChaseLengthGoal();
     TestChaseCargoSpacing();
+    TestCampaignFood();
     TestSoloBosses();
     TestBossAttacks();
     TestPilotIceWalls();

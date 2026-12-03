@@ -370,27 +370,40 @@ static unsigned ChaseCargoRegion(const Game *game, Cell cell)
     return 1u << (column + 2 * row);
 }
 
-/* [Use of AI] Codex helped spread follow-up pickups across the arena and account for portal shortcuts. */
-static int ChaseCargoPriority(const Game *game, Cell head, Cell cell)
+/* [Use of AI] Codex helped spread pickups across the arena and account for portal shortcuts. */
+static int ChaseCargoDistance(const Game *game, Cell start, Cell cell)
 {
-    const int distance = GameDistance(head, cell);
-    if (game->delivered == 0) return distance >= 2 && distance <= 6;
-
-    /* Score separation using the quickest route that could ignore walls and turning limits. */
-    int quickest = distance;
+    int quickest = GameDistance(start, cell);
     if (game->gates_open) {
         for (int i = 0; i < 2; ++i) {
-            int via_gate = GameDistance(head, game->gates[i]) + GameDistance(game->gates[1 - i], cell);
+            int via_gate = GameDistance(start, game->gates[i]) + GameDistance(game->gates[1 - i], cell);
             if (via_gate < quickest) quickest = via_gate;
         }
     }
+    return quickest;
+}
+
+static int ChaseCargoPriority(const Game *game, Cell head, Cell cell, int ignored)
+{
+    const int distance = GameDistance(head, cell);
+    if (game->delivered == 0 && (game->food_count == 0 || ignored == 0)) return distance >= 2 && distance <= 6;
+
+    /* Keep each pickup apart from the player and the other visible pickups. */
+    int quickest = ChaseCargoDistance(game, head, cell);
+    unsigned occupied_regions = ChaseCargoRegion(game, head);
+    for (int i = 0; i < game->food_count; ++i) {
+        if (i == ignored) continue;
+        Cell other = game->food[i];
+        int separation = ChaseCargoDistance(game, other, cell);
+        if (separation < quickest) quickest = separation;
+        occupied_regions |= ChaseCargoRegion(game, other);
+    }
     if (quickest < CHASE_CARGO_MIN) return quickest;
 
-    /* Once the distance qualifies, favor a new quadrant and a manageable detour. */
     unsigned region = ChaseCargoRegion(game, cell);
     int priority = CHASE_CARGO_MIN + (distance <= CHASE_CARGO_MAX);
-    if (region != ChaseCargoRegion(game, head)) priority += 2;
-    if ((game->chase_cargo_regions & region) == 0) priority += 4;
+    if ((occupied_regions & region) == 0) priority += 4;
+    if ((game->chase_cargo_regions & region) == 0) priority += 2;
     return priority;
 }
 
@@ -408,7 +421,7 @@ static void MarkBossCells(Game *game)
 }
 
 /* [Use of AI] Codex helped generate and revise the randomized item-placement algorithm. */
-static Cell PickFoodCell(Game *game)
+static Cell PickFoodCell(Game *game, int ignored)
 {
     /* Mark the body once so the random search remains linear in board area. */
     MarkBody(game);
@@ -424,7 +437,7 @@ static Cell PickFoodCell(Game *game)
             if (game->stage >= FROST_STAGE ? InLaunchBay(game, cell) :
                 InSpawn(game->spawn, cell, START_LENGTH, 0)) continue;
             if (game->map[y][x] != FLOOR || game->seen[y * game->width + x]) continue;
-            int priority = chase ? ChaseCargoPriority(game, head, cell) : 0;
+            int priority = chase ? ChaseCargoPriority(game, head, cell, ignored) : 0;
             if (priority < best) continue;
             if (priority > best) {
                 best = priority;
@@ -436,19 +449,53 @@ static Cell PickFoodCell(Game *game)
     return chosen;
 }
 
-/* [Self-authored] The original cargo rules define which board cells can hold the next pickup. */
-static bool PlaceFood(Game *game)
+static Tile RollFood(const Game *game)
 {
-    Cell chosen = PickFoodCell(game);
-    game->food = chosen;
-    if (chosen.x < 0) return false;
-    /* [Use of AI] The later preview update stores the chosen booster in the map as soon as cargo is placed. */
+    for (int i = 0; i < game->food_count; ++i) {
+        Cell cell = game->food[i];
+        if (GameTileBooster(game->map[cell.y][cell.x]) != BOOST_NONE) return CARGO;
+    }
     const Tile charged[] = {CHARGED_SPEED, CHARGED_SHRINK, CHARGED_LIFE};
-    /* After the third chase pickup, ordinary cargo can always rebuild lost length. */
-    bool boost = (game->delivered + 1) % 3 == 0 &&
-                 (game->stage != CAMPAIGN_STAGES || game->delivered == 2);
-    game->map[chosen.y][chosen.x] = boost ? charged[RandomBelow(3)] : CARGO;
-    return true;
+    bool boost = game->stage == 0 ? (game->delivered + 1) % 3 == 0 :
+                                    RandomBelow(100) < BOOSTER_SPAWN_PERCENT;
+    return boost ? charged[RandomBelow(3)] : CARGO;
+}
+
+/* [Self-authored] Design: stages offer several pickups at once, with rare boosters. */
+/* [Use of AI] Codex assisted with the placement, refill and board bookkeeping. */
+static bool RefillFood(Game *game)
+{
+    int area = Capacity(game);
+    int target = game->stage == 0 ? 1 : area < 80 ? 2 : area < 300 ? 3 : MAX_FOOD;
+    while (game->food_count < target) {
+        Cell chosen = PickFoodCell(game, -1);
+        if (chosen.x < 0) break;
+        game->map[chosen.y][chosen.x] = RollFood(game);
+        game->food[game->food_count++] = chosen;
+    }
+    return game->food_count > 0;
+}
+
+static void ClearFood(Game *game)
+{
+    for (int i = 0; i < game->food_count; ++i) {
+        Cell cell = game->food[i];
+        game->map[cell.y][cell.x] = FLOOR;
+    }
+    game->food_count = 0;
+}
+
+static void RelocateFood(Game *game)
+{
+    for (int i = 0; i < game->food_count; ++i) {
+        Cell old = game->food[i];
+        Tile item = game->map[old.y][old.x];
+        game->map[old.y][old.x] = FLOOR;
+        Cell replacement = PickFoodCell(game, i);
+        game->food[i] = replacement.x >= 0 ? replacement : old;
+        Cell cell = game->food[i];
+        game->map[cell.y][cell.x] = item;
+    }
 }
 
 /* [Self-authored] The chase design moved the finale's finish to a hatch the player reaches on foot. */
@@ -513,7 +560,7 @@ static void SpawnMap(Game *game)
     int area = Capacity(game);
     for (int y = 0; y < game->height; ++y) game->map[y] = game->tiles + y * game->width;
     for (int i = 0; i < area; ++i) game->tiles[i] = FLOOR;
-    game->food = (Cell){-1, -1};
+    game->food_count = 0;
     game->exit = (Cell){-1, -1};
     game->spawn = PickPlayerSpawn(game);
     bool finale = game->stage == CAMPAIGN_STAGES;
@@ -538,7 +585,7 @@ static void SpawnMap(Game *game)
             AddStrip(game, SLOW_ZONE, 3);
             AddStrip(game, FAST_ZONE, 3);
         }
-        PlaceFood(game);
+        RefillFood(game);
         return;
     }
 
@@ -564,7 +611,7 @@ static void SpawnMap(Game *game)
             AddStrip(game, FAST_ZONE, length);
         }
     }
-    PlaceFood(game);
+    RefillFood(game);
 }
 
 static int StartingShields(const Game *game)
@@ -749,16 +796,7 @@ static Step Crash(Game *game, Cell attempted, Impact impact)
     /* The protected lane guarantees a playable restart on any map. */
     if (game->stage >= FROST_STAGE) {
         ResetChase(game);
-        if (game->food.x >= 0) {
-            Cell old = game->food;
-            Tile tile = game->map[old.y][old.x];
-            if (tile == CARGO || GameTileBooster(tile) != BOOST_NONE) {
-                game->map[old.y][old.x] = FLOOR;
-                Cell replacement = PickFoodCell(game);
-                game->food = replacement.x >= 0 ? replacement : old;
-                game->map[game->food.y][game->food.x] = tile;
-            }
-        }
+        RelocateFood(game);
     } else PlaceSnake(game);
     return STEP_RESCUED;
 }
@@ -816,15 +854,21 @@ static void RegisterDelivery(Game *game)
 }
 
 /* [Self-authored] Collecting a cargo tile updates progress and grows the snake before any booster effect. */
-static void CollectCargo(Game *game, Tile *tile, Booster booster)
+static void CollectCargo(Game *game, Cell head, Booster booster)
 {
     ++game->length;
     RegisterDelivery(game);
     ApplyBooster(game, booster);
     /* The tail slides from its own old cell when the booster removes segments. */
     if (booster == BOOST_SHRINK) game->old_tail = GameSegment(game, game->length);
-    *tile = FLOOR;
-    game->food = (Cell){-1, -1};
+    game->map[head.y][head.x] = FLOOR;
+    for (int i = 0; i < game->food_count; ++i) {
+        if (!GameSameCell(game->food[i], head)) continue;
+        /* Keep existing cargo in placement order. */
+        --game->food_count;
+        memmove(game->food + i, game->food + i + 1, (size_t)(game->food_count - i) * sizeof *game->food);
+        break;
+    }
 }
 
 static void TickChain(Game *game)
@@ -858,6 +902,7 @@ static void MarkExitHazards(Game *game)
 /* [Self-authored] The campaign opens a walk-in exit at the length goal, or sooner if no pickup can be placed. */
 static Step OpenStageExit(Game *game)
 {
+    ClearFood(game);
     Cell head = GameSegment(game, 0);
     Cell door = SpawnCell(game->spawn, 1);
     int best = -1;
@@ -910,7 +955,6 @@ static Step OpenStageExit(Game *game)
         }
     }
     game->exit = door;
-    game->food = (Cell){-1, -1};
     game->map[door.y][door.x] = EXIT_DOOR;
     return STEP_EXIT_OPEN;
 }
@@ -1317,16 +1361,17 @@ static Step ChaseStep(Game *game, Cell head, Direction direction, Step move, Til
     if (game->chase_delay > 0) --game->chase_delay;
     if (*tile == CARGO || booster != BOOST_NONE) {
         if (finale) game->chase_cargo_regions |= ChaseCargoRegion(game, head);
-        CollectCargo(game, tile, booster);
+        CollectCargo(game, head, booster);
         if (game->length >= game->goal) {
             if (finale) {
+                ClearFood(game);
                 game->map[game->exit.y][game->exit.x] = EXIT_DOOR;
                 move = STEP_EXIT_OPEN;
             } else {
                 move = OpenStageExit(game);
             }
         } else {
-            move = PlaceFood(game) || finale ? STEP_ATE : OpenStageExit(game);
+            move = RefillFood(game) || finale ? STEP_ATE : OpenStageExit(game);
         }
     } else {
         TickChain(game);
@@ -1391,9 +1436,9 @@ Step GameStep(Game *game, Direction direction)
         return move;
     }
 
-    CollectCargo(game, tile, booster);
+    CollectCargo(game, head, booster);
     if (game->stage > 0) {
-        if (game->length >= game->goal || !PlaceFood(game)) return OpenStageExit(game);
+        if (game->length >= game->goal || !RefillFood(game)) return OpenStageExit(game);
         return STEP_ATE;
     }
     if (game->delivered >= game->goal) {
@@ -1406,7 +1451,7 @@ Step GameStep(Game *game, Direction direction)
         AddRocks(game, Capacity(game) / 54 + 1);
         if (!game->gates_open) OpenGates(game);
     }
-    if (!PlaceFood(game)) {
+    if (!RefillFood(game)) {
         /* A saturated floor also completes the run. */
         game->goal = game->delivered;
         game->ended = true;

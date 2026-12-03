@@ -5,6 +5,7 @@
 
 enum {
     MIN_EDGE = 5, MAX_EDGE = 36, START_LENGTH = 3,
+    MAX_FOOD = 4, BOOSTER_SPAWN_PERCENT = 10,
     MAX_CHARGES = 3, CHAIN_TARGET = 3, CHAIN_WINDOW = 12,
     FROST_STAGE = 3, MAGMA_STAGE = 4, CAMPAIGN_STAGES = 5,
     BOSS_IRON = 0, BOSS_FROST = 1, BOSS_COUNT = 2, BOSS_LENGTH = 6,
@@ -70,7 +71,8 @@ typedef struct {
     Direction direction;
     Pilot pilot;
     BodyRule body_rule;
-    Cell food, old_tail, impact, wall_cell;
+    Cell food[MAX_FOOD], old_tail, impact, wall_cell;
+    int food_count;
     Cell gates[2], warp_entry;
     Cell exit;
     Spawn spawn;

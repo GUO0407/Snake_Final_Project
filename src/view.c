@@ -773,6 +773,16 @@ static void DrawMeter(float x, float y, float width, float fill, Color color)
 }
 
 /* [Self-authored] Distinct movement cues made it possible to track both Vipers in the expanded finale. */
+static Booster VisibleBooster(const Game *game)
+{
+    for (int i = 0; i < game->food_count; ++i) {
+        Cell cell = game->food[i];
+        Booster booster = GameTileBooster(game->map[cell.y][cell.x]);
+        if (booster != BOOST_NONE) return booster;
+    }
+    return BOOST_NONE;
+}
+
 static void DrawBossSidebar(const App *app, float x, float width)
 {
     const Game *game = &app->game;
@@ -829,9 +839,7 @@ static void DrawBossSidebar(const App *app, float x, float width)
     }
     DrawMeter(inner, 524, available, open ? 1 : (float)game->length / game->goal, open ? AMBER : MINT);
     Booster badge = app->booster_left > 0 ? app->booster_feedback : BOOST_NONE;
-    if (badge == BOOST_NONE && game->food.x >= 0) {
-        badge = GameTileBooster(game->map[game->food.y][game->food.x]);
-    }
+    if (badge == BOOST_NONE) badge = VisibleBooster(game);
     if (badge != BOOST_NONE) {
         BoosterCopy copy = BoosterText(badge);
         FitText(app, Local(app, copy.name.english, copy.name.chinese), inner, 541, 16,
@@ -915,7 +923,7 @@ static void DrawSidebar(const App *app)
     const char *title = game->gates_open ? Local(app, "Relay gates", "傳送門") :
                         Local(app, "Charged cargo", "充能貨物");
     const char *detail = game->gates_open ? Local(app, "Purple vortices are shortcuts.", "紫色漩渦可用來抄近路。") :
-                         Local(app, "Every third cargo is a booster.", "每 3 個貨物有一個道具。");
+                         Local(app, "Collect cargo to grow.", "取貨可加長蛇身。");
     Booster badge = BOOST_NONE;
     if (app->booster_left > 0) {
         badge = app->booster_feedback;
@@ -925,8 +933,8 @@ static void DrawSidebar(const App *app)
     } else if (app->notice_left > 0) {
         title = Local(app, app->notice.english, app->notice.chinese);
         detail = Local(app, app->detail.english, app->detail.chinese);
-    } else if (game->food.x >= 0) {
-        badge = GameTileBooster(game->map[game->food.y][game->food.x]);
+    } else {
+        badge = VisibleBooster(game);
     }
     if (badge != BOOST_NONE) {
         BoosterCopy copy = BoosterText(badge);
