@@ -53,7 +53,7 @@ Keep the executable beside its `assets` folder. To distribute the native build, 
 python -m http.server 8000 --bind 127.0.0.1 --directory dist/web
 ```
 
-The build also discovers an activated SDK in `.tools/emsdk`. Open `http://127.0.0.1:8000` for a local browser test, then upload `dist/HissAndRun-HTML5.zip` as an HTML game. [itch.io packaging and submission steps](docs/Deployment.md)
+The build also discovers an activated SDK in `.tools/emsdk`. Open `http://127.0.0.1:8000` for a local browser test, then upload `dist/HissAndRun-HTML5.zip` as an HTML game.
 
 ## Controls
 
@@ -145,6 +145,5 @@ The development record lists the relevant source files, verification checks, and
 
 - The assignment PDF specifies a 10-minute walkthrough with a live edit, rebuild, and rerun. The README template lists five minutes. The walkthrough follows the PDF. The template uses “Extra Part” where the PDF uses “Advanced Part.”
 - [Rubric check and verification](docs/Verification.md)
-- [Deployment and submission steps](docs/Deployment.md)
 - [Development record](docs/Development.md)
 - To update the bundled font after editing Chinese text in C, run `python scripts/subset_chinese.py path/to/NotoSansTC.ttf` with FontTools installed. The normal game builds use the bundled subset.
