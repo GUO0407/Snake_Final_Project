@@ -11,8 +11,8 @@ Weave a cargo snake through speed zones, take a warp shortcut, and deliver the f
 ## Links
 
 - **Playable game (itch.io)**: [Play Hiss & Run in your browser](https://guo0407.itch.io/hiss-and-run)
-- **10-minute code walkthrough video**: Pending recording and upload.
-- **1-minute showcase video**: Pending recording and upload.
+- **10-minute code walkthrough video**: [Download MP4](https://github.com/GUO0407/Snake_Final_Project/releases/download/project-videos/Hiss.Run.-.Code.Walkthrough.Revised.mp4)
+- **1-minute showcase video**: [Download MP4](https://github.com/GUO0407/Snake_Final_Project/releases/download/project-videos/Hiss.Run.-.Gameplay.Trailer.mp4)
 
 ## About the Game
 
