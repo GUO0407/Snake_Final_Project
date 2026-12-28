@@ -50,6 +50,8 @@ typedef struct {
     Texture2D elemental_art, pilot_art, arena_art, glacial_art, ui_art, boss_art;
     Texture2D serpent_art, prop_art, emblem;
     Sound sounds[NOTE_COUNT];
+    Music background_music;
+    bool music_paused;
     bool audio_ready, muted, exit_requested, won, recovery, invalid;
     bool was_maximized, chinese;
     Pilot pilot;
@@ -87,6 +89,7 @@ Rectangle ViewControl(Control control);
 /* Map a window or canvas pointer back to the logical coordinates used by controls. */
 Vector2 ViewPointer(Vector2 screen_point);
 void AudioStart(App *app);
+void AudioUpdateMusic(App *app);
 void AudioPlay(const App *app, Cue cue);
 void AudioUI(App *app, Cue cue);
 void AudioToggleMute(App *app);

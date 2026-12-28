@@ -151,6 +151,15 @@ void AudioStart(App *app)
     InitAudioDevice();
     if (!IsAudioDeviceReady()) return;
     app->audio_ready = true;
+    const char *background = AppPath("assets/audio/juggernaut-preview.ogg");
+    if (FileExists(background)) {
+        app->background_music = LoadMusicStream(background);
+        if (IsMusicValid(app->background_music)) {
+            app->background_music.looping = true;
+            SetMusicVolume(app->background_music, 0.38f);
+            app->music_paused = true;
+        }
+    }
     const Tone tones[NOTE_DIGIT_FIRST] = {
         [NOTE_PULSE]        = {490, 250, 0.32f, 0.19f, 0.09f, 8600},
         [NOTE_RAM]        = {286, 470, 0.39f, 0.64f, 0.02f, 8200},
@@ -237,12 +246,34 @@ void AudioToggleMute(App *app)
     app->muted = true;
 }
 
+void AudioUpdateMusic(App *app)
+{
+#ifndef __EMSCRIPTEN__
+    if (app->screen == SETUP && !app->muted) AudioStart(app);
+#endif
+    if (!app->audio_ready || !IsMusicValid(app->background_music)) return;
+    const bool should_play = !app->muted && (app->screen == SETUP || app->screen == READY || app->screen == PLAY);
+    if (should_play && app->music_paused) {
+        if (GetMusicTimePlayed(app->background_music) > 0.0f) {
+            ResumeMusicStream(app->background_music);
+        } else {
+            PlayMusicStream(app->background_music);
+        }
+        app->music_paused = false;
+    } else if (!should_play && !app->music_paused) {
+        PauseMusicStream(app->background_music);
+        app->music_paused = true;
+    }
+    if (should_play) UpdateMusicStream(app->background_music);
+}
+
 void AudioStop(App *app)
 {
     if (!app->audio_ready) return;
     for (int i = 0; i < NOTE_COUNT; ++i) {
         if (IsSoundValid(app->sounds[i])) UnloadSound(app->sounds[i]);
     }
+    if (IsMusicValid(app->background_music)) UnloadMusicStream(app->background_music);
     CloseAudioDevice();
     app->audio_ready = false;
 }

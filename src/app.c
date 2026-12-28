@@ -852,5 +852,6 @@ void AppFrame(void *context)
         app->clock += elapsed;
         UpdateEffects(app, elapsed);
     }
+    AudioUpdateMusic(app);
     ViewDraw(app);
 }

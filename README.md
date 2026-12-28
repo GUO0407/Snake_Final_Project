@@ -112,6 +112,8 @@ English is the first-launch default. Choose Traditional Chinese in the header to
 - Hiss Run Text TC and Hiss Run Display TC are renamed subsets of Noto Sans TC and Noto Serif TC. The original SIL Open Font Licenses are included. [Noto CJK source](https://github.com/notofonts/noto-cjk)
 - The pilots and Vipers use textured body curves, with custom hardware for the gates and five pickups. The Windows and browser builds use the same custom Japanese boss callouts. [Art prompts and development record](docs/Development.md) · [Audio attribution](assets/audio/NOTICE.txt)
 
+- Gameplay music: [Juggernaut by Scott Buckley](https://www.scottbuckley.com.au/library/juggernaut/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and excerpted, faded, and leveled for this game.
+
 ## Use of Generative AI  (required)
 
 ### Self-authored
