@@ -4,19 +4,27 @@ This check maps the course rubric to source files, local test results, and submi
 
 | Rubric item | Weight | Evidence | Status |
 | --- | ---: | --- | --- |
-| Map system | 25% | `GameStartCampaign`, `PlaceFood`, `AddRocks`, and `GameStep` in `src/game.c`. The setup takes two independent dimensions for the cargo stages. Classic implements wall, body, and debris collisions. Four cargo targets clear their stages and entering the final chase door wins. | Implemented and locally tested. Select Classic for the walkthrough. |
-| Booster system | 20% | `ApplyBooster`, `Crash`, and `GameInterval`. Tests activate all three random outcomes, check speed expiry and size reduction, and exercise shield recovery. | Implemented and locally tested. |
-| Functions | 10% | `src/main.c` delegates initialization, frame dispatch and cleanup. The rules, app, view and audio live in separate files. | Source checked. Explain the structure in the walkthrough. |
-| Pointers | 10% | `Game` owns five explicit `malloc` allocations. Map rows alias contiguous tile storage. State passes by pointer. Project C files declare no file-scope data. | Source and core symbols checked. Show ownership in the walkthrough. |
-| Advanced Part | 15% | Five-stage campaign, randomized launch positions and terrain, minimum-distance finish placement, two pursuers with timed fire and ice, rematches, full-step interpolation, three pilot abilities, bilingual UI, warp previews, and scalable display. | Implemented. Explain the algorithms and tools during the walkthrough. |
+| Map system | 25% | `GameStartCampaign`, `PickFoodCell`, `RefillFood`, `AddRocks`, and `GameStep` in `src/game.c`. The setup takes two independent dimensions for the cargo stages. Classic implements wall, body, and debris collisions. The first four stages use length goals and entering the final chase door wins. | Implemented and locally tested; covered in the recorded walkthrough. |
+| Booster system | 20% | `ApplyBooster`, `Crash`, and `GameInterval`. Tests activate all three random outcomes, check speed expiry and size reduction, and exercise shield recovery. | Implemented and locally tested; covered in the recorded walkthrough. |
+| Functions | 10% | `src/main.c` delegates initialization, frame dispatch and cleanup. The rules, app, view and audio live in separate files. | Source checked; covered in the recorded walkthrough. |
+| Pointers | 10% | `Game` owns five explicit `malloc` allocations. Map rows alias contiguous tile storage. State passes by pointer. Project C files declare no file-scope data. | Source and core symbols checked; memory ownership explained in the recorded walkthrough. |
+| Advanced Part | 15% | Five-stage campaign, randomized launch positions and terrain, minimum-distance finish placement, two pursuers with timed fire and ice, rematches, full-step interpolation, three pilot abilities, bilingual UI, warp previews, and scalable display. | Implemented; algorithms and tools covered in the recorded walkthrough. |
 | Architecture and comments | 5% | Comments explain ownership, random sampling, the tail exception, fractional tick timing, and audio generation. | Source reviewed and compiled with strict warnings. |
-| GitHub repository | 5% | Private repository with staged commits, English README, solo contribution table, build commands and supporting docs. | Pushed. Hosted links and TA access remain submission steps. |
-| Gameplay through itch.io | 5% | `dist/HissAndRun-HTML5.zip` has a root `index.html` and self-contained release files. | Local browser build checked. Hosted preview and class jam entry pending. |
-| 1-minute showcase quality | 5% | [Timed shot list and script](Showcase.md). | Script ready. Recording, editing and upload pending. |
+| GitHub repository | 5% | Private repository with staged commits, English README, solo contribution table, build commands and supporting docs. | Pushed; all three required links are in the README. TA repository access remains to be confirmed. |
+| Gameplay through itch.io | 5% | `dist/HissAndRun-HTML5.zip` has a root `index.html` and self-contained release files. | Local browser build checked; [published on itch.io](https://guo0407.itch.io/hiss-and-run). Hosted playability and class jam entry remain to be confirmed. |
+| 1-minute showcase quality | 5% | [Gameplay trailer on YouTube](https://youtu.be/MKG13QeVTwA) (1:07). | Recorded, edited and uploaded; also embedded on the itch.io page. |
+
+## Submission materials
+
+- [Code walkthrough on YouTube](https://youtu.be/QR350mCppOw) (13:01): recorded and uploaded, including the live-change explanation.
+- [Gameplay showcase on YouTube](https://youtu.be/MKG13QeVTwA) (1:07): recorded and uploaded, with the trailer also available on the itch.io page.
+- [Published HTML5 game on itch.io](https://guo0407.itch.io/hiss-and-run).
+
+The README contains all three links. Course jam entry, Moodle submission and TA repository access are separate submission checks.
 
 ## Core rules
 
-All fifteen core suites passed with GCC and with WebAssembly under Node. The model checks 320 seeded layouts, both collision modes, boosters, recovery, winning, gate placement and heading, pace timing, and the pilot abilities. Targeted cases verify Aegis's two speed-strip rewards, Ice Age's arena-wide slowdown, separated meteor zones, and shield consumption on a magma impact.
+The initial fifteen core suites passed with GCC and with WebAssembly under Node. A later independent GCC build of the current core test source passed all 23 suites. The model checks 320 seeded layouts, both collision modes, boosters, recovery, winning, gate placement and heading, pace timing, and the pilot abilities. Targeted cases verify Aegis's two speed-strip rewards, Ice Age's arena-wide slowdown, separated meteor zones, and shield consumption on a magma impact.
 
 The campaign suite verifies 80 seeded layout and rule combinations. It checks starting headings, safe launch cells, varied exits and warp positions, and allocation reuse on the 30 × 20 chase board. Its shortest-path check includes teleports and allows debris crossing to verify a conservative 22-move minimum. The chase suite covers victory, retry, and a fresh rematch. The attack suite checks two-step windups, brake delay, fire and ice collisions, and ice expiration. An earlier native routing check completed the first four stages in 200 generated campaigns without replacing cargo.
 
@@ -38,7 +46,7 @@ A Win32 probe assigned IME contexts to two windows and verified that the game's 
 
 The Web build used Emscripten SDK 4.0.20. The Windows and Web builds use the same C files. The browser package includes its HTML shell, JS loader, WebAssembly and local assets. The archive entry paths and the Wasm header were verified.
 
-The local Chrome test exercised scaled clicks at 840 × 540, fast width and length edits, rejection of 4 × 7, and launch of 5 × 7. It exercised S steering, Space braking, a pause that kept the frame stable, resume, collision loss, retry, session end, and return to setup. Verify the hosted itch.io preview before handing the link to a TA.
+The local Chrome test exercised scaled clicks at 840 × 540, fast width and length edits, rejection of 4 × 7, and launch of 5 × 7. It exercised S steering, Space braking, a pause that kept the frame stable, resume, collision loss, retry, session end, and return to setup. The game is now published on itch.io; hosted playability on the grading environment remains to be confirmed.
 
 The display update was tested in Chrome with a 1.5 device pixel ratio. The drawing buffer increased when the viewport expanded from 840 × 580 to 1480 × 970. The player entered full screen using the button, returned using F, and accepted scaled clicks into both dimension fields and the launch control. A restricted cross-origin embed offered a link that opened the game in a separate tab.
 
@@ -62,7 +70,7 @@ The elemental release was played from Stage 1 to victory in Chrome. Both ultimat
 
 ## Hiss & Run art and abilities
 
-All 16 core suites passed in the Windows build and in WebAssembly under Node. The targeted tests check ordinary basalt barriers and Frost Viper's ice walls. Glint keeps the barrier intact, while Stonebreaker destroys one cell and applies recoil for 1.6 seconds. The outer boundary and magma still use the normal collision rules.
+At this development milestone, all 16 core suites passed in the Windows build and in WebAssembly under Node. The targeted tests check ordinary basalt barriers and Frost Viper's ice walls. Glint keeps the barrier intact, while Stonebreaker destroys one cell and applies recoil for 1.6 seconds. The outer boundary and magma still use the normal collision rules.
 
 A Windows rendering fixture loaded the bundled art and bilingual typefaces and exercised the arena styles and Ice Age. The runtime created distinct Light Phase and crossing cues. Screenshots are in `dist/evidence/hiss-and-run-01-setup.png`, `dist/evidence/hiss-and-run-02-arena.png`, and `dist/evidence/hiss-and-run-03-ice-age.png`.
 
@@ -86,7 +94,7 @@ The core suite spawns boosters from 100 seeds, records the visible tile type, ch
 
 ## Finale length goal and ability effects
 
-The chase test enters the locked hatch without winning, then collects a trimming booster on the third pickup. The hatch opens only when the actual body reaches six segments. A shield rescue after that point keeps it open, crossing it wins, and rematching restores a locked hatch and three-segment snake on a freshly generated map.
+The chase test enters the locked hatch without winning, then collects a trimming booster on the third pickup. At this earlier development milestone, the hatch opened only when the actual body reached six segments; the current finale target is seven. A shield rescue after that point keeps it open, crossing it wins, and rematching restores a locked hatch and three-segment snake on a freshly generated map.
 
 The native rendering fixture captured the locked and glowing arena hatch, the first-stage gold exit, and each pilot's active ability. It also broke a wall with Onyx Ram and captured the debris and recoil. See `dist/evidence/finale-locked.png`, `dist/evidence/finale-gold-exit.png`, `dist/evidence/gold-exit-stage-one.png` and `dist/evidence/ability-*.png`.
 
@@ -120,4 +128,4 @@ The campaign suite checks two to four pickups per board across all five stages, 
 
 ## Live-change rehearsal
 
-A fresh native link succeeded with the campaign `starting_interval` changed from `0.36f` to `0.48f` in a temporary copy of the model. A diagnostic build printed both expected intervals. The release uses `0.36f` for Stage 1. See the live-change section in the [walkthrough script](Walkthrough.md).
+A fresh native link succeeded with the campaign `starting_interval` changed from `0.36f` to `0.48f` in a temporary copy of the model. A diagnostic build printed both expected intervals. The release uses `0.36f` for Stage 1. The final [code walkthrough video](https://youtu.be/QR350mCppOw) (13:01) covers the live change beginning at approximately 10:56, including changing the interval from `0.36f` to `0.60f`, recompiling and running the modified game again.
