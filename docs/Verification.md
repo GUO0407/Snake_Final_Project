@@ -10,8 +10,8 @@ This check maps the course rubric to source files, local test results, and submi
 | Pointers | 10% | `Game` owns five explicit `malloc` allocations. Map rows alias contiguous tile storage. State passes by pointer. Project C files declare no file-scope data. | Source and core symbols checked; memory ownership explained in the recorded walkthrough. |
 | Advanced Part | 15% | Five-stage campaign, randomized launch positions and terrain, minimum-distance finish placement, two pursuers with timed fire and ice, rematches, full-step interpolation, three pilot abilities, bilingual UI, warp previews, and scalable display. | Implemented; algorithms and tools covered in the recorded walkthrough. |
 | Architecture and comments | 5% | Comments explain ownership, random sampling, the tail exception, fractional tick timing, and audio generation. | Source reviewed and compiled with strict warnings. |
-| GitHub repository | 5% | Private repository with staged commits, English README, solo contribution table, build commands and supporting docs. | Pushed; all three required links are in the README. TA repository access remains to be confirmed. |
-| Gameplay through itch.io | 5% | `dist/HissAndRun-HTML5.zip` has a root `index.html` and self-contained release files. | Local browser build checked; [published on itch.io](https://guo0407.itch.io/hiss-and-run). Hosted playability and class jam entry remain to be confirmed. |
+| GitHub repository | 5% | Public repository with a staged commit history, English README, solo contribution table, build commands and supporting docs. | Public access verified; all three required links are in the README. |
+| Gameplay through itch.io | 5% | The generated `dist/HissAndRun-HTML5.zip` has a root `index.html` and self-contained release files. | Local browser build checked; [published on itch.io](https://guo0407.itch.io/hiss-and-run). The public game page and deployed HTML5 files were checked; successful playback in the grading environment has not been independently verified. |
 | 1-minute showcase quality | 5% | [Gameplay trailer on YouTube](https://youtu.be/MKG13QeVTwA) (1:07). | Recorded, edited and uploaded; also embedded on the itch.io page. |
 
 ## Submission materials
@@ -20,7 +20,9 @@ This check maps the course rubric to source files, local test results, and submi
 - [Gameplay showcase on YouTube](https://youtu.be/MKG13QeVTwA) (1:07): recorded and uploaded, with the trailer also available on the itch.io page.
 - [Published HTML5 game on itch.io](https://guo0407.itch.io/hiss-and-run).
 
-The README contains all three links. Course jam entry, Moodle submission and TA repository access are separate submission checks.
+The public README contains all three required links. The repository can be accessed without requesting collaborator access. Course jam entry and Moodle URL submission are separate course-platform steps; their completion is not recorded in this repository.
+
+The `dist/` paths mentioned below refer to locally generated build and verification artifacts. They are excluded from Git by `.gitignore`; the published game is available through the itch.io link above. Earlier verification milestones are retained as historical development evidence.
 
 ## Core rules
 
@@ -34,7 +36,7 @@ The campaign suite verifies 80 seeded layout and rule combinations. It checks st
 
 ## Windows
 
-The Win64 build used GCC 14.2.0 and Raylib 5.5 on Windows 11. The executable opened a native window titled **Wiggle Express** and closed with exit code 0. The Windows ZIP contains the executable, all fonts, and the relevant licenses.
+The Win64 build used GCC 14.2.0 and Raylib 5.5 on Windows 11. An earlier development build opened a native window titled **Wiggle Express** and closed with exit code 0. The final game is branded **Hiss & Run**. The Windows ZIP contains the executable, all fonts, and the relevant licenses.
 
 The updated desktop build exposes resize and maximize controls. A native test resized the client area, used F11 to enter borderless full screen, and used F11 again to restore the previous size.
 
@@ -60,7 +62,7 @@ Chrome captures confirmed that the board and HUD stay pixel-identical when pausi
 
 Chrome checks simulated composition key events with `key` set to `Process`, legacy key code 229, and a physical `code`. They verified language, pilot, body rule and sound changes, digit and keypad editing, launch at 5 × 7, pause, resume and return to setup. WASD, Space and R reached the C input queue. Chrome also verified full screen through F with `key` set to `Process` and checked that ordinary key presses still worked.
 
-The release was played locally in Chrome on an 8 × 7 cargo board and a 24 × 16 chase board. The run crossed all four cargo exits and verified different starts, both Traditional Chinese pursuer portraits, separate warnings, and a shared brake delay. R after a loss generated a new chase layout and retained the four completed stages. The run then escaped through the randomized gold door using physical shortcuts with simulated composition events. `dist/evidence/twin-vipers-01-arena.png` and `dist/evidence/twin-vipers-02-escape.png` show the two warnings and victory. Both release archives matched their built files, and a separate Windows copy launched and closed normally.
+An earlier release was played locally in Chrome on an 8 × 7 cargo board and a 24 × 16 chase board (before the final 30 × 20 chase arena update). The run crossed all four cargo exits and verified different starts, both Traditional Chinese pursuer portraits, separate warnings, and a shared brake delay. R after a loss generated a new chase layout and retained the four completed stages. The run then escaped through the randomized gold door using physical shortcuts with simulated composition events. `dist/evidence/twin-vipers-01-arena.png` and `dist/evidence/twin-vipers-02-escape.png` show the two warnings and victory. Both release archives matched their built files, and a separate Windows copy launched and closed normally.
 
 For the pilot update, Chrome activated all three abilities with Space and checked their 2.5, 1.8, and 4.0 second durations before the countdown completed. Aegis then collided and returned to its launch lane with the same shield count. A separate playthrough reached Stage 3, showed a left-facing warp preview, and emerged at the paired exit facing left. `dist/evidence/pilot-abilities-01-roster.png` and `dist/evidence/pilot-abilities-02-portal.png` show the Traditional Chinese roster and portal preview. The rebuilt archives matched their files, and the packaged Windows executable launched and closed normally.
 
